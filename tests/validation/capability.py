@@ -342,6 +342,13 @@ def evaluate(ds, entry, simulate=True):
     if row['sequence'] not in seqs:
         row.update(level='unsupported', seconds=time.time() - t0)
         return row
+    nucleus = str(m.get('Nucleus') or '1H')
+    if nucleus != '1H':                             # the engines' spin systems are 1H
+        row.update(level='unsupported', error=f'nucleus {nucleus}', seconds=time.time() - t0)
+        return row
+    if backend == 'MRSCloud' and 'bruker' in str(m.get('Manufacturer')).lower():
+        row.update(level='unsupported', error='no Bruker pulses', seconds=time.time() - t0)
+        return row                                  # MRSCloud: GE, Philips and Siemens pulses only
     row['supported'] = True
     seq_params = dict(seqs[row['sequence']])
     design = seq_params.pop('design', None)
