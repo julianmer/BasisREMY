@@ -303,8 +303,8 @@ class BasisREMY:
             import pydicom
             maker = str(pydicom.dcmread(import_fpath, stop_before_pixels=True).get('Manufacturer', ''))
             if 'siemens' not in maker.lower():
-                raise ValueError(f'DICOM MRS from {maker or "an unknown vendor"} is not supported '
-                                 f'(spec2nii reads Siemens DICOM only).')
+                raise ValueError(f'DICOM MRS from {maker or "an unknown vendor"} could not be read: '
+                                 f'{miox_reader.reason(import_fpath)}')
             write_log(log, 'Data Read: Siemens Dicom uses pydicom ')  # log - pyDicom
             MRSinMRS, log = self.DRead.siemens_ima(import_fpath, log)
             vendor_selection = 'Siemens'

@@ -46,6 +46,18 @@ def read(path, suffix):
     return builder(datasets) if builder else None
 
 
+def reason(path):
+    """Why MIOX does not read ``path``, in its own words."""
+    try:
+        import miox
+        miox.load(path)
+    except ImportError:
+        return 'MIOX is not installed.'
+    except Exception as exc:                               # noqa: BLE001
+        return str(exc)
+    return 'MIOX has no header mapping for this format.'
+
+
 def _first(value):
     return value[0] if isinstance(value, (list, tuple)) and value else value
 
