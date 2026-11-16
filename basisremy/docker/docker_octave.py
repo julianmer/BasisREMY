@@ -75,7 +75,9 @@ class DockerOctave:
         self.script_path = os.path.join(self.shared_dir, f'run_{self._scratch_prefix}0.m')
         self.result_path = os.path.join(self.shared_dir, f'result_{self._scratch_prefix}0.mat')
         import atexit
-        atexit.register(self._remove_scratch_files)
+        # registered without `self`: atexit would otherwise keep every instance, and with it
+        # its open Docker connection, alive until the process ends
+        atexit.register(self._remove_scratch_files, self.shared_dir, self._scratch_prefix)
         self.commands = []  # Temporary commands cleared after each feval
         self.persistent_commands = []  # Persistent commands (like addpath) that stay
         if container_name is None:
@@ -547,9 +549,10 @@ class DockerOctave:
         else:
             return tuple(mat[v] for v in result_vars)
 
-    def _remove_scratch_files(self):
-        for pattern in (f'run_{self._scratch_prefix}*.m', f'result_{self._scratch_prefix}*.mat'):
-            for p in glob.glob(os.path.join(self.shared_dir, pattern)):
+    @staticmethod
+    def _remove_scratch_files(shared_dir, scratch_prefix):
+        for pattern in (f'run_{scratch_prefix}*.m', f'result_{scratch_prefix}*.mat'):
+            for p in glob.glob(os.path.join(shared_dir, pattern)):
                 try:
                     os.remove(p)
                 except OSError:
@@ -567,6 +570,8 @@ class DockerOctave:
                 # Don't stop the container - it can be reused
                 # Just clean up commands
                 self.commands = []
+            if hasattr(self, 'client'):
+                self.client.close()                 # the connection's sockets, not the container
         except:
             pass
 
