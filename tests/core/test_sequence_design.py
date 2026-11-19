@@ -342,3 +342,18 @@ def test_editing_pulses_are_half_an_echo_time_apart(kind):
     d = sd.recommend(kind, 68.0, _SHEET)
     edits = [e['centre'] for e in sd.events(d) if e['role'] == 'edit']
     assert edits[1] - edits[0] == pytest.approx(34.0)
+
+
+def test_what_a_file_does_not_state_is_marked(tmp_path):
+    """A designer file states its editing frequencies and voxel; an FSL-MRS sequence JSON states
+    neither, so there the 1.9 / 7.5 ppm and 2 cm are marked as assumptions, not as file values."""
+    from basisremy.backends.fslmrs_backend import FSLMRSBackend
+    import json
+    own = sd.read_design(sd.write_seq(sd.recommend('MEGA-PRESS', 68.0, _SHEET), str(tmp_path / 'm.seq')))
+    assert 'edit' not in own.rec and 'voxel' not in own.rec
+    seq = FSLMRSBackend()._generate_sequence_json(
+        {'Sequence': 'MEGA-PRESS', 'TE': 68, 'Bandwidth': 2000, 'Samples': 512, 'Bfield': 3.0}, (4.56,))
+    path = tmp_path / 'gsh.json'
+    path.write_text(json.dumps(seq))
+    d = sd.read_design(str(path))
+    assert d.kind == 'MEGA-PRESS' and 'edit' in d.rec and 'voxel' in d.rec

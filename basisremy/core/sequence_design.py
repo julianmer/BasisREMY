@@ -541,6 +541,11 @@ def read_design(path: str, bfield=None) -> Design:
     return _read_json_design(path)
 
 
+# values a file does not state stay the Design defaults, marked like any recommendation
+_EDIT_ASSUMED = "1.9 / 7.5 ppm assumed: the file does not state its editing frequencies"
+_VOXEL_ASSUMED = "2 cm assumed where the file selects no slab: it holds no voxel size"
+
+
 def _read_seq_design(path, bfield):
     import pypulseq as pp
     from basisremy.core import pulseq
@@ -588,6 +593,8 @@ def _read_seq_design(path, bfield):
                                                        if ev.freq_offset_hz else 0.0), 3))
         if len(ppm) == 2:
             d.edit = tuple(ppm) if ppm[0] < WATER_PPM else (ppm[1], ppm[0])
+        else:
+            d.rec['edit'] = _EDIT_ASSUMED
     voxel = [_num(v) for v in np.ravel(defs.get('VoxelCm', []))]       # pypulseq: an array
     if len(voxel) == 3 and all(voxel):
         d.voxel = tuple(voxel)
@@ -599,6 +606,8 @@ def _read_seq_design(path, bfield):
             picks = exc[:3]
         slabs = [pulseq.slab_cm(r) if r is not None and r.slab_grad_hz_m else None for r in picks]
         d.voxel = tuple(round(v, 3) if v else 2.0 for v in slabs)
+        if not all(slabs):
+            d.rec['voxel'] = _VOXEL_ASSUMED
     d.bfield = bfield
     grad = [_num(v) for v in np.ravel(defs.get('GradientSystem', []))]   # pypulseq: an array
     if len(grad) == 2 and all(grad):
@@ -625,6 +634,9 @@ def _read_json_design(path):
                           else {'source': f'{path}#{role}', 'dur': round(dur, 4)})
     d.samples, d.bandwidth = seq.get('Rx_Points'), seq.get('Rx_SW')
     d.bfield = _num(seq.get('B0'))
+    d.rec['voxel'] = _VOXEL_ASSUMED       # a sequence JSON states neither; shown as assumptions
+    if _edited(kind):
+        d.rec['edit'] = _EDIT_ASSUMED
     return d
 
 
@@ -779,7 +791,8 @@ def apply(br, d: Design, path: str, category: str | None = None) -> Plan:
     for k, v in vals.items():
         (b.mandatory_params if k in b.mandatory_params or k not in b.optional_params
          else b.optional_params)[k] = v
-    br.from_file.setdefault(b.name, {}).update(vals)
+    assumed = {'Edit On', 'Edit Off'} if 'edit' in d.rec else set()   # not what the file says
+    br.from_file.setdefault(b.name, {}).update({k: v for k, v in vals.items() if k not in assumed})
     pl.values = vals
     return pl
 
