@@ -366,7 +366,7 @@ def evaluate(ds, entry, simulate=True):
     if seq_blank:
         blanks = sorted(set(blanks) | {'Sequence'})
     row['blanks'] = ';'.join(blanks)
-    params = dict(b.mandatory_params)
+    params = {**b.optional_params, **b.mandatory_params}    # what the GUI hands to the engine
     if not simulate:
         row.update(level='complete' if not blanks else 'blank', seconds=time.time() - t0)
         return row
