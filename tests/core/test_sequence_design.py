@@ -333,3 +333,12 @@ def test_goia_slab_survives_duration_and_resave(tmp_path, dur):
         assert pulseq.slab_cm(ref) == pytest.approx(d.voxel[1], abs=0.1)
         if name:
             path = sd.write_seq(sd.read_design(path), str(tmp_path / name))
+
+
+@pytest.mark.parametrize('kind', ['MEGA-PRESS', 'HERMES', 'HERCULES', 'MEGA-SPECIAL'])
+def test_editing_pulses_are_half_an_echo_time_apart(kind):
+    """The edited coupling is refocused at the echo only when the two editing pulses are TE/2
+    apart (13 % of the GABA difference signal was lost with them TE2/2 apart, 19 Nov 2026)."""
+    d = sd.recommend(kind, 68.0, _SHEET)
+    edits = [e['centre'] for e in sd.events(d) if e['role'] == 'edit']
+    assert edits[1] - edits[0] == pytest.approx(34.0)

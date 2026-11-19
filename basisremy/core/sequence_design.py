@@ -240,8 +240,9 @@ def events(d: Design) -> list[dict]:
     if kind in ('PRESS', 'MEGA-PRESS'):
         te1, te2 = t['TE1'], t['TE2']
         ev += [('ref', te1 / 2, 'y'), ('ref', te1 + te2 / 2, 'z')]
-        if kind == 'MEGA-PRESS':        # symmetric about the second refocusing pulse
-            ev += [('edit', te1 + te2 / 4, None), ('edit', te1 + 3 * te2 / 4, None)]
+        if kind == 'MEGA-PRESS':        # TE/2 apart about the second refocusing pulse, so the
+            ref2 = te1 + te2 / 2        # edited coupling is refocused at the echo (as FID-A)
+            ev += [('edit', ref2 - te / 4, None), ('edit', ref2 + te / 4, None)]
     elif kind in ('Spin Echo', 'MEGA-SPECIAL'):
         ev += [('ref', te / 2, 'y')]
         # MEGA-SPECIAL: the spin echo the ISIS add / subtract leaves (the inversion itself is not
