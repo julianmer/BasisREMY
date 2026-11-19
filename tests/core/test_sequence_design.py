@@ -300,3 +300,36 @@ def test_fsl_custom_seq_shows_field_and_linewidth(br, tmp_path):
     sd.apply(br, sd.read_design(path), path, 'FSL-MRS')
     shown = br.backend.get_params_for_mode()
     assert {'TE', 'Bfield', 'Linewidth'} <= set(shown)
+
+
+def test_dropping_a_design_leaves_no_hidden_blank(tmp_path):
+    """Without its sequence file a shaped-only route (FID-A sLASER) runs on the engine's own
+    pulse again: no value the sheet has no field for is left blank."""
+    from types import SimpleNamespace
+    from basisremy.gui import parameter_sheet
+    br = BasisREMY('FSL-MRS')
+    path = sd.write_seq(_shaped('sLASER', 35.0), str(tmp_path / 'sl.seq'))
+    plan = sd.apply(br, sd.read_design(path), path, 'FID-A')
+    assert plan.status != 'no'
+    app = SimpleNamespace(BasisREMY=br, _plan=plan, _design=None, seq_file=path)
+    parameter_sheet._drop_file(app)
+    b = br.backend
+    assert app.seq_file is None and b.category == 'FID-A'
+    blank = [k for k in plan.values
+             if {**b.optional_params, **b.mandatory_params}.get(k, 0) is None]
+    assert blank == []
+
+
+@pytest.mark.parametrize('dur', [4.5, 6.0])
+def test_goia_slab_survives_duration_and_resave(tmp_path, dur):
+    """A gradient-modulated pulse selects the voxel at any duration, and still does after the
+    design was read from its file and written again (twice)."""
+    d = sd.recommend('sLASER', 40.0, _SHEET)
+    d.pulses['ref'] = {'source': 'standard:goia-wurst', 'dur': dur}
+    path = sd.write_seq(d, str(tmp_path / 'a.seq'))
+    for name in ('b.seq', 'c.seq', None):
+        info = pulseq.read_seq(path)
+        ref = next(r for r in info.rf if r.role == 'ref')
+        assert pulseq.slab_cm(ref) == pytest.approx(d.voxel[1], abs=0.1)
+        if name:
+            path = sd.write_seq(sd.read_design(path), str(tmp_path / name))

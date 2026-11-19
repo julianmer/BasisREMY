@@ -92,11 +92,19 @@ def read_pulse(spec: str, kind: str = 'ref', index: int | None = None) -> Pulse:
         return Pulse(name, read_waveform(spec), _KIND[kind], float('nan'))
     if ext == '.seq':
         from basisremy.core import pulseq
-        rf = pulseq.read_seq(spec).rf
+        info = pulseq.read_seq(spec)
+        rf = info.rf
         event = rf[index] if index is not None else next((r for r in rf if r.role == kind), None)
         if event is None:
             raise ValueError(f"{name}: no '{kind}' pulse in the sequence")
-        return pulseq.waveform_pulse(event, _KIND.get(event.role, 'ref'))
+        pulse = pulseq.waveform_pulse(event, _KIND.get(event.role, 'ref'))
+        if event.grad_hz_m is not None:
+            # a gradient-modulated pulse's gradient belongs to the slab it was written for
+            # (the file's voxel on that axis, else the slab its own waveforms select)
+            axis = 'xyz'.index(event.slab_axis) if event.slab_axis in ('x', 'y', 'z') else None
+            pulse.thk_cm = (info.voxel_cm[axis] if info.voxel_cm and axis is not None
+                            else pulseq.slab_cm(event))
+        return pulse
     if ext == '.json':
         seq = _fsl_sequence(spec)
         roles = _fsl_roles(seq)

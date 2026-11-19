@@ -50,6 +50,7 @@ class SeqInfo:
     samples: int
     dwell_s: float
     name: str | None
+    voxel_cm: tuple | None = None     # the designer's VoxelCm definition (x, y, z), if the file has one
 
 
 def read_seq(path: str, acquisition: int = 0) -> SeqInfo:
@@ -64,9 +65,11 @@ def read_seq(path: str, acquisition: int = 0) -> SeqInfo:
             rf.append(_rf_event(b, t, pp))
         if b.adc is not None:
             if n_adc == acquisition:
+                voxel = [float(v) for v in np.ravel(seq.definitions.get('VoxelCm', []))]
                 return SeqInfo(rf=rf, adc_start_ms=(t + b.adc.delay) * 1e3,
                                samples=int(b.adc.num_samples), dwell_s=float(b.adc.dwell),
-                               name=seq.definitions.get('Name'))
+                               name=seq.definitions.get('Name'),
+                               voxel_cm=tuple(voxel) if len(voxel) == 3 else None)
             n_adc, rf = n_adc + 1, []
         t += seq.block_durations[bid]
     if n_adc == 0:

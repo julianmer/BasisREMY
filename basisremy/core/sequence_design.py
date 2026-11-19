@@ -360,7 +360,10 @@ def _waveform(source: str, role: str, dur_ms: float):
     signal = np.interp(t, mid, b1.real) + 1j * np.interp(t, mid, b1.imag)
     grad = None
     if pulse.is_gradient_modulated:
-        grad = np.interp(t, mid, pulse.waveform[:, 3]) * (pulse.thk_cm or 1.0)
+        # the gradient the waveform holds selects thk_cm at the pulse's own duration; played
+        # in dur_ms its sweep is tp / dur as wide, and so must the gradient be for the same slab
+        stretch = pulse.tp_ms / dur_ms if pulse.tp_ms == pulse.tp_ms and pulse.tp_ms > 0 else 1.0
+        grad = np.interp(t, mid, pulse.waveform[:, 3]) * (pulse.thk_cm or 1.0) * stretch
     bw = None if grad is not None or role == 'edit' else bandwidth_hz(pulse, dur_ms, points=8001)
     return signal, grad, bw
 
