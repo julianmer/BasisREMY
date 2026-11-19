@@ -228,6 +228,12 @@ The project builds upon the methodologies used in existing tools. Some reference
 - [MRS Basis Set Conversion Toolbox](https://github.com/igweckay/MRS-Basis-Set-Conversion-Toolbox)
 - [Custom Basis Set Simulation](https://github.com/arcj-hub/BasisSetSimulation/tree/main)
 
+## Example data
+
+The example scans under `example_data/` come from public datasets and keep the terms of their
+sources: the Big GABA files are CC BY-NC 4.0 (non-commercial use, with the citations their source
+asks for) and the Pulseq tutorial files are CC0. See [example_data/README.md](example_data/README.md).
+
 ---
 
 <div align="center">
