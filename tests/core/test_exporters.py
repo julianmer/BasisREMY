@@ -161,14 +161,30 @@ class TestExportFormats:
         # basic writes a $NMUSED fitting-defaults block + a $BASIS block per metab
         assert ' $NMUSED' in text
         assert text.count(' $BASIS\n') == 2
-        assert "ID='NAA'" in text
-        assert "ID='Cr'" in text
+        assert "ID = 'NAA'" in text
+        assert "ID = 'Cr'" in text
         # sidecar
         sidecar = tmp_path / 'basis_sidecar.json'
         assert sidecar.exists()
         sc = json.loads(sidecar.read_text())
         assert sc['export_format'] == 'lcmodel_basis'
         assert set(sc['metabolites']) == {'NAA', 'Cr'}
+
+    def test_lcmodel_basis_holds_the_spectrum(self, tmp_path):
+        """A .basis data block is the spectrum (LCModel, FSL-MRS and spant read it so):
+        read back, it gives the FIDs that went in."""
+        import importlib.util
+        from basisremy.core.exporters import _basic_writers_dir
+        basis = _synthetic_basis()
+        out = export(basis, str(tmp_path / 'basis.basis'), 'lcmodel_basis', _PARAMS_LEGACY)
+        reader = os.path.join(os.path.dirname(_basic_writers_dir()), 'readers', 'read_lcmodel.py')
+        spec = importlib.util.spec_from_file_location('basic_read_lcmodel', reader)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        cores = {c['name']: c for c in mod.read_lcmodel_basis(out)}
+        for name, fid in basis.items():
+            back = np.asarray(cores[name]['fid']).ravel()[:fid.size]
+            np.testing.assert_allclose(back, fid, rtol=1e-6, atol=1e-6)
 
     def test_lcmodel_raw_folder(self, tmp_path, params):
         out_dir = tmp_path / 'raw'
@@ -200,21 +216,25 @@ class TestExportFormats:
         export(_synthetic_basis(), str(out_dir), 'fsl_json', params)
         # basic FSL-MRS writer produces one <metab>.json per metabolite, each
         # holding a 'basis' block (real/imag FID) and a 'meta' block.
-        json_files = [f for f in out_dir.glob('*.json')
-                      if f.name != 'basis_sidecar.json']
-        assert len(json_files) >= 2, \
-            f"Expected per-metab files, got {[p.name for p in out_dir.iterdir()]}"
+        # FSL-MRS reads every .json in the folder as a basis function, so the
+        # sidecar sits beside the folder
+        json_files = list(out_dir.glob('*.json'))
+        assert {f.stem for f in json_files} == {'NAA', 'Cr'}
+        assert (tmp_path / 'fsl_sidecar.json').exists()
         for f in json_files:
             payload = json.loads(f.read_text())
             assert 'basis' in payload
             b = payload['basis']
             assert 'basis_re' in b and 'basis_im' in b
             assert b['basis_name'] in {'NAA', 'Cr'}
+            # FSL-MRS reads basis_centre as the spectrometer frequency in MHz
+            assert b['basis_centre'] == pytest.approx(_make_header(params, _synthetic_basis())['centralFrequency'])
 
     def test_osprey_mat(self, tmp_path, params):
         scipy_io = pytest.importorskip('scipy.io')
-        out = export(_synthetic_basis(), str(tmp_path / 'basis.mat'),
-                     'osprey_mat', params)
+        # 512 points: the writer fits Cr's singlet, which needs more than a handful
+        out = export(_synthetic_basis(512), str(tmp_path / 'basis.mat'),
+                     'osprey_mat', {**params, 'Samples': 512})
         assert os.path.exists(out)
         loaded = scipy_io.loadmat(out, simplify_cells=True)
         assert 'BASIS' in loaded
@@ -224,7 +244,7 @@ class TestExportFormats:
             assert required in b, f"Osprey BASIS struct missing key {required!r}"
         # fids shape: (npts, nmetabs). The basic Osprey writer appends a
         # synthetic H2O peak, so there is at least one column per input metab.
-        assert b['fids'].shape[0] == 64
+        assert b['fids'].shape[0] == 512
         assert b['fids'].shape[1] >= 2
         # names may be char-array padded on the MATLAB round-trip -> strip.
         names = [str(x).strip() for x in np.atleast_1d(b['name'])]
@@ -322,7 +342,7 @@ class TestSubspectra:
         assert [os.path.basename(o) for o in outs] == \
             ['mega_DIFF.basis', 'mega_ON.basis', 'mega_OFF.basis']
         text = (tmp_path / 'mega_DIFF.basis').read_text()
-        assert "METABO='NAA   '" in text and '(DIFF)' not in text
+        assert "METABO = 'NAA   '" in text and '(DIFF)' not in text
         sc = json.loads((tmp_path / 'mega_DIFF_sidecar.json').read_text())
         assert sc['extra']['sub_spectrum'] == 'DIFF'
         only = export_subspectra(basis, str(tmp_path / 'mega.basis'),
@@ -348,7 +368,7 @@ class TestSubspectra:
         assert [os.path.basename(o) for o in outs] == \
             ['hermes_SUM.basis', 'hermes_A.basis', 'hermes_B.basis',
              'hermes_C.basis', 'hermes_D.basis']
-        assert "METABO='Ref0pp'" in (tmp_path / 'hermes_C.basis').read_text()
+        assert "METABO = 'Ref0pp'" in (tmp_path / 'hermes_C.basis').read_text()
 
 
 # ----------------------------------------------------------------- sidecar

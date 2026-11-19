@@ -151,12 +151,13 @@ def export(basis: dict[str, np.ndarray],
     # Always emit a reproducibility sidecar. Folder formats keep the generic
     # name inside their directory; single-file exports get a sidecar named
     # after the output so two exports into one folder don't clobber each
-    # other's provenance record.
-    if os.path.isdir(out):
+    # other's provenance record. FSL-MRS reads every .json in a basis folder
+    # as a basis function, so its sidecar goes beside the folder.
+    if os.path.isdir(out) and fmt != "fsl_json":
         sidecar_dir, sidecar_name = out, "basis_sidecar.json"
     else:
         sidecar_dir = os.path.dirname(out)
-        stem = os.path.splitext(os.path.basename(out))[0]
+        stem = os.path.splitext(os.path.basename(os.path.normpath(out)))[0]
         sidecar_name = f"{stem}_sidecar.json"
     _ensure_dir(sidecar_dir)
     sidecar_path = os.path.join(sidecar_dir, sidecar_name)
@@ -416,7 +417,13 @@ def _basic(module_key: str):
     if mod is not None:
         return mod
     import importlib.util
-    fpath = os.path.join(_basic_writers_dir(), _BASIC_WRITER_FILES[module_key])
+    import sys
+    writers_dir = _basic_writers_dir()
+    # the writers import each other as ``writers.<module>`` (e.g. writers.centre)
+    pkg_root = os.path.dirname(writers_dir)
+    if pkg_root not in sys.path:
+        sys.path.insert(0, pkg_root)
+    fpath = os.path.join(writers_dir, _BASIC_WRITER_FILES[module_key])
     spec = importlib.util.spec_from_file_location(f"basic_{module_key}", fpath)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Could not load basic writer module at {fpath}.")
