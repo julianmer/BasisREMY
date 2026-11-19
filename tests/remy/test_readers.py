@@ -75,3 +75,83 @@ def test_known_header_values(br, example_data_dir, name, width, points, te, freq
     assert float(got['TE']) == pytest.approx(te)
     assert float(got['Center Freq']) == pytest.approx(freq, abs=1e-5)
     assert float(got['B0']) == pytest.approx(freq / 42.577, rel=1e-6)
+
+
+# ---- files the tests write themselves: made-up values, no scan data -------------------------------
+_RDA_KEYS = """PatientName PatientID PatientSex PatientBirthDate StudyDate StudyTime StudyDescription
+PatientAge PatientWeight SeriesDate SeriesTime SeriesDescription ProtocolName PatientPosition
+SeriesNumber InstitutionName StationName ModelName DeviceSerialNumber SoftwareVersion[0]
+InstanceCreationTime InstanceCreationDate InstanceNumber InstanceComments AcquisitionNumber
+SequenceName SequenceDescription TR TE TM TI DwellTime NumberOfAverages MRFrequency Nucleus
+MagneticFieldStrength FlipAngle VectorSize CSIMatrixSize[0] CSIMatrixSize[1] CSIMatrixSize[2]
+CSIMatrixSizeOfScan[0] CSIMatrixSizeOfScan[1] CSIMatrixSizeOfScan[2] CSIGridShift[0]
+CSIGridShift[1] CSIGridShift[2] HammingFilter TransmitRefAmplitude[1H] TransmitCoil SliceThickness
+PositionVector[0] PositionVector[1] PositionVector[2] RowVector[0] RowVector[1] RowVector[2]
+ColumnVector[0] ColumnVector[1] ColumnVector[2] PercentOfRectFoV PixelSpacingRow PixelSpacingCol
+VOIPositionSag VOIPositionCor VOIPositionTra VOIThickness VOIPhaseFOV VOIReadoutFOV VOINormalSag
+VOINormalCor VOINormalTra VOIRotationInPlane FoVHeight FoVWidth FoV3D""".split()
+_RDA_VALUES = {
+    'PatientName': 'made up', 'PatientID': '0', 'PatientSex': 'O', 'PatientBirthDate': '19000101',
+    'StudyDate': '20000101', 'SeriesDate': '20000101', 'StudyTime': '000000.000000',
+    'SeriesTime': '000000.000000', 'InstanceCreationDate': '20000101',
+    'InstanceCreationTime': '000000.000000', 'SeriesDescription': 'svs_se_30',
+    'ProtocolName': 'svs_se_30', 'PatientPosition': 'HFS', 'ModelName': 'Synthetic',
+    'SoftwareVersion[0]': 'syngo MR XA20', 'SequenceName': '*svs_se', 'SequenceDescription': '*svs_se',
+    'TR': '2000.000000', 'TE': '30.000000', 'TM': '0.000000', 'TI': '0.000000',
+    'DwellTime': '500.0', 'NumberOfAverages': '16.000000', 'MRFrequency': '123.200000',
+    'Nucleus': '1H', 'MagneticFieldStrength': '3.000000', 'FlipAngle': '90.000000',
+    'VectorSize': '512', 'TransmitCoil': 'Body', 'SliceThickness': '20.000000',
+    'RowVector[0]': '-1.000000', 'ColumnVector[1]': '1.000000', 'HammingFilter': 'Off',
+    'PixelSpacingRow': '20.000000', 'PixelSpacingCol': '20.000000', 'VOIThickness': '20.000000',
+    'VOIPhaseFOV': '20.000000', 'VOIReadoutFOV': '20.000000', 'VOINormalTra': '1.000000',
+    'FoVHeight': '20.000000', 'FoVWidth': '20.000000', 'FoV3D': '20.000000',
+}
+
+
+def _write_rda(path, points=512):
+    import numpy as np
+    lines = ['>>> Begin of header <<<']
+    for key in _RDA_KEYS:
+        default = '1' if key.startswith('CSIMatrixSize') else '0.000000'
+        lines.append(f'{key}: {_RDA_VALUES.get(key, default)}')
+    lines.append('>>> End of header <<<')
+    fid = np.exp(-np.arange(points) / 100.0).astype(complex)
+    with open(path, 'wb') as f:
+        f.write(('\r\n'.join(lines) + '\r\n').encode())
+        f.write(np.column_stack([fid.real, fid.imag]).astype('<f8').tobytes())
+    return str(path)
+
+
+def _write_nifti_mrs(path, points=512, dwell=5e-4):
+    import json
+    import nibabel as nib
+    import numpy as np
+    data = np.exp(-np.arange(points) / 100.0).astype(np.complex64).reshape(1, 1, 1, points)
+    img = nib.Nifti2Image(data, np.diag([20.0, 20.0, 20.0, 1.0]))
+    img.header['pixdim'][4] = dwell
+    img.header['intent_name'] = b'mrs_v0_8'
+    img.header.set_xyzt_units('mm', 'sec')
+    ext = {'SpectrometerFrequency': [123.2], 'ResonantNucleus': ['1H'], 'EchoTime': 0.03,
+           'RepetitionTime': 2.0}
+    img.header.extensions.append(nib.nifti1.Nifti1Extension(44, json.dumps(ext).encode()))
+    nib.save(img, str(path))
+    return str(path)
+
+
+@pytest.mark.remy
+@pytest.mark.parametrize('reader', ['miox', 'remy'])
+@pytest.mark.parametrize('kind', ['rda', 'nifti'])
+def test_reads_a_file_written_here(br, tmp_path, monkeypatch, kind, reader):
+    """Siemens RDA and NIfTI-MRS, from files with made-up values: 2000 Hz (a 500 us dwell, not
+    doubled), 512 points, TE 30 ms, 123.2 MHz."""
+    from basisremy.core import miox_reader
+    if reader == 'remy':
+        monkeypatch.setattr(miox_reader, 'read', lambda *_: None)
+    path = _write_rda(tmp_path / 'made_up.rda') if kind == 'rda' \
+        else _write_nifti_mrs(tmp_path / 'made_up.nii.gz')
+    got = br.runREMY(import_fpath=path)
+    assert float(got['SpectralWidth']) == pytest.approx(2000.0, rel=1e-6)
+    assert float(got['NumberOfDatapoints']) == 512
+    assert float(got['TE']) == pytest.approx(30.0)
+    assert float(got['Center Freq']) == pytest.approx(123.2, abs=1e-4)
+    assert float(got['B0']) == pytest.approx(123.2 / 42.577, rel=1e-6)

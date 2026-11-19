@@ -203,3 +203,72 @@ async def test_starts_on_fsl_mrs_with_default_metabolites(user: User) -> None:
     await user.should_see('Metabolites')
     ticked = [c for c in user.find(ui.checkbox).elements if c.value]
     assert len(ticked) >= 15
+
+
+@pytest.fixture
+def apps(monkeypatch):
+    """The BasisREMYApp instances the page builds (to look at state the page does not print)."""
+    cls = build_page.__globals__['BasisREMYApp']      # the class this module's build_page uses
+    made, init = [], cls.__init__
+
+    def spy(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        made.append(self)
+    monkeypatch.setattr(cls, '__init__', spy)
+    return made
+
+
+async def _fill_press(user, apps):
+    """Skip the file, pick PRESS on the start engine (FSL-MRS) and fill the scan values."""
+    await _open(user)
+    user.find('Skip').click()
+    seq = await _select(user, lambda s: 'Spin Echo train' in s.options or 'PRESS' in s.options
+                        and 'STEAM' in s.options)
+    seq.value = 'PRESS'
+    await user.should_see('Simulate basis set')
+    app = apps[-1]
+    for key, value in (('TE', '30'), ('Bfield', '3'), ('Center Freq', '127.73'),
+                       ('Samples', '512'), ('Bandwidth', '2000')):
+        app._update_param(key, value)
+    return app
+
+
+async def test_simulate_says_what_is_missing(user: User, apps) -> None:
+    await _open(user)
+    user.find('Skip').click()
+    await user.should_see('Simulate basis set')
+    app = apps[-1]
+    assert not app.simulate_button.enabled
+    assert app._sim_reason.text.startswith('Missing or not a number:')
+    app = await _fill_press(user, apps)
+    assert app.simulate_button.enabled and app._sim_reason.text == ''
+    app._update_param('TE', 'abc')
+    assert not app.simulate_button.enabled and app._sim_reason.text.startswith('Missing or not a number:')
+
+
+async def test_results_stay_until_a_parameter_changes(user: User, apps, monkeypatch) -> None:
+    """Looking at the sheet keeps the basis set; changing a value locks the results step, and the
+    export still carries the parameters the basis set was simulated with."""
+    import asyncio
+    import numpy as np
+    app = await _fill_press(user, apps)
+    backend = app.BasisREMY.backend
+    seen = {}
+
+    def fake(params, progress_callback=None, stop_event=None):
+        seen.update(params)
+        return {'NAA': np.exp(-np.arange(512) / 100.0).astype(complex)}
+    monkeypatch.setattr(backend, 'run_simulation', fake)
+    user.find('Simulate basis set').click()
+    for _ in range(100):
+        if app._basis_set_valid:
+            break
+        await asyncio.sleep(0.05)
+    assert app._basis_set_valid and float(seen['TE']) == 30
+    app._goto('params')
+    await asyncio.sleep(0.1)
+    app.validate_inputs()
+    assert app._basis_set_valid and app._step_unlocked['sim']       # only looked at the sheet
+    app._update_param('TE', '35')
+    assert not app._basis_set_valid and not app._step_unlocked['sim']
+    assert float(app._sim_params['TE']) == 30                       # what the basis set is
