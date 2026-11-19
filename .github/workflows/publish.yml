@@ -19,6 +19,13 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - name: Build
         run: uv build
+      - name: Check the built wheel holds what the package loads at run time
+        run: |
+          uv venv /tmp/wheel-check
+          uv pip install --python /tmp/wheel-check/bin/python dist/*.whl
+          cd /tmp
+          /tmp/wheel-check/bin/python -c "import os; from basisremy.core import externals; m = [p for p in externals.PATCHES.values() if not os.path.isfile(p)]; assert not m, m"
+          /tmp/wheel-check/bin/basisremy --check
       - name: Check the tag matches the package version
         run: |
           v=$(uv run --no-project python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('basisremy/__init__.py').read_text()).group(1))")

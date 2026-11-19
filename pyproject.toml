@@ -28,7 +28,7 @@ dependencies = [
     "pillow>=10.0.0",
     "pyMapVBVD==0.6.1",
     "pymiox>=0.1.2",
-    "pypulseq>=1.4.2",
+    "pypulseq>=1.5.0",
     "scipy>=1.10.0",
     "spec2nii>=0.8.15",
     "nicegui>=2.0.0",
@@ -80,7 +80,7 @@ basisremy = [
     "assets/imgs/basisremy_icon.png",
     "assets/*.md",
     # First-party Octave adapter scripts (run inside Octave/Docker at runtime).
-    "adapters/backends/spinach_octave.patch",
+    "adapters/backends/*.patch",
     "adapters/backends/spinach_shims/*.m",
     "adapters/backends/*.m",
     "adapters/backends/*.R",
