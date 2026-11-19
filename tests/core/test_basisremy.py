@@ -48,13 +48,8 @@ class TestBasisREMY:
     def test_run_remy_invalid_file(self):
         """Test runREMY with invalid file"""
         br = BasisREMY()
-        try:
-            result = br.runREMY(import_fpath='/path/that/does/not/exist.spar')
-            # Should handle gracefully - may return None or empty dict
-            assert result is not None or result is None
-        except Exception:
-            # It's okay if it raises an exception
-            pass
+        with pytest.raises(ValueError, match='No header'):   # never an empty (blank-sheet) result
+            br.runREMY(import_fpath='/path/that/does/not/exist.spar')
 
 
 @pytest.mark.core
@@ -120,6 +115,8 @@ class TestBasisREMYIntegration:
         assert r({'Protocol': 'hbcd'}, {'rhs_se_desc': b'PRESS HBCD'}, 'GE')['Protocol'] == 'hbcd (PRESS HBCD)'
         assert r({'Protocol': 'gaba'}, {'rhs_se_desc': b''}, 'GE')['Protocol'] == 'gaba (MEGA-PRESS)'
         assert r({'Protocol': 'PROBE-P'}, {'rhs_se_desc': b''}, 'GE') == {}          # left alone
+        assert r({'Protocol': 'PROBE-P'}, {'rhs_se_desc': b'PRESS 35 PCC'}, 'GE') == {}
+        assert BasisREMY._canonical('MRS water unsuppressed') is None
         assert r({'Protocol': 'HERC_ACC'}, {}, 'Philips')['Protocol'] == 'HERC_ACC (HERCULES)'
         assert r({'Protocol': 'MRS_dACC'}, {}, 'Philips')['Protocol'] == 'MRS_dACC (sLASER)'
         assert r({'Protocol': 'svs_se_30'}, {}, 'Siemens')['Protocol'] == 'svs_se_30 (PRESS)'
@@ -246,3 +243,32 @@ def test_reading_a_header_keeps_the_metabolite_selection():
                    'Protocol': 'PRESS'})
     assert br.backend.mandatory_params['Metabolites'] == before
     br._last_mrsinmrs = None
+
+
+def test_only_proton_scans_are_simulated():
+    from basisremy.backends.base import Backend
+    Backend.require_proton({'Nucleus': '1H'})
+    Backend.require_proton({'Nucleus': None})
+    with pytest.raises(ValueError, match='31P'):
+        Backend.require_proton({'Nucleus': '31P'})
+
+
+def test_bfield_and_center_freq_must_name_one_field():
+    from basisremy.backends.base import Backend
+    Backend.require_one_field({'Bfield': 2.895, 'Center Freq': 123.26})
+    Backend.require_one_field({'Bfield': 2.895, 'Center Freq': 123.26e6})      # Hz
+    Backend.require_one_field({'Bfield': 3.0, 'Center Freq': None})
+    Backend.require_one_field({'Bfield': 3.0, 'Center Freq': 4.65})           # a ppm centre
+    with pytest.raises(ValueError, match='disagree'):
+        Backend.require_one_field({'Bfield': 7.0, 'Center Freq': 127.7})
+
+
+def test_press_split_adds_up_to_te():
+    from basisremy.backends.base import Backend
+    assert Backend.press_split(30, None, '') == (15.0, 15.0)
+    assert Backend.press_split(30, 10, None) == (10.0, 20.0)
+    assert Backend.press_split('30', None, 12) == (18.0, 12.0)
+    assert Backend.press_split(None, 10, 20) == (10.0, 20.0)
+    for bad in [(30, 10, 15), (30, 40, None), (None, 10, None)]:
+        with pytest.raises(ValueError):
+            Backend.press_split(*bad)

@@ -138,3 +138,17 @@ def test_best_engine_is_the_fastest_that_runs_the_file(protocol, engine, sequenc
     if engine is None:
         assert br.backend.name == 'FSL-MRS'
     br._last_mrsinmrs = None
+
+
+def test_a_new_file_resets_every_engine():
+    """What the new header lacks stays blank on the engines the old file was seen on."""
+    br = BasisREMY('FSL-MRS')
+    a = {'TE': 30, 'B0': 2.89, 'NumberOfDatapoints': 2048, 'SpectralWidth': 4000, 'Protocol': 'PRESS'}
+    br.apply_remy(a)
+    br.set_backend('Vespa')
+    assert br.backend.mandatory_params['Sequence'] == 'PRESS'
+    br.set_backend('FSL-MRS')
+    br.apply_remy({**a, 'Protocol': 'TE74_corALF_orig_frontal'})    # the next file names no sequence
+    br.set_backend('Vespa')
+    assert br.backend.mandatory_params['Sequence'] is None
+    assert 'Sequence' not in br.from_file['Vespa']

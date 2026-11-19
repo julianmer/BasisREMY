@@ -799,7 +799,9 @@ class DataReaders():
 		for ii in range(len(headers)): 														# Iterate over Header Fields
 			if 'dwelltime' in headers[ii].lower(): 											# Find Dwell Time
 				MRSinMRS[headers[ii]]     = str(MRSinMRS[headers[ii]]).replace(',', '.')
-				MRSinMRS['SpectralWidth'] =  1 / (float(MRSinMRS[headers[ii]]) * 1e-9) 		# Calulcate Spectral Width
+				# BasisREMY: the header holds the ADC dwell (2x oversampled); the spectrum of
+				# lVectorSize points has half that width (same acquisition time)
+				MRSinMRS['SpectralWidth'] =  1 / (2 * float(MRSinMRS[headers[ii]]) * 1e-9) 	# Calulcate Spectral Width
 
 
 		## Correct Echo/Repetition Time Units
@@ -846,6 +848,7 @@ class DataReaders():
 		MRSinMRS['VectorSize'     ] = image['_Nifti__shape' ][3                       ] 	# Vector Size
 
 		MRSinMRS['FieldStrength'  ] = hdr['SpectrometerFrequency'][0                  ] 	# Field Strength
+		MRSinMRS['SpectrometerFrequency'] = hdr['SpectrometerFrequency'][0            ] 	# BasisREMY: MHz, unrounded
 
 		MRSinMRS['TR'             ]*= 1e3 													# Units Milliseconds
 		MRSinMRS['TE'             ]*= 1e3 													# Units Milliseconds
@@ -862,11 +865,9 @@ class DataReaders():
 			dcm = pydicom.dcmread(fname)
 			from basisremy.remy.design_fields import ascconv_from_dicom
 			MRSinMRS['_ascconv'] = ascconv_from_dicom(dcm) 									# Protocol (design fields)
-			if dcm.SOPClassUID == '1.2.840.10008.5.1.4.1.1.4.2': 								# XA (MR Spectroscopy Storage): spec2nii's
-				MRSinMRS['SW'] = 1 / MRSinMRS['dwelltime'] 										# dwell is 1/SpectralWidth, not oversampled
-			else: 																			# VA-VE: CSA RealDwellTime, oversampled
-				write_log(log, 'Data Read: Assuming oversampled by a factor of 2.. doubling SpectralWidth') # Log - Note Spectral Width
-				MRSinMRS['SW'] = (1 / (MRSinMRS['dwelltime'] / 2)) 							# Spectral Width
+			# BasisREMY: XA (1/SpectralWidth) and VA-VE (CSA RealDwellTime) both hold the dwell of
+			# the stored points (oversampling already removed), so no doubling
+			MRSinMRS['SW'] = 1 / MRSinMRS['dwelltime'] 										# Spectral Width
 		except:
 			write_log(log, 'Data Read: Siemens Dicom - Could not get Spectral Width') 		# Log - Note Success
 
@@ -921,9 +922,9 @@ class DataReaders():
 
 		try:
 			if 'DwellTime' in list(MRSinMRS.keys()) and 'SpectralWidth' not in list(MRSinMRS.keys()):
-				write_log(log, 'Data Read: Assuming oversampled by a factor of 2.. doubling SpectralWidth') # Log - Note Spectral Width
 				MRSinMRS['DwellTime'] = MRSinMRS['DwellTime'].replace(',', '.')
-				MRSinMRS['SW'] = (1 / ( (float(MRSinMRS['DwellTime']) / 2) / 1e6)) 			# Spectral Width 2x Oversampling
+				# BasisREMY: DwellTime is that of the VectorSize stored points, so no doubling
+				MRSinMRS['SW'] = 1 / (float(MRSinMRS['DwellTime']) / 1e6) 					# Spectral Width
 		except:
 			write_log(log, 'Data Read: Siemens RDA - Could not get Spectral Width') 		# Log - Note Success
 

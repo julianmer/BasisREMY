@@ -17,8 +17,6 @@
 import re
 
 
-# MR Spectroscopy Storage: XA DICOM, whose dwell time is not oversampled
-_XA_SPECTROSCOPY = '1.2.840.10008.5.1.4.1.1.4.2'
 
 
 def read(path, suffix):
@@ -82,7 +80,8 @@ def _twix(datasets):
     for key in list(v.get('Dicom', {})) + list(v.get('Config', {})):
         if 'dwelltime' in key.lower():
             raw[key] = str(raw[key]).replace(',', '.')
-            raw['SpectralWidth'] = 1 / (float(raw[key]) * 1e-9)
+            # the ADC dwell (2x oversampled): lVectorSize points span half that width
+            raw['SpectralWidth'] = 1 / (2 * float(raw[key]) * 1e-9)
     for key in ('TE', 'TR'):
         if key in raw:                                     # XA: an array, first entry
             raw[key] = float(str(raw[key]).replace(',', '.').split()[0]) / 1e3
@@ -97,13 +96,13 @@ def _siemens_dicom(datasets):
            'SoftwareVersion': m.get('SoftwareVersions'), 'Nucleus': _first(m.get('ResonantNucleus')),
            'Sequence': m.get('ProtocolName', ''), 'dwelltime': d.dwelltime,
            'VectorSize': int(d.shape[3]), 'FieldStrength': _first(m.get('SpectrometerFrequency'))}
+    raw['SpectrometerFrequency'] = raw['FieldStrength']    # MHz: the field follows it, unrounded
     raw['ap_size'], raw['lr_size'], raw['cc_size'] = _zooms(d.affine)
     for key, name in (('TR', 'RepetitionTime'), ('TE', 'EchoTime'), ('TI', 'InversionTime')):
         if m.get(name) is not None:
             raw[key] = float(m[name]) * 1e3
     raw['_ascconv'] = dict(v.get('MrPhoenixProtocol', {}))
-    xa = str(dcm.get('SOPClassUID', '')) == _XA_SPECTROSCOPY
-    raw['SW'] = 1 / raw['dwelltime'] if xa else 1 / (raw['dwelltime'] / 2)   # VA-VE: oversampled
+    raw['SW'] = 1 / raw['dwelltime']             # the dwell of the stored points (XA and VA-VE)
     averages = v.get('csa_image', {}).get('NumberOfAverages', dcm.get('NumberOfAverages'))
     if averages is None:                                   # XA: the tag sits in a nested sequence
         try:
@@ -121,7 +120,7 @@ def _rda(datasets):
     raw = dict(datasets[0].meta.vendor)
     if 'DwellTime' in raw and 'SpectralWidth' not in raw:
         raw['DwellTime'] = str(raw['DwellTime']).replace(',', '.')
-        raw['SW'] = 1 / ((float(raw['DwellTime']) / 2) / 1e6)          # 2x oversampling
+        raw['SW'] = 1 / (float(raw['DwellTime']) / 1e6)                # of the stored points
     raw['Manufacturer'] = 'Siemens'
     return raw, 'Siemens', '.rda'
 

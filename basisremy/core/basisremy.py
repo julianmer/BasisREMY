@@ -16,6 +16,7 @@
 #   imports   #
 #*************#
 import json
+import os
 import re
 import numpy as np
 import pathlib
@@ -216,21 +217,24 @@ class BasisREMY:
                 and (k in b.mandatory_params or k in b.optional_params)}
 
     def reset_backend_params(self):
-        """Restore the active backend's parameter defaults (per new file).
+        """Restore every backend's parameter defaults (per new file), so that no engine
+        keeps a value of the previous file that the new header does not hold.
 
         The metabolite selection is preserved — curating it is user work
         that a new import must not wipe.
         """
         import copy
-        defaults = getattr(self.backend, '_defaults', None)
-        if defaults is None:
-            return
-        mandatory, optional = defaults
-        keep_metabs = self.backend.mandatory_params.get('Metabolites')
-        self.backend.mandatory_params = copy.deepcopy(mandatory)
-        self.backend.optional_params = copy.deepcopy(optional)
-        if keep_metabs is not None and 'Metabolites' in self.backend.mandatory_params:
-            self.backend.mandatory_params['Metabolites'] = list(keep_metabs)
+        self.from_file = {}
+        for backend in self.backends.values():
+            defaults = getattr(backend, '_defaults', None)
+            if defaults is None:
+                continue
+            mandatory, optional = defaults
+            keep_metabs = backend.mandatory_params.get('Metabolites')
+            backend.mandatory_params = copy.deepcopy(mandatory)
+            backend.optional_params = copy.deepcopy(optional)
+            if keep_metabs is not None and 'Metabolites' in backend.mandatory_params:
+                backend.mandatory_params['Metabolites'] = list(keep_metabs)
 
     def run(self, import_fpath, export_fpath=None, method=None, userParams={}, optionalParams={}, plot=False):
         # run REMY on the selected file (starting from clean defaults)
@@ -253,8 +257,10 @@ class BasisREMY:
         self.backend.optional_params.update(optionalParams)
 
         # run fidA simulation (mandatory params win on key clashes)
-        basis = self.backend.run_simulation({**self.backend.optional_params,
-                                             **self.backend.mandatory_params})
+        sim_params = {**self.backend.optional_params, **self.backend.mandatory_params}
+        self.backend.require_proton(sim_params)
+        self.backend.require_one_field(sim_params)
+        basis = self.backend.run_simulation(sim_params)
 
         # plot the basis set
         if plot:
@@ -358,10 +364,13 @@ class BasisREMY:
                     except (TypeError, ValueError):
                         pass
 
-            # The point count lives in the image, not in the header extension.
+            # The point count and the dwell time live in the image, not in the header
+            # extension (which may or may not repeat the spectral width).
             try:
                 from nifti_mrs.nifti_mrs import NIFTI_MRS
-                MRSinMRS.setdefault('NumberOfDatapoints', int(NIFTI_MRS(import_fpath).shape[3]))
+                image = NIFTI_MRS(import_fpath)
+                MRSinMRS.setdefault('NumberOfDatapoints', int(image.shape[3]))
+                MRSinMRS.setdefault('SpectralWidth', 1.0 / float(image.dwelltime))
             except Exception:
                 pass
             MRSinMRS.update(self._nifti_voxel_and_averages(import_fpath))
@@ -370,6 +379,10 @@ class BasisREMY:
         else:
             raise ValueError(f'Unknown file format {suf}! Valid formats are:'
                              f' .dat, .ima, .dcm, .rda, .spar, .7, bruker_method, bruker_2dseq, .nii, .nii.gz')
+
+        # REMY's readers log a failure and return nothing: a blank sheet would hide it
+        if not MRSinMRS:
+            raise ValueError(f"No header could be read from {os.path.basename(import_fpath)}.")
 
         dtype_selection = suf.replace('.', '')  # remove dot if present
         # NIfTI (either suffix) uses the sidecar-JSON labels; a plain '.nii'
@@ -430,7 +443,7 @@ class BasisREMY:
         ('MEGA-sLASER', r'mega.?s?laser|mslaser'), ('MEGA-PRESS', r'mega|mpress|meshcher|svs_edit'),
         ('HERMES', r'hermes'), ('HERCULES', r'hercules'), ('sLASER', r'slaser|semi.?laser'),
         ('LASER', r'(?<!s)laser'), ('SPECIAL', r'special'), ('ISIS', r'isis'),
-        ('STEAM', r'steam'), ('PRESS', r'press|svs_se'),
+        ('STEAM', r'steam'), ('PRESS', r'(?<!sup)press|svs_se'),   # not 'unsuppressed'
         ('Spin Echo', r'spin.?echo|unedited|csi_se'), ('Pulse-acquire', r'csi.?fid'),
     )
 
@@ -461,6 +474,8 @@ class BasisREMY:
         if hint is not None:
             return {} if hint.lower() in low else {'Protocol': f'{p} ({hint})', 'Protocol (header)': p}
         if vendor == 'GE':
+            if 'probe-p' in low:                    # whatever its series description says
+                return {}
             desc = raw.get('rhs_se_desc', '')
             desc = desc.decode(errors='ignore') if isinstance(desc, bytes) else str(desc or '')
             if cls._canonical(desc):
