@@ -6,7 +6,7 @@ import pytest
 from basisremy.core.basisremy import BasisREMY
 from tests.validation.cross_engine import PANEL, run_engine, agreement_table
 
-pytestmark = pytest.mark.requires_octave_runtime
+pytestmark = [pytest.mark.requires_octave_runtime, pytest.mark.slow]
 
 B0, BW, N, TE = 3.0, 2000.0, 2048, 35.0
 

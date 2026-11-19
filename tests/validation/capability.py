@@ -29,6 +29,8 @@ import sys
 import time
 import traceback
 
+import numpy as np
+
 from basisremy.core.basisremy import BasisREMY
 from basisremy.core.metabolite_identity import translate_metabolites
 
@@ -390,7 +392,8 @@ def evaluate(ds, entry, simulate=True):
     params['Metabolites'] = keys or list(b.metabs.keys())[:1]
     try:
         out = b.run_simulation(params)
-        ok = bool(out) and all(len(v) > 0 for v in out.values())
+        ok = bool(out) and all(                     # an all-zero or NaN FID is no basis function
+            len(v) > 0 and np.isfinite(v).all() and np.abs(v).max() > 0 for v in out.values())
         row['level'] = ('auto' if not filled else 'completed') if ok else 'failed'
         if not ok:                                  # MRSCloud records per-metabolite failures
             fails = getattr(b, 'last_failures', None) or {}
@@ -440,17 +443,24 @@ def main(argv=None):
     a = ap.parse_args(argv)
     engines = [e for e in a.engines.split(',') if e]
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    done, fields = set(), FIELDS
-    if os.path.exists(a.out) and not a.fresh:
+    done, fields, kept = set(), FIELDS, []
+    if os.path.exists(a.out):
         with open(a.out) as f:
             rd = csv.DictReader(f)
-            done = {(r['dataset'], r['backend'], r['pulse_model']) for r in rd}
+            kept = list(rd)
             fields = rd.fieldnames or FIELDS          # append in the file's own column order
-    new = not done
-    with open(a.out, 'w' if new else 'a', newline='') as f:
+        if set(FIELDS) - set(fields):
+            ap.error(f"{a.out} has an older column layout (no {sorted(set(FIELDS) - set(fields))}); "
+                     f"give another --out")
+        if a.fresh:                                   # redo only the rows this run covers
+            subs = [s for s in a.datasets.split(',') if s]
+            kept = [r for r in kept if (subs and not any(s in r['dataset'] for s in subs))
+                    or (engines and r['engine'] not in engines)]
+        done = {(r['dataset'], r['backend'], r['pulse_model']) for r in kept}
+    with open(a.out, 'w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=fields)
-        if new:
-            w.writeheader()
+        w.writeheader()
+        w.writerows(kept); f.flush()
         datasets = discover_all() if a.all_data else discover()
         if a.shard:
             i, n = (int(x) for x in a.shard.split('/'))
