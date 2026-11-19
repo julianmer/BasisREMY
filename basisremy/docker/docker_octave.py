@@ -511,8 +511,8 @@ class DockerOctave:
         # caller for ever: coreutils' timeout ends the run (exit code 124).
         limit = self.call_timeout_s()
         exit_code, output = self.container.exec_run(
-            f"timeout -k 10 {limit} octave-cli {script_rel}")
-        if exit_code == 124:
+            f"timeout -s KILL {limit} octave-cli {script_rel}")   # KILL: no octave-workspace dump
+        if exit_code in (124, 137):
             raise RuntimeError(
                 f"Octave did not finish within {limit / 60:g} min and was stopped "
                 f"(BASISREMY_OCTAVE_TIMEOUT sets the limit in seconds).")
