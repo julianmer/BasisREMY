@@ -229,10 +229,7 @@ class SpantBackend(Backend):
             return job
         te = self._num(params, 'TE', 'echo time in ms')
         if key in ('press', 'press_shaped'):
-            tau1 = params.get('Tau 1')
-            tau2 = params.get('Tau 2')
-            tau1 = te / 2.0 if self._blank(tau1) else float(tau1)
-            tau2 = te / 2.0 if self._blank(tau2) else float(tau2)
+            tau1, tau2 = self.press_split(te, params.get('Tau 1'), params.get('Tau 2'), 'spant')
             job.update(te1_s=tau1 / 1e3, te2_s=tau2 / 1e3)
         if key == 'press_shaped':
             pulse = params.get('Path to Pulse')

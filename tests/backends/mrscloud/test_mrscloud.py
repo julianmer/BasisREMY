@@ -162,6 +162,14 @@ class TestMRSCloudParameters:
         # Center Freq is not emitted — MRSCloud derives it from Bfield.
         assert 'Center Freq' not in m
 
+    def test_dual_lobe_pulses_only_near_3t(self, backend):
+        """HERMES / HERCULES with MRSCloud's own (3 T) dual-lobe pulses is refused elsewhere."""
+        backend._check_dual_lobe_field('HERMES', 2.89, False)
+        backend._check_dual_lobe_field('HERMES', 7.0, True)       # a design builds its own
+        backend._check_dual_lobe_field('MEGA', 7.0, False)        # single-lobe: re-centred
+        with pytest.raises(ValueError, match='3 T'):
+            backend._check_dual_lobe_field('HERCULES', 7.0, False)
+
     def test_parse_remy_without_b0_stays_blank(self, backend):
         m, _o = backend.parseREMY({'NumberOfDatapoints': 2048, 'TE': 35})
         assert m['Bfield'] is None
@@ -174,6 +182,7 @@ class TestMRSCloudParameters:
         ('HERMES_GABA_GSH',   'HERMES',   'PRESS'),
         ('HERCULES_TE80',     'HERCULES', 'PRESS'),
         ('mega_sLASER_GABA',  'MEGA',     'sLASER'),
+        ('LASER_TE72',        None,       None),          # plain LASER: not an MRSCloud sequence
     ])
     def test_parse_protocol_table(self, backend, protocol, seq, loc):
         assert backend.parseProtocol(protocol)     == seq
@@ -224,6 +233,7 @@ class TestMRSCloudParameters:
 
 
 # ============================================================ live Octave
+@pytest.mark.slow
 @_OCTAVE
 class TestMRSCloudLive:
     """Per-(sequence, localization) live runs against real MRSCloud Octave code.
@@ -333,6 +343,7 @@ class TestMRSCloudLive:
     not os.path.exists('./example_data/BigGABA_P1P_S01/S01_PRESS_35_act.SPAR'),
     reason="Example data not available",
 )
+@pytest.mark.slow
 class TestMRSCloudIntegration:
     """End-to-end: REMY-extracted params → MRSCloud simulation → exporter."""
 

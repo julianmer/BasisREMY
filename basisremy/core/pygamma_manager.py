@@ -88,7 +88,11 @@ def ensure_env(create: bool = True, log=print) -> Path:
         subprocess.run([uv, 'pip', 'install', '--python', str(python),
                         'pygamma', 'numpy<2'],
                        check=True, capture_output=True, text=True)
-    except subprocess.CalledProcessError as exc:
+    except BaseException as exc:
+        # a half-built environment (python present, pygamma not) would pass for ready
+        shutil.rmtree(env_dir(), ignore_errors=True)
+        if not isinstance(exc, subprocess.CalledProcessError):
+            raise
         raise PyGammaUnavailable(
             f"PyGAMMA environment setup failed:\n{exc.stderr or exc}"
         )
@@ -199,10 +203,12 @@ def run_worker(job: dict, timeout: float = 600.0,
         job_path = tmp_path / 'job.json'
         out_path = tmp_path / 'out.json'
         job_path.write_text(json.dumps(job))
+        container = None
         if runtime == 'docker':
             image = ensure_docker_image()
             shutil.copy2(worker, tmp_path / 'worker.py')
-            cmd = ['docker', 'run', '--rm', '--platform', 'linux/amd64',
+            container = f'basisremy_pygamma_{os.getpid()}_{tmp_path.name[-8:]}'
+            cmd = ['docker', 'run', '--rm', '--name', container, '--platform', 'linux/amd64',
                    '-v', f'{tmp}:/data', image,
                    'python', '/data/worker.py', '/data/job.json',
                    '/data/out.json']
@@ -213,6 +219,8 @@ def run_worker(job: dict, timeout: float = 600.0,
             proc = subprocess.run(cmd, capture_output=True, text=True,
                                   timeout=timeout)
         except subprocess.TimeoutExpired:
+            if container:      # the timeout stops only the docker client, not the container
+                subprocess.run(['docker', 'kill', container], capture_output=True)
             raise RuntimeError(
                 f"PyGAMMA worker timed out after {timeout:.0f}s. If this "
                 f"happens right after a crash on Apple Silicon, Rosetta's "

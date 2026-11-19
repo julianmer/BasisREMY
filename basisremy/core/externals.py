@@ -40,7 +40,7 @@ REGISTRY: dict[str, tuple[str, str]] = {
     # various basis-set formats (LCModel / jMRUI / FSL-MRS / Osprey).
     "basic": (
         "https://github.com/igweckay/MRS-Basis-Set-Conversion-Toolbox.git",
-        "53925137e29fbefd6582171595af59665edd3f9f",
+        "a795cbf2e6e6dc64ea614bd77e68cb97624cb832",
     ),
     # Spinach (Kuprov; MIT) — the spin-dynamics kernel behind the Spinach
     # backend. Fetched sparsely (see SPARSE) and patched for Octave (PATCHES).
@@ -154,8 +154,7 @@ def ensure(name: str) -> str:
         # Pin to the recorded commit. Upstreams occasionally rewrite history and
         # drop the pinned commit (it may also live on a branch the default clone
         # didn't materialise). Try a direct fetch of the commit, and if it is
-        # genuinely gone, fall back to the cloned default branch with a warning
-        # so the backend still works instead of failing outright.
+        # genuinely gone, fail: the default branch is code nobody here has checked.
         if subprocess.run(
             ["git", "-C", str(dest), "checkout", "--quiet", commit], env=env
         ).returncode != 0:
@@ -166,12 +165,10 @@ def ensure(name: str) -> str:
             if subprocess.run(
                 ["git", "-C", str(dest), "checkout", "--quiet", commit], env=env
             ).returncode != 0:
-                print(
-                    f"  ⚠️  pinned commit {commit[:10]} for '{name}' is no longer "
-                    "available upstream; using the repository's default branch "
-                    "instead.",
-                    file=sys.stderr,
-                )
+                shutil.rmtree(dest, ignore_errors=True)
+                raise ExternalFetchError(
+                    f"The pinned commit {commit[:10]} of '{name}' could not be fetched from "
+                    f"{url} (network down, or the commit is gone upstream).")
     except FileNotFoundError as exc:  # git not installed
         raise ExternalFetchError(
             "git is required to fetch simulation backends but was not found on PATH."

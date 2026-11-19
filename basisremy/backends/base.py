@@ -273,6 +273,54 @@ class Backend:
         # a backend-specific sequence name if needed
         raise NotImplementedError("This method should be overridden by subclasses.")
 
+    @staticmethod
+    def require_proton(params):
+        """Raise for a nucleus other than 1H: the engines' spin systems are 1H, so any
+        other scan would come back as a proton basis set at the wrong frequency."""
+        nucleus = str(params.get('Nucleus') or '1H').strip().upper()
+        if nucleus != '1H':
+            raise ValueError(
+                f"The scan's nucleus is {nucleus}; only 1H basis sets are simulated so far.")
+
+    @staticmethod
+    def press_split(te, tau1, tau2, who='PRESS'):
+        """(Tau 1, Tau 2) in ms of a PRESS echo: a blank one is the rest of TE (both blank:
+        TE/2 each); two given values must add up to TE, or the basis would carry a TE the
+        simulation did not run at. Without a TE both must be given."""
+        def num(v):
+            return None if v is None or (isinstance(v, str) and not v.strip()) else float(v)
+        te, tau1, tau2 = num(te), num(tau1), num(tau2)
+        if te is None:
+            if tau1 is None or tau2 is None:
+                raise ValueError(f"{who}: 'TE' (or both 'Tau 1' and 'Tau 2') is required.")
+            return tau1, tau2
+        if tau1 is None and tau2 is None:
+            return te / 2.0, te / 2.0
+        if tau1 is None:
+            tau1 = te - tau2
+        elif tau2 is None:
+            tau2 = te - tau1
+        if tau1 <= 0 or tau2 <= 0 or abs(tau1 + tau2 - te) > 0.01:
+            raise ValueError(
+                f"{who}: Tau 1 ({tau1:g} ms) + Tau 2 ({tau2:g} ms) must equal TE ({te:g} ms).")
+        return tau1, tau2
+
+    @staticmethod
+    def require_one_field(params):
+        """Raise when 'Bfield' and 'Center Freq' name different fields: some engines read the
+        one, some the other, so a sheet where only one was changed would simulate at two fields."""
+        try:
+            b0, cf = float(params.get('Bfield')), float(params.get('Center Freq'))
+        except (TypeError, ValueError):
+            return                                   # one of them is not set: nothing to compare
+        cf = cf / 1e6 if cf > 1000 else cf           # Hz -> MHz
+        if cf < 20 or b0 <= 0:                       # a ppm centre (FID-A shaped), not a frequency
+            return
+        if abs(cf - 42.577 * b0) > 0.005 * cf:
+            raise ValueError(
+                f"Bfield ({b0:g} T = {42.577 * b0:.2f} MHz) and Center Freq ({cf:g} MHz) "
+                f"disagree: set both to the same field.")
+
     def run_simulation(self, params, progress_callback=None, stop_event=None):
         raise NotImplementedError("This method should be overridden by subclasses.")
 
@@ -307,10 +355,18 @@ class Backend:
             # process): reentrant, shared by every worker
             return [self.octave] * max(1, n), []
         extra = []
-        for _ in range(n - 1):
-            session = Oct2Py()
-            self.setup_octave_paths(session)
-            extra.append(session)
+        try:
+            for _ in range(n - 1):
+                session = Oct2Py()
+                extra.append(session)
+                self.setup_octave_paths(session)
+        except BaseException:
+            for session in extra:                    # do not leave the ones already started
+                try:
+                    session.exit()
+                except Exception:                    # noqa: BLE001
+                    pass
+            raise
         return [self.octave] + extra, extra
 
     def simulate_in_parallel(self, items, work, progress_callback=None, stop_event=None):
@@ -356,6 +412,14 @@ class Backend:
                 except BaseException:
                     for fut in futures:
                         fut.cancel()
+                    # the runs still going are discarded: stop them, or leaving the pool
+                    # below waits (minutes) for each to finish
+                    try:
+                        from basisremy.docker.docker_octave import DockerOctave
+                        if isinstance(self.octave, DockerOctave):
+                            self.octave.kill_running_processes()
+                    except Exception:                        # noqa: BLE001 - the failure matters
+                        pass
                     raise
         finally:
             for s in to_close:

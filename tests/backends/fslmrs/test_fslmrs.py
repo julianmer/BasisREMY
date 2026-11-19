@@ -160,6 +160,16 @@ class TestFSLMRSBackend:
     # ------------------------------------------------------------------
     #  Sequence JSON generation
     # ------------------------------------------------------------------
+    @pytest.mark.parametrize("params", [
+        {'Sequence': None}, {'Sequence': 'SPECIAL'},     # no such ideal sequence
+        {'Sequence': 'STEAM'},                           # STEAM without TM
+    ])
+    def test_no_sequence_is_made_up(self, basisremy, params):
+        """An unknown sequence or a missing TM raises instead of simulating something else."""
+        with pytest.raises(ValueError):
+            basisremy.backend._generate_sequence_json(
+                {'TE': 35, 'Bandwidth': 2000, 'Samples': 2048, 'Bfield': 3.0, **params})
+
     @pytest.mark.parametrize("seq_name", [
         'PRESS', 'STEAM', 'sLASER', 'LASER',
         'MEGA-PRESS', 'HERMES', 'HERCULES', 'MEGA-sLASER',
@@ -233,6 +243,7 @@ class TestFSLMRSBackend:
     # ------------------------------------------------------------------
     #  Actual simulations (per sequence)
     # ------------------------------------------------------------------
+    @pytest.mark.slow
     @pytest.mark.parametrize("seq_name", [
         'PRESS', 'STEAM', 'sLASER', 'LASER', 'MEGA-PRESS',
     ])
@@ -254,6 +265,7 @@ class TestFSLMRSBackend:
         assert result[key].shape == (2048,)
         assert np.max(np.abs(result[key])) > 0, "FID should be non-zero"
 
+    @pytest.mark.slow
     def test_simulation_multiple_metabolites(self, basisremy):
         """Test simulation with multiple metabolites"""
         params = {
@@ -269,6 +281,7 @@ class TestFSLMRSBackend:
             assert result[metab].shape == (2048,)
             assert np.max(np.abs(result[metab])) > 0
 
+    @pytest.mark.slow
     def test_inverted_multiplets_keep_their_sign(self, basisremy):
         """No per-metabolite phasing: lactate at TE 144 is inverted, NAA is
         upright (both phased by the sequence's receiver phase)."""
@@ -283,6 +296,7 @@ class TestFSLMRSBackend:
         assert peak_real('NAA', 30) > 0.85
         assert peak_real('Lac', 144) < -0.85
 
+    @pytest.mark.slow
     def test_simulation_writes_intermediate_artefacts(self, basisremy):
         """Backend should allocate an internal workdir; user export is separate."""
         params = {
@@ -321,6 +335,7 @@ class TestFSLMRSBackend:
     not os.path.exists('./example_data/BigGABA_P1P_S01/S01_PRESS_35_act.SPAR'),
     reason="Example data not available"
 )
+@pytest.mark.slow
 class TestFSLMRSIntegration:
     """Integration tests with real data"""
 
@@ -461,6 +476,15 @@ class TestFSLMRSModeErrors:
         """PRESS at 7 T in Simple mode is the ideal sequence at the sheet's TE."""
         b, p = self._backend()
         assert not hasattr(b, 'sequence_to_predefined')
+
+    def test_custom_json_at_another_field_is_refused(self):
+        """A 7 T sequence JSON is not simulated for a 2.89 T sheet (and labelled 2.89 T)."""
+        from basisremy.backends.fslmrs_backend import _DENMATSIM_DIR
+        b, p = self._backend()
+        b.current_mode = 'Custom'
+        p['Custom Sequence'] = os.path.join(_DENMATSIM_DIR, 'sequence_examples', 'example.json')
+        with pytest.raises(ValueError, match='T sequence'):
+            b.run_simulation(p)
 
     def test_custom_sequence_must_be_json(self, tmp_path):
         b, p = self._backend()

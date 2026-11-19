@@ -512,7 +512,10 @@ class DockerOctave:
             print(f"{'-'*80}")
             print(f"✗ Octave execution failed with exit code {exit_code}")
             print(f"{'-'*80}")
-            raise RuntimeError(f"Octave execution failed with exit code {exit_code}")
+            # the end of Octave's own output is the reason; the caller (GUI, harness) shows it
+            tail = output.decode(errors='replace').strip()[-1500:]
+            raise RuntimeError(f"Octave execution failed with exit code {exit_code}"
+                               + (f":\n{tail}" if tail else ""))
 
         if show_output:
             print(f"{'-'*80}")

@@ -208,14 +208,8 @@ class SpinachPressShaped(_SpinachRuntime):
         return 'PRESS' if 'press' in str(protocol or '').lower() else None
 
     def _build_args(self, params):
-        te = params.get('TE')
-        te = float(te) if te not in (None, '') else None
-        tau1 = params.get('Tau 1')
-        tau2 = params.get('Tau 2')
-        if tau1 in (None, ''):
-            tau1 = te / 2.0 if te is not None else self._num(params, 'Tau 1')
-        if tau2 in (None, ''):
-            tau2 = te / 2.0 if te is not None else self._num(params, 'Tau 2')
+        tau1, tau2 = self.press_split(params.get('TE'), params.get('Tau 1'),
+                                      params.get('Tau 2'), 'Spinach')
         return ['press_shaped',
                 self._num(params, 'Samples'), self._num(params, 'Bandwidth'),
                 self._num(params, 'Bfield'), float(params.get('Linewidth') or 1.0),

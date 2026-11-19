@@ -232,8 +232,11 @@ def run_worker(job: dict, runtime: str | None = None,
         (tmp_path / 'job.json').write_text(json.dumps(job))
         shutil.copy2(_WORKER, tmp_path / 'spant_worker.R')
         out_path = tmp_path / 'out.json'
+        container = None
         if runtime == 'docker':
-            cmd = ['docker', 'run', '--rm', '-v', f'{tmp}:/data', _DOCKER_IMAGE,
+            container = f'basisremy_spant_{os.getpid()}_{tmp_path.name[-8:]}'
+            cmd = ['docker', 'run', '--rm', '--name', container,
+                   '-v', f'{tmp}:/data', _DOCKER_IMAGE,
                    'Rscript', '/data/spant_worker.R', '/data/job.json', '/data/out.json']
         else:
             rscript = find_rscript()
@@ -244,6 +247,8 @@ def run_worker(job: dict, runtime: str | None = None,
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
+            if container:      # the timeout stops only the docker client, not the container
+                subprocess.run(['docker', 'kill', container], capture_output=True)
             raise RuntimeError(f"Spant worker timed out after {timeout:.0f}s.")
         if not out_path.exists():
             raise RuntimeError(

@@ -608,7 +608,9 @@ class FSLMRSBackend(Backend):
             # STEAM: 90° - TE/2 - 90° - TM - 90° - TE/2 - ACQ
             # 3 RF pulses = 3 delays, 3 rephaseAreas, 3 CoherenceFilter
             tm_raw = params.get('TM')
-            tm = 10.0 if self._is_missing(tm_raw) else float(tm_raw)  # keeps an explicit 0
+            if self._is_missing(tm_raw):
+                raise ValueError("FSL-MRS: STEAM needs the mixing time TM (ms).")
+            tm = float(tm_raw)
             seq_def.update({
                 'RF': [
                     {'time': ideal_pulse_duration, 'frequencyOffset': 0, 'phaseOffset': 0,
@@ -730,16 +732,11 @@ class FSLMRSBackend(Backend):
                   f"{', '.join(f'{p:g}' for p in edit_ppm)} ppm")
 
         else:
-            # Generic single pulse excitation for unknown sequences
-            seq_def.update({
-                'RF': [
-                    {'time': ideal_pulse_duration, 'frequencyOffset': 0, 'phaseOffset': 0,
-                     'amp': [amp_90], 'phase': [0], 'grad': [0, 0, 0]},
-                ],
-                'delays': [te / 1000.0],
-                'rephaseAreas': [[0, 0, 0]],
-                'CoherenceFilter': [-1],
-            })
+            # an unknown sequence must not come back as a (pulse-acquire) basis set
+            raise ValueError(
+                f"FSL-MRS: no ideal-pulse sequence for {sequence!r}; choose one of "
+                f"{', '.join(s for s in self.supported_sequences if s != 'Custom')}, "
+                f"or give a sequence file.")
 
         return seq_def
 
@@ -825,6 +822,20 @@ class FSLMRSBackend(Backend):
                     raise ValueError(
                         f"FSL-MRS: 'Custom Sequence' JSON has no '{key}' entry — "
                         f"it is not an FSL-MRS sequence description.")
+            if pulseq_variants is None:
+                # As for a template: the file's pulses and timing at the file's field, read out
+                # on the scan's grid (the sheet), so the basis is what the export header says.
+                try:
+                    b0_file, b0 = float(seq_params.get('B0')), float(params.get('Bfield'))
+                except (TypeError, ValueError):
+                    b0_file = b0 = None
+                if b0 is not None and abs(b0 - b0_file) > 0.5:
+                    raise ValueError(
+                        f"FSL-MRS: '{os.path.basename(params['Custom Sequence'])}' is a "
+                        f"{b0_file:g} T sequence, but Bfield is {b0:g} T. Set Bfield (and "
+                        f"Center Freq) to {b0_file:g} T, or use a sequence for {b0:g} T.")
+                seq_params['Rx_Points'] = int(float(params['Samples']))
+                seq_params['Rx_SW'] = float(params['Bandwidth'])
 
         elif (self.current_mode == 'Template'
               and not self._is_missing(params.get('Template File'))):
@@ -870,8 +881,12 @@ class FSLMRSBackend(Backend):
         # Sub-experiments: one sequence per editing condition, or a single
         # unlabelled run for everything else.
         sequence = params['Sequence']
+        scheme = self._SCHEMES.get(sequence, {})   # A-D editing targets, for DIFF1 below
         if pulseq_variants:
             variants = pulseq_variants
+            if set(variants) == set('ABCD'):
+                from basisremy.core.sequence_design import read_design
+                scheme = read_design(params['Custom Sequence'], params.get('Bfield')).scheme or {}
         elif seq_params is not None:
             variants = {None: seq_params}
         elif sequence in self._mega_sequences:
@@ -954,7 +969,15 @@ class FSLMRSBackend(Backend):
                 else:
                     a, b, c, d = (fids[k] for k in 'ABCD')
                     basis_set[f'{metab} (SUM)'] = a + b + c + d
-                    basis_set[f'{metab} (DIFF1)'] = (b + c) - (a + d)
+                    # DIFF1 (GABA): the two sub-experiments editing at 1.9 ppm minus the
+                    # other two - HERMES B + C, HERCULES C + D
+                    gaba = [k for k in 'ABCD'
+                            if any(abs(p - 1.9) < 0.05 for p in scheme.get(k, ()))]
+                    if len(gaba) == 2:
+                        basis_set[f'{metab} (DIFF1)'] = (
+                            sum(fids[k] for k in gaba) - sum(fids[k] for k in 'ABCD' if k not in gaba))
+                    else:
+                        basis_set[f'{metab} (DIFF1)'] = (b + c) - (a + d)
                     basis_set[f'{metab} (DIFF2)'] = (a + c) - (b + d)
             print(f"  Generated {len(fids)} FID(s) with {len(next(iter(fids.values())))} points")
 

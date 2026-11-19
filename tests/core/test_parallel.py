@@ -106,6 +106,7 @@ class TestSimulateInParallel:
         assert sessions == {id(b.octave)}     # the (reentrant) runner is shared, not copied
 
 
+@pytest.mark.slow
 @pytest.mark.skipif(not _docker_available(), reason='needs Docker')
 class TestParallelLive:
 

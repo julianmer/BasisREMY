@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import os
+import re
 import json
 
 import numpy as np
@@ -445,7 +446,7 @@ class MRSCloudBackend(Backend):
         if protocol is None:
             return None
         p = str(protocol).lower()
-        if 'special' in p:                      # not an MRSCloud sequence
+        if 'special' in p or self._plain_laser(p):   # not MRSCloud sequences
             return None
         if 'hercules' in p:
             return 'HERCULES'
@@ -459,6 +460,11 @@ class MRSCloudBackend(Backend):
     _SEQUENCE_WORDS = ('press', 'laser', 'semi', 'steam', 'svs_se', 'svs_edit', 'mega', 'hermes',
                        'herc', 'unedited')
 
+    @staticmethod
+    def _plain_laser(p: str) -> bool:
+        """LASER with six adiabatic pulses (not sLASER / semi-LASER): MRSCloud has none."""
+        return bool(re.search(r'(?<!s)laser', p)) and 'semi' not in p
+
     def _names_sequence(self, p: str) -> bool:
         return any(w in p for w in self._SEQUENCE_WORDS)
 
@@ -470,7 +476,7 @@ class MRSCloudBackend(Backend):
         if protocol is None:
             return None
         p = str(protocol).lower()
-        if 'special' in p or not self._names_sequence(p):
+        if 'special' in p or self._plain_laser(p) or not self._names_sequence(p):
             return None
         if 'steam' in p:
             return 'STEAM_7T'
@@ -763,6 +769,18 @@ class MRSCloudBackend(Backend):
         except ValueError:
             return dest.replace('\\', '/')
 
+    @staticmethod
+    def _check_dual_lobe_field(sequence, bfield, design):
+        """Raise for HERMES / HERCULES with MRSCloud's own dual-lobe editing pulses away from
+        3 T: those waveforms hold the split between their two lobes in Hz (2.66 ppm at 3 T),
+        so at another field neither lobe is on its target. A design builds them for the field."""
+        if sequence in ('HERMES', 'HERCULES') and not design and abs(bfield - 3.0) > 0.3:
+            raise ValueError(
+                f"MRSCloud: its {sequence} dual-lobe editing pulses are 3 T waveforms (the lobe "
+                f"split is fixed in Hz) and would miss their targets at {bfield:g} T. Use a "
+                f"sequence design (the wand), which builds the pulse for this field, or "
+                f"another engine.")
+
     def run_simulation(self, params, progress_callback=None, stop_event=None):
         """Run MRSCloud per-metabolite and return { metab : 1-D complex FID }."""
         # Lazy Octave init
@@ -822,6 +840,7 @@ class MRSCloudBackend(Backend):
             raise ValueError(
                 "MRSCloud: Bfield (T) must be set before simulating — it is "
                 "read from the data header or entered by hand.") from None
+        self._check_dual_lobe_field(sequence, bfield, bool(design))
         field_str    = self._parameter_set(bfield)
         edit_target  = ''   # adapter signature only; MRSCloud has no such input
         edit_on      = float(params.get('Edit On',  1.9))

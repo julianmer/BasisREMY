@@ -81,3 +81,18 @@ def test_split_patch(repo):
     _, patch = repo
     chunks = externals._split_patch(patch.read_text())
     assert len(chunks) == 2 and chunks[0].startswith('diff --git a/a.m') and chunks[1].startswith('diff --git a/b.m')
+
+
+def test_every_patch_is_packaged():
+    """A patch the package applies at run time is in the wheel's package data."""
+    import fnmatch
+    import tomllib
+    from pathlib import Path
+    import basisremy
+    pkg = Path(basisremy.__file__).parent
+    with open(pkg.parent / 'pyproject.toml', 'rb') as f:
+        patterns = tomllib.load(f)['tool']['setuptools']['package-data']['basisremy']
+    for name, patch in externals.PATCHES.items():
+        rel = Path(os.path.abspath(patch)).relative_to(pkg).as_posix()
+        assert os.path.isfile(patch), name
+        assert any(fnmatch.fnmatch(rel, pat) for pat in patterns), f'{rel} is not in package-data'

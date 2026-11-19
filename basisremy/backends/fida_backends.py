@@ -304,6 +304,8 @@ class FidaIdeal(FidaBackend):
         for opt in self.dropdown.get('Sequence', []):
             if opt.lower() == s:
                 return opt
+        if 'mega' in s or 'hermes' in s or 'herc' in s:
+            return None
         # Cross-backend synonyms
         if 'steam' in s:
             return 'STEAM'
@@ -330,8 +332,8 @@ class FidaIdeal(FidaBackend):
         if protocol is None:
             return None
         p = str(protocol).lower()
-        if 'mega' in p:
-            print("Warning: FidaIdeal does not support MEGA editing — ignoring.")
+        if 'mega' in p or 'hermes' in p or 'herc' in p:
+            return None      # an edited scan is not the plain sequence of its localisation
         if 'slaser' in p:
             print("Warning: FidaIdeal does not support sLASER. Switch backend.")
             return None
@@ -423,15 +425,8 @@ class FidaPressShaped(FidaBackend):
         return 'PRESS' if 'press' in str(protocol).lower() else None
 
     def _build_args(self, params, metab):
-        te   = params.get('TE')
-        te   = float(te) if te is not None else None
-        tau1 = params.get('Tau 1')
-        tau2 = params.get('Tau 2')
-        if te is None and (tau1 in (None, '') or tau2 in (None, '')):
-            raise ValueError(
-                f"{self.name}: 'TE' (or both 'Tau 1' and 'Tau 2') is required.")
-        if tau1 in (None, ''): tau1 = te / 2.0
-        if tau2 in (None, ''): tau2 = te / 2.0
+        tau1, tau2 = self.press_split(params.get('TE'), params.get('Tau 1'),
+                                      params.get('Tau 2'), self.name)
 
         pulse_src = params.get('Path to Pulse')
         if not pulse_src:

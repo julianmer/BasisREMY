@@ -152,6 +152,7 @@ class TestSpinachShapedSchema:
 
 
 # ------------------------------------------------------------------ live
+@pytest.mark.slow
 @pytest.mark.skipif(not _octave_runtime(), reason='needs Docker or a local Octave')
 @pytest.mark.skipif(not _spinach_fetchable(), reason='Spinach could not be fetched (network)')
 class TestSpinachLive:
