@@ -337,6 +337,7 @@ class BasisREMYApp:
         self.seq_file: str | None = None      # optional Pulseq (.seq) file of the acquisition
         self.basis_set: dict | None = None
         self._basis_set_valid = False
+        self._sim_params: dict = {}           # the parameters the basis set was simulated with
 
         # simulation threading
         self._sim_stop_event = threading.Event()
@@ -523,11 +524,6 @@ class BasisREMYApp:
         self._current_step = current
 
         if current == "params":
-            if self._basis_set_valid:
-                self._basis_set_valid = False
-                self._step_unlocked["sim"] = False
-                self.validate_inputs()
-
             # cancel any in-flight simulation immediately
             if self._sim_thread is not None and self._sim_thread.is_alive():
                 print("⏹  Cancelling simulation (user navigated back)…")
@@ -668,6 +664,10 @@ class BasisREMYApp:
                 "flat round dense").classes("br-muted shrink-0")
 
     def _clear_seq(self) -> None:
+        if getattr(self, "_plan", None) is not None:
+            # the design is already on the sheet: take its values back as well
+            parameter_sheet._drop_file(self)
+            self._rebuild_soon()
         self.seq_file = None
         if not self.selected_file:
             self.process_button.disable()
@@ -762,6 +762,8 @@ class BasisREMYApp:
                     best_engine(self.BasisREMY, MRSinMRS)
                 self._user_set, self._want = set(), {}
             if self.seq_file and not self._apply_sequence_file():
+                if picked:
+                    self._build_tab2()     # the sheet shows the new file's values all the same
                 return
         except Exception as exc:  # noqa: BLE001
             ui.notify(f"Could not read file: {exc}", type="negative")
@@ -797,10 +799,13 @@ class BasisREMYApp:
                 with ui.row().classes("w-full justify-between items-center"):
                     ui.button("Back", icon="arrow_back",
                               on_click=lambda: self._goto("data")).props("flat color=primary")
-                    self.simulate_button = ui.button(
-                        "Simulate basis set", icon="auto_awesome",
-                        on_click=self._simulate_basis,
-                    ).props("color=primary unelevated")
+                    with ui.row().classes("items-center gap-3 no-wrap"):
+                        # why Simulate is disabled (a disabled button shows no tooltip)
+                        self._sim_reason = ui.label("").classes("text-xs br-muted")
+                        self.simulate_button = ui.button(
+                            "Simulate basis set", icon="auto_awesome",
+                            on_click=self._simulate_basis,
+                        ).props("color=primary unelevated")
                     self.simulate_button.disable()
 
         self.validate_inputs()
@@ -925,19 +930,28 @@ class BasisREMYApp:
         # Validate what the current mode actually shows — hidden fields (e.g.
         # Sequence in FSL-MRS Template mode) must not block Simulate.
         visible = backend.get_params_for_mode()
-        all_filled = all(
-            _ok(key, value)
-            for key, value in visible.items()
-            if key != "Metabolites"
-        )
+        missing = [key for key, value in visible.items()
+                   if key != "Metabolites" and not _ok(key, value)]
         if self.metab_checks:
             at_least_one = any(cb.value for cb in self.metab_checks.values())
         else:
             at_least_one = True
-        if all_filled and at_least_one:
+        if not missing and at_least_one:
             self.simulate_button.enable()
+            self._sim_reason.set_text("")
         else:
             self.simulate_button.disable()
+            self._sim_reason.set_text(
+                "Missing or not a number: " + ", ".join(registry_get(k).label or k for k in missing)
+                if missing else "Tick at least one metabolite.")
+
+        # A basis set belongs to the parameters it was simulated with: once the sheet differs,
+        # the results step is locked again (looking at the sheet alone does not discard it).
+        if self._basis_set_valid and self._sim_params != {**backend.optional_params,
+                                                           **backend.mandatory_params}:
+            self._basis_set_valid = False
+            self._step_unlocked["sim"] = False
+            self._refresh_stepper()
 
     # ============================================================== Octave check
     def _show_octave_instructions(self, manager) -> None:
@@ -1001,6 +1015,14 @@ class BasisREMYApp:
 
         backend = self.BasisREMY.backend
         try:
+            sheet = {**backend.optional_params, **backend.mandatory_params}
+            backend.require_proton(sheet)
+            backend.require_one_field(sheet)
+        except ValueError as exc:
+            ui.notify(str(exc), type="negative")
+            self._sim_launching = False
+            return
+        try:
             if backend.requires_octave and backend.octave is None:
                 from basisremy.core.octave_manager import OctaveManager
                 manager = OctaveManager()
@@ -1039,6 +1061,12 @@ class BasisREMYApp:
         self.progress_label.set_text("0%")
         self._sim_started = time.monotonic()
 
+        # The run's own parameters: the results are plotted and exported with these, not
+        # with whatever the sheet holds later (another file, another engine).
+        import copy
+        backend = self.BasisREMY.backend
+        self._sim_params = copy.deepcopy({**backend.optional_params, **backend.mandatory_params})
+
         self._sim_stop_event.clear()
         self._sim_thread = threading.Thread(target=self._run_simulation, daemon=True)
         self._sim_thread.start()
@@ -1056,7 +1084,7 @@ class BasisREMYApp:
             # Mandatory params win on key clashes; optional params (TM,
             # Custom Sequence, Template File, …) must reach the backend too.
             basis = backend.run_simulation(
-                {**backend.optional_params, **backend.mandatory_params},
+                self._sim_params,
                 progress_callback,
                 stop_event=self._sim_stop_event,
             )
@@ -1216,7 +1244,7 @@ class BasisREMYApp:
     def _open_export_dialog(self) -> None:
         if not self.basis_set:
             return
-        open_export_dialog(self.basis_set, self.BasisREMY.backend.mandatory_params)
+        open_export_dialog(self.basis_set, self._sim_params)
 
     def _update_plot(self, _event=None) -> None:
         axis_col = "#8a95a3"  # neutral grey that reads on light and dark
@@ -1230,7 +1258,7 @@ class BasisREMYApp:
         self.ax.spines["bottom"].set_color(axis_col)
         self.ax.tick_params(colors=axis_col)
 
-        mp = self.BasisREMY.backend.mandatory_params
+        mp = self._sim_params
         cf_raw = mp.get("Center Freq")
         if cf_raw in (None, "", "missing input"):
             b0_raw = mp.get("Bfield")

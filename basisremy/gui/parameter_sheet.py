@@ -388,7 +388,7 @@ def _file_options(app) -> dict:
             if path and path.lower().endswith('.seq'):
                 opts.setdefault(path, os.path.basename(path))
         return opts
-    opts = {_NONE: "Ideal pulses"}
+    opts = {_NONE: _no_file_label(app)}
     for path in [app.seq_file, *app._seq_files, *sd.saved_designs()]:
         if path:
             opts.setdefault(path, os.path.basename(path))
@@ -396,6 +396,18 @@ def _file_options(app) -> dict:
         for info in b.predefined_sequences.values():
             opts[_TEMPLATE + info['description']] = f"FSL-MRS example: {info['description']}"
     return opts
+
+
+def _no_file_label(app) -> str:
+    """What runs without a sequence file: ideal pulses, or - on a route with shaped pulses only -
+    the engine's built-in ones, by name."""
+    b = app.BasisREMY.backend
+    _, route = ss.current(app.BasisREMY)
+    if route is None or all(v == ss.IDEAL for v in route.pulses.values()):
+        return "Ideal pulses"
+    names = sorted({str(v)[len('standard:'):] for v in {**b.optional_params, **b.mandatory_params}.values()
+                    if str(v).startswith('standard:')})
+    return f"Built-in pulses ({', '.join(names)})" if names else "The engine's own pulses"
 
 
 def _file_value(app) -> str:
@@ -508,7 +520,7 @@ async def _pulse_design(app, path: str) -> None:
     role = await _ask_role([r for r in sd.roles(d.kind)], path)
     if role is None:
         return
-    dur, _why = sd.default_duration(path, role)
+    dur, why = sd.default_duration(path, role)
     d.pulses[role] = {'source': path, 'dur': dur}
     target = os.path.join(sd.designs_dir(), sd.default_name(d) + ".seq")
     n = 2
@@ -523,6 +535,10 @@ async def _pulse_design(app, path: str) -> None:
     ui.notify(f"{os.path.basename(path)} as the {ss.ROLE_NAME[role].lower()} pulse: saved as "
               f"{os.path.basename(target)} (open the wand to change it).", type="positive",
               multi_line=True)
+    if why.startswith('typical'):      # the file holds no duration: say which one was assumed
+        ui.notify(f"{os.path.basename(path)} holds no duration: {dur:g} ms is assumed. "
+                  f"Set the pulse's real duration in the wand.", type="warning",
+                  multi_line=True, timeout=0, close_button=True)
     await use_file(app, target)
 
 
@@ -540,14 +556,18 @@ def _drop_file(app) -> None:
     b = br.backend
     pl = getattr(app, '_plan', None)
     if pl is not None:
+        import copy
         given = br.from_file.get(b.name, {})
         for k in pl.values:
             if k in ss.SCAN_KEYS:
                 continue
             given.pop(k, None)
-            for params in (b.mandatory_params, b.optional_params):
-                if k in params and k not in ('Path to Pulse', 'Edit Pulse Path'):
-                    params[k] = None
+            # back to the engine's own value (its built-in pulse, duration and slab); a route
+            # with shaped pulses only has no field for these and would stay blocked on a blank
+            for params, defaults in zip((b.mandatory_params, b.optional_params),
+                                        getattr(b, '_defaults', ({}, {}))):
+                if k in params:
+                    params[k] = copy.deepcopy(defaults.get(k))
     app.seq_file, app._design, app._plan = None, None, None
     if b.name == 'FSL-MRS':
         b.optional_params['Custom Sequence'] = None
