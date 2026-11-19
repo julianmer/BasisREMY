@@ -115,3 +115,13 @@ def test_engines_need_the_runtime_folder(tmp_path, monkeypatch):
     assert basisremy.prepare_runtime() == home.resolve()
     assert os.getcwd() == str(home.resolve())
     _check_working_directory()
+
+
+def test_octave_call_timeout_from_the_environment(monkeypatch):
+    from basisremy.docker.docker_octave import DockerOctave
+    monkeypatch.delenv('BASISREMY_OCTAVE_TIMEOUT', raising=False)
+    assert DockerOctave.call_timeout_s() == 7200
+    monkeypatch.setenv('BASISREMY_OCTAVE_TIMEOUT', '90')
+    assert DockerOctave.call_timeout_s() == 90
+    monkeypatch.setenv('BASISREMY_OCTAVE_TIMEOUT', 'soon')
+    assert DockerOctave.call_timeout_s() == 7200

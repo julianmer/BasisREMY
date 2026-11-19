@@ -105,9 +105,10 @@ class TestSpinachSchema:
         assert opt['Nucleus'] == '1H'
         assert b.parseProtocol('PRESS_35') == 'PRESS'
         assert b.parseProtocol('steam_te20') == 'STEAM'
-        assert b.parseProtocol('sLASER') == 'LASER'
+        assert b.parseProtocol('LASER_TE72') == 'LASER'
+        assert b.parseProtocol('sLASER') is None           # semi-LASER is not LASER
         assert b.parseProtocol('') is None
-        assert b.map_sequence_in('MEGA-PRESS') == 'PRESS'
+        assert b.map_sequence_in('MEGA-PRESS') is None     # an edited scan is not plain PRESS
 
     def test_patch_and_shims_ship_with_the_package(self):
         patch = ADAPTERS_DIR / 'backends' / 'spinach_octave.patch'

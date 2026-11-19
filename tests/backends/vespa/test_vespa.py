@@ -94,6 +94,8 @@ class TestVespaBackend:
         assert b.map_sequence_in('UnEdited') == 'PRESS'
         assert b.map_sequence_in('steam_te11') == 'STEAM'
         assert b.map_sequence_in('MEGA-PRESS') is None  # not supported (yet)
+        assert b.map_sequence_in('Bruker:CSI (Pulse-acquire)') is None   # 'se' inside a word
+        assert b.map_sequence_in('csi_se_30') == 'Spin Echo'
 
     def test_unsupported_sequence_raises(self):
         b = VespaBackend()

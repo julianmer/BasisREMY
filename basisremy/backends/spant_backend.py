@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import os
+import re
 
 import numpy as np
 
@@ -155,7 +156,10 @@ class SpantBackend(Backend):
         # 'UnEdited' is the MRSCloud / BigGABA name for a plain acquisition
         if 'press' in s or 'unedited' in s:
             return 'PRESS'
-        if 'spin' in s or 'se' in s:
+        if 'pulse-acquire' in s or 'pulse acquire' in s:
+            return 'Pulse-acquire'
+        # 'se' as a word (se_30, csi_se), not the letters inside another one
+        if 'spin' in s or re.search(r'(^|[^a-z])se([^a-z]|$)', s):
             return 'Spin Echo'
         return None
 

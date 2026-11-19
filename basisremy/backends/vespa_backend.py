@@ -13,6 +13,8 @@
 #                                                                                                  #
 ####################################################################################################
 
+import re
+
 from basisremy.backends.base import Backend
 
 
@@ -91,7 +93,8 @@ class VespaBackend(Backend):
             return 'PRESS'
         if 'laser' in s:
             return None   # LASER/sLASER not supported (yet); 'laser' contains 'se'
-        if 'spin' in s or 'se' in s:
+        # 'se' as a word (se_30, csi_se), not the letters inside another one (pulse-acquire)
+        if 'spin' in s or re.search(r'(^|[^a-z])se([^a-z]|$)', s):
             return 'Spin Echo'
         return None
 

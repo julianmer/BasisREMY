@@ -56,7 +56,9 @@ run_job <- function(job) {
     # the others have no such argument
     mol <- tryCatch(get_mol_paras(name, ft = job$ft_hz),
                     error = function(e) get_mol_paras(name))
-    if (!is.null(lw)) {
+    # The sheet's linewidth is for the metabolites. spant's lipid / macromolecule components
+    # (lip09, mm12, mm_3t ...) are broad lines by definition and keep their own widths.
+    if (!is.null(lw) && !grepl("^(mm|lip)", tolower(name))) {
       for (i in seq_along(mol$spin_groups)) mol$spin_groups[[i]]$lw <- lw
     }
     mol

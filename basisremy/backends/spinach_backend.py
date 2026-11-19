@@ -161,6 +161,10 @@ class SpinachBackend(_SpinachRuntime):
         p = str(protocol or '').lower()
         if not p:
             return None
+        if 'mega' in p or 'hermes' in p or 'herc' in p:
+            return None      # an edited scan is not the plain sequence of its localisation
+        if 'slaser' in p or 'semi' in p:
+            return None      # semi-LASER is not LASER (four refocusing pulses, not six)
         if 'press' in p or 'unedited' in p or 'svs_se' in p:   # svs_se: Siemens product PRESS
             return 'PRESS'
         if 'steam' in p:

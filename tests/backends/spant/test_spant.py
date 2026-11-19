@@ -66,6 +66,7 @@ class TestSchema:
         ('PRESS_35', 'PRESS'), ('svs_se_30', 'Spin Echo'), ('STEAM_TE20', 'STEAM'),
         ('semi_LASER_TE30', 'sLASER'), ('MEGA_PRESS_GABA', 'MEGA-PRESS'),
         ('UnEdited', 'PRESS'), ('HERMES', None), ('LASER_TE30', None),
+        ('Bruker:CSI (Pulse-acquire)', 'Pulse-acquire'), ('fid_13C', None),
     ])
     def test_map_sequence_in(self, backend, protocol, expected):
         assert backend.map_sequence_in(protocol) == expected

@@ -349,6 +349,16 @@ class DockerOctave:
         except Exception:
             return []
 
+    @staticmethod
+    def call_timeout_s() -> int:
+        """Seconds one Octave call may take: BASISREMY_OCTAVE_TIMEOUT, else two hours (the
+        longest runs are MRSCloud at 101 spatial points and CustomSLaser, which simulates every
+        metabolite in one call)."""
+        try:
+            return max(1, int(float(os.environ.get('BASISREMY_OCTAVE_TIMEOUT', ''))))
+        except ValueError:
+            return 7200
+
     def kill_running_processes(self):
         """Kill the Octave process running this instance's script — never the
         simulations of other sessions in the shared container."""
@@ -497,7 +507,15 @@ class DockerOctave:
             os.remove(result_path)
         except OSError:
             pass
-        exit_code, output = self.container.exec_run(f"octave-cli {script_rel}")
+        # A hung Octave (an input prompt in upstream code, a wedged BLAS) must not hang the
+        # caller for ever: coreutils' timeout ends the run (exit code 124).
+        limit = self.call_timeout_s()
+        exit_code, output = self.container.exec_run(
+            f"timeout -k 10 {limit} octave-cli {script_rel}")
+        if exit_code == 124:
+            raise RuntimeError(
+                f"Octave did not finish within {limit / 60:g} min and was stopped "
+                f"(BASISREMY_OCTAVE_TIMEOUT sets the limit in seconds).")
 
         if show_output or exit_code != 0:
             output_text = output.decode()
