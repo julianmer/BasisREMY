@@ -7,8 +7,9 @@ public datasets and keep the terms of their sources, given below. They are not p
 ## Big GABA (`BigGABA_G1P_S01/`, `BigGABA_P1P_S01/`, `BigGABA_S1P_S01/`)
 
 Short-TE PRESS scans (TE 35 ms) of one subject (S01) at a GE, a Philips and a Siemens site of the
-Big GABA multi-site study, from the Big GABA repository on NITRC:
-https://www.nitrc.org/projects/biggaba/
+Big GABA multi-site study: unchanged copies of the files of subject S01 in the PRESS releases
+`G1_P`, `P1_P` and `S1_P` of the Big GABA repository on NITRC (de-identified by the Big GABA
+authors), https://www.nitrc.org/projects/biggaba/
 
 Licence: Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0),
 https://creativecommons.org/licenses/by-nc/4.0/ . The data may be shared and adapted for
