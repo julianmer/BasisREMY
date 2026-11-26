@@ -1071,7 +1071,10 @@ class BasisREMYApp:
         self._sim_thread = threading.Thread(target=self._run_simulation, daemon=True)
         self._sim_thread.start()
 
-        self._sim_timer = ui.timer(0.1, self._poll_simulation)
+        # hosted in the page layout, not the Simulate button's slot: a sheet rebuild
+        # (_rebuild_soon landing after the click) would delete the timer and end the polling
+        with self.panel3.client.layout:
+            self._sim_timer = ui.timer(0.1, self._poll_simulation)
 
     def _run_simulation(self) -> None:
         backend = self.BasisREMY.backend
