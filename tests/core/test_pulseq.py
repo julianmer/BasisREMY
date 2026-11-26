@@ -53,6 +53,14 @@ def _press(path, te1_ms=20.0, te_ms=35.0, samples=2048, dwell=250e-6):
     return path
 
 
+def test_rf_centre_is_the_peak_for_excitation_and_the_middle_otherwise():
+    flat = np.ones(20)
+    assert pulseq.rf_centre_s(flat, 1e-6, 'exc') == pytest.approx(10e-6)
+    asym = np.ones(100); asym[75] = 2.0
+    assert pulseq.rf_centre_s(asym, 1e-6, 'exc') == pytest.approx(75.5e-6)
+    assert pulseq.rf_centre_s(asym, 1e-6, 'ref') == pytest.approx(50e-6)
+
+
 def test_read_press_timing_and_pulses(tmp_path):
     info = pulseq.read_seq(_press(tmp_path / 'press.seq'))
     assert pulseq.sequence_type(info) == 'PRESS'

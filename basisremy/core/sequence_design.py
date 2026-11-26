@@ -234,8 +234,21 @@ def recommend(kind: str, te: float, sheet: dict | None = None, header: dict | No
 #**************************************************************************************************#
 #                                            timeline                                              #
 #**************************************************************************************************#
+def _lead_ms(source: str, role: str, dur_ms: float) -> float:
+    """ms from a pulse's start to its reference point (pulseq.rf_centre_s): the peak of an
+    excitation, the middle otherwise."""
+    if role != 'exc':
+        return dur_ms / 2
+    from basisremy.core.pulseq import rf_centre_s
+    from basisremy.core.sequence_view import read_pulse
+    amp = read_pulse(source, 'exc').waveform[:, 1]
+    return rf_centre_s(amp, dur_ms / len(amp), 'exc')
+
+
 def events(d: Design) -> list[dict]:
-    """[{'role', 'centre', 'dur', 'source', 'axis'}] in ms from the excitation's centre."""
+    """[{'role', 'centre', 'dur', 'lead', 'source', 'axis'}] in ms from the excitation's centre;
+    'lead' is the time from the pulse's start to its centre (its reference point, see
+    pulseq.rf_centre_s), dur / 2 unless the pulse is an asymmetric excitation."""
     te, t, kind = d.te, d.timing, layout(d.kind)
     ev = [('exc', 0.0, 'x')]
     if kind in ('PRESS', 'MEGA-PRESS'):
@@ -264,7 +277,9 @@ def events(d: Design) -> list[dict]:
     for role, c, axis in sorted(ev, key=lambda e: e[1]):
         p = d.pulses[role]
         ideal = p['source'] == 'ideal'
-        out.append({'role': role, 'centre': c, 'dur': 0.0 if ideal else float(p['dur']),
+        dur = 0.0 if ideal else float(p['dur'])
+        out.append({'role': role, 'centre': c, 'dur': dur,
+                    'lead': 0.0 if ideal else _lead_ms(p['source'], role, dur),
                     'source': None if ideal else p['source'], 'axis': None if ideal else axis})
     return out
 
@@ -330,12 +345,12 @@ def problems(d: Design) -> list[str]:
         return out
     ev = events(d)
     for a, b in zip(ev, ev[1:]):
-        gap = (b['centre'] - b['dur'] / 2) - (a['centre'] + a['dur'] / 2)
+        gap = (b['centre'] - b['lead']) - (a['centre'] + a['dur'] - a['lead'])
         if gap < 0:
             out.append(f"The {ss.ROLE_NAME[a['role']].lower()} and {ss.ROLE_NAME[b['role']].lower()} "
                        f"pulses overlap by {-gap:.2f} ms: shorten them or lengthen TE.")
     last = ev[-1]
-    if last['centre'] + last['dur'] / 2 > echo(d) + 1e-6:
+    if last['centre'] + last['dur'] - last['lead'] > echo(d) + 1e-6:
         out.append("The last pulse runs past the echo: shorten it or lengthen TE.")
     return out
 
@@ -374,6 +389,7 @@ def write_seq(d: Design, path: str) -> str:
     """Write the design as a Pulseq .seq: one acquisition (MEGA: ON, then OFF) of the RF pulses
     with their slice gradients, the excitation rephasers, and the readout starting at the echo."""
     import pypulseq as pp
+    from basisremy.core.pulseq import rf_centre_s
     errs = problems(d)
     if errs:
         raise ValueError(" ".join(errs))
@@ -404,6 +420,7 @@ def write_seq(d: Design, path: str) -> str:
             built[key] = _waveform(e['source'], role, e['dur'])
         signal, gshape, bw = built[key]
         dur = len(signal) * 1e-6
+        lead = rf_centre_s(signal, 1e-6, role)                # reference point within the pulse
         if role == 'edit' and len(targets) > 1:               # dual-lobe: one lobe per target
             t = (np.arange(len(signal)) + 0.5) * 1e-6 - dur / 2
             hz = [(p - WATER_PPM) * float(d.bfield) * 42.577 for p in targets]
@@ -411,8 +428,8 @@ def write_seq(d: Design, path: str) -> str:
         if e['axis'] is None:                                 # non-selective (editing)
             rf = pp.make_arbitrary_rf(signal, math.radians(_FLIP[role]), no_signal_scaling=True,
                                       use=_USE[role], phase_offset=phase, freq_ppm=freq_ppm,
-                                      delay=shift, system=system)
-            return [rf], rf.delay + dur / 2, None
+                                      delay=shift, center=lead, system=system)
+            return [rf], rf.delay + lead, None
         slab_m = d.voxel[_AXES.index(e['axis'])] / 100.0
         if gshape is not None:                               # gradient-modulated (GOIA / FOCI)
             ramp = 0.2e-3
@@ -429,14 +446,14 @@ def write_seq(d: Design, path: str) -> str:
             ramp = grad.rise_time
         rf = pp.make_arbitrary_rf(signal, math.radians(_FLIP[role]), no_signal_scaling=True,
                                   delay=ramp + shift, use=_USE[role], phase_offset=phase,
-                                  freq_ppm=freq_ppm, system=system)
+                                  freq_ppm=freq_ppm, center=lead, system=system)
         rephase = None
         if role == 'exc' and gshape is None:                  # area after the centre, undone
-            after = grad.flat_time - shift - dur / 2
+            after = grad.flat_time - shift - lead
             rephase = pp.make_trapezoid(e['axis'], area=-(grad.amplitude * after
                                                           + grad.amplitude * grad.fall_time / 2),
                                         system=system)
-        return [rf, grad], ramp + shift + dur / 2, rephase
+        return [rf, grad], ramp + shift + lead, rephase
 
     def add(*events_):
         seq.add_block(*events_, pp.make_delay(_ceil(pp.calc_duration(*events_))))
@@ -910,12 +927,12 @@ def fsl_sequences(path: str, params: dict) -> dict:
                 reph[0][ax] -= area
             else:
                 reph[i][ax] -= area
-        delays = []
+        delays = []                                   # pulse end to next pulse start
         for a, b in zip(rf, rf[1:]):
-            delays.append(((b.centre_ms - b.dur_ms / 2) - (a.centre_ms + a.dur_ms / 2)) / 1e3)
-        t0 = rf[0].centre_ms
-        echo_at = t0 + te + (rf[2].centre_ms - rf[1].centre_ms if steam else 0.0)
-        delays.append((echo_at - (rf[-1].centre_ms + rf[-1].dur_ms / 2)) / 1e3)
+            delays.append((b.start_ms - (a.start_ms + a.dur_ms)) / 1e3)
+        t0 = rf[0].centre_ms                          # the echo forms TE after the excitation's
+        echo_at = t0 + te + (rf[2].centre_ms - rf[1].centre_ms if steam else 0.0)   # reference point
+        delays.append((echo_at - (rf[-1].start_ms + rf[-1].dur_ms)) / 1e3)
         delays = [0.0 if -1e-8 < x < 0 else x for x in delays]     # rounding, not an overlap
         if min(delays) < 0:
             raise ValueError(f"{os.path.basename(path)}: pulses overlap; FSL-MRS cannot run it.")

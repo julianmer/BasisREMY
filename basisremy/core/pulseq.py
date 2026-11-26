@@ -40,6 +40,8 @@ class RFEvent:
     adiabatic: bool               # frequency-swept (phase-modulated) waveform
     freq_ppm: float = 0.0         # offset in ppm of the carrier (Pulseq 1.5), besides freq_offset_hz
     grad_hz_m: np.ndarray | None = None  # slice gradient per RF sample when it varies (GOIA) [Hz/m]
+    start_ms: float | None = None  # when the waveform starts; centre_ms is its reference point
+                                  # (rf_centre_s), not necessarily its middle
 
 
 @dataclass
@@ -51,6 +53,20 @@ class SeqInfo:
     dwell_s: float
     name: str | None
     voxel_cm: tuple | None = None     # the designer's VoxelCm definition (x, y, z), if the file has one
+
+
+def rf_centre_s(signal, dt: float, role: str) -> float:
+    """Reference point of a pulse, in seconds from its start: the designer places a pulse by it
+    and every timing (TE, TE1, ...) is measured between these points. An excitation's is its
+    isodelay point, taken as the centre of its amplitude peak (pypulseq's rf centre; the middle
+    of a symmetric pulse, well after the middle of an asymmetric one); a refocusing, inversion
+    or editing pulse's is its time middle."""
+    amp = np.abs(np.asarray(signal, dtype=complex))
+    n = amp.size
+    if role != 'exc' or n == 0:
+        return n * dt / 2
+    on = np.where(amp >= amp.max() * (1 - 1e-6))[0]
+    return float((on.mean() + 0.5) * dt)
 
 
 def read_seq(path: str, acquisition: int = 0) -> SeqInfo:
@@ -91,14 +107,13 @@ def _rf_event(b, t, pp) -> RFEvent:
     p = b.rf
     # sample spacing; the duration is samples x spacing (shape_dur ends half a sample short)
     dt = float(np.mean(np.diff(p.t))) if len(p.t) > 1 else float(p.shape_dur)
-    tc, _ = pp.calc_rf_center(p)
-    t_rel = p.delay + tc                               # centre within the block [s]
+    t_mid = p.delay + len(p.signal) * dt / 2           # middle of the waveform within the block [s]
     axis, g_c, g_ev = None, None, None
     for ax in ('gx', 'gy', 'gz'):
         g = getattr(b, ax)
         if g is None:
             continue
-        val = float(_grad_at(g, t_rel))
+        val = float(_grad_at(g, t_mid))
         if abs(val) > abs(g_c or 0.0):
             axis, g_c, g_ev = ax[1], val, g
     signal = np.asarray(p.signal, dtype=complex)
@@ -123,12 +138,13 @@ def _rf_event(b, t, pp) -> RFEvent:
         role = 'ref' if selective else 'edit'
     else:
         role = 'exc' if selective else 'sat'
+    t_rel = p.delay + rf_centre_s(signal, dt, role)   # reference point within the block [s]
     return RFEvent(
         centre_ms=(t + t_rel) * 1e3, dur_ms=len(signal) * dt * 1e3, flip_deg=flip,
         phase_rad=float(p.phase_offset), freq_offset_hz=float(p.freq_offset),
         signal=signal, slab_axis=axis, slab_grad_hz_m=abs(g_c) if g_c else None,
         role=role, adiabatic=swept, freq_ppm=float(getattr(p, 'freq_ppm', 0.0) or 0.0),
-        grad_hz_m=grad)
+        grad_hz_m=grad, start_ms=(t + p.delay) * 1e3)
 
 
 def _phase_modulated(signal: np.ndarray) -> bool:

@@ -295,6 +295,31 @@ def test_dual_lobe_edits_both_targets(tmp_path):
     assert any('field strength' in p for p in sd.problems(sd.recommend('HERMES', 80.0, no_b0)))
 
 
+def test_asymmetric_excitation_keeps_its_timing(tmp_path):
+    """An asymmetric excitation is placed by its peak (pulseq.rf_centre_s), a 180 by its middle:
+    the published universal MEGA-PRESS timing (TE1 13.1 ms with 7.2 / 7.0 ms pulses) fits, the
+    file reads back with the design's timing, and FSL-MRS gets pulse-end-to-start delays."""
+    from basisremy.core import pulseq
+    d = sd.recommend('MEGA-PRESS', 68.0, {**_SHEET, 'Bfield': 3.0})
+    d.pulses['exc'] = {'source': 'standard:universal-exc', 'dur': 7.2}
+    d.pulses['ref'] = {'source': 'standard:universal-ref', 'dur': 7.0}
+    d.pulses['edit'] = {'source': 'standard:sincgauss-edit', 'dur': 15.0}
+    assert d.timing == {'TE1': 13.1, 'TE2': 54.9} and sd.problems(d) == []
+    ev = sd.events(d)
+    assert ev[0]['lead'] == pytest.approx(0.752 * 7.2, abs=0.02) and ev[1]['lead'] == 3.5
+    path = sd.write_seq(d, str(tmp_path / 'u.seq'))
+    info = pulseq.read_seq(path)
+    exc = next(r for r in info.rf if r.role == 'exc')
+    assert exc.centre_ms - exc.start_ms == pytest.approx(ev[0]['lead'], abs=0.002)
+    assert pulseq.echo_ms(info) == pytest.approx(68.0, abs=0.002)
+    back = sd.read_design(path)
+    assert back.timing['TE1'] == pytest.approx(13.1, abs=0.002)
+    out = sd.fsl_sequences(path, {'TE': 68, 'Bandwidth': 2000, 'Samples': 2048, 'Bfield': 3.0})
+    assert min(out['ON']['delays']) > 0
+    d.timing = {'TE1': 10.0, 'TE2': 58.0}                     # too short even for the peak
+    assert any('overlap' in p for p in sd.problems(d))
+
+
 def test_fsl_custom_seq_shows_field_and_linewidth(br, tmp_path):
     path = sd.write_seq(sd.recommend('PRESS', 35.0, _SHEET), str(tmp_path / 'f.seq'))
     sd.apply(br, sd.read_design(path), path, 'FSL-MRS')

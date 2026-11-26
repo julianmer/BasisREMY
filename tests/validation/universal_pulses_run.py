@@ -28,14 +28,7 @@ MRSCLOUD_REF = 'MRSCloud (own universal files)'
 
 
 def design(kind, te, out_dir):
-    sheet = dict(SHEET)
-    if kind == 'MEGA-PRESS':
-        # the designer places a pulse by its time centre: the published TE1 of 13.1 ms leaves the
-        # 7.2 ms excitation and 7.0 ms refocusing pulse overlapping by 0.55 ms (the universal
-        # sequence relies on the late peak of its asymmetric excitation), so the shortest TE1
-        # that fits with the gradient ramps is used here
-        sheet.update({'Tau 1': 15.2, 'TE2': te - 15.2})
-    d = sd.recommend(kind, te, sheet)
+    d = sd.recommend(kind, te, SHEET)              # MEGA-PRESS: Saleh's TE1 13.1 ms at TE 68
     for role in d.pulses:
         d.pulses[role] = dict(zip(('source', 'dur'), PULSES[role]))
     errs = sd.problems(d)
