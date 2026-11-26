@@ -182,6 +182,26 @@ def test_designer_labels_header_pulse_and_steam_echo() -> None:
         plt.close(fig)
 
 
+def test_timeline_draws_an_asymmetric_excitation_from_its_start() -> None:
+    """The event centre is the pulse's reference point (its peak for an excitation): the
+    envelope starts that far before it, and a symmetric 180 is centred."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from basisremy.core.pulse_library import universal
+    from basisremy.core.pulseq import rf_centre_s
+    from basisremy.gui.sequence_dialog import draw_timeline
+    ev = [{'role': 'exc', 'centre_ms': 0.0, 'dur_ms': 7.2, 'pulse': 'standard:universal-exc'},
+          {'role': 'ref', 'centre_ms': 17.5, 'dur_ms': 7.0, 'pulse': 'standard:sinc-ref'}]
+    fig, ax = plt.subplots()
+    draw_timeline(ax, {'events': ev, 'echo_ms': 35.0, 'te': 35.0})
+    starts = sorted(c.get_paths()[0].vertices[:, 0].min() for c in ax.collections)
+    lead = rf_centre_s(universal('exc').waveform[:, 1], 7.2 / 256, 'exc')
+    assert lead == pytest.approx(5.41, abs=0.02)
+    assert starts[0] == pytest.approx(-lead, abs=0.03) and starts[1] == pytest.approx(14.0, abs=0.03)
+    plt.close(fig)
+
+
 def test_export_name_rounds_the_field() -> None:
     from basisremy.gui.export_dialog import _default_basename
     assert _default_basename({'Sequence': 'PRESS', 'TE': 35, 'Bfield': 2.894812}) == 'PRESS_TE35_2.9T'

@@ -28,6 +28,7 @@ from basisremy.core import sequence_design as sd
 from basisremy.core import sequence_setup as ss
 from basisremy.core import sequence_view as sv
 from basisremy.core.pulse_library import bandwidth_hz, is_standard
+from basisremy.core.pulseq import rf_centre_s
 from basisremy.gui.local_file_picker import LocalFilePicker
 from basisremy.gui.ui_state import get_state, set_state
 
@@ -71,7 +72,7 @@ def draw_timeline(ax, tl) -> None:
         ax.text(0.5, 0.5, "Set the sequence and TE to see its timeline", ha="center", va="center",
                 transform=ax.transAxes, color=_AXIS, fontsize=9)
         return
-    span = max(echo, max(e['centre_ms'] + e['dur_ms'] / 2 for e in events)) * 1.25
+    span = max(echo, max(e['centre_ms'] + e['dur_ms'] for e in events)) * 1.25
     height = {'exc': 0.65, 'ref': 1.0, 'edit': 0.5}
     for e in events:
         colour, h = _ROLE_COLOUR[e['role']], height[e['role']]
@@ -79,7 +80,9 @@ def draw_timeline(ax, tl) -> None:
         p = _pulse(e['pulse'], e['role']) if d > 0.05 else None
         if p is not None:
             amp = p.waveform[:, 1] / np.max(p.waveform[:, 1])
-            t = c - d / 2 + d * (np.arange(p.n) + 0.5) / p.n
+            # the centre is the pulse's reference point (an excitation's peak), not its middle
+            start = c - rf_centre_s(amp, d / p.n, e['role'])
+            t = start + d * (np.arange(p.n) + 0.5) / p.n
             ax.fill_between(t, 0, h * amp, color=colour, alpha=0.85, lw=0)
         else:
             w = max(d, span * 0.006)
