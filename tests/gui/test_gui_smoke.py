@@ -260,7 +260,7 @@ async def test_results_stay_until_a_parameter_changes(user: User, apps, monkeypa
         return {'NAA': np.exp(-np.arange(512) / 100.0).astype(complex)}
     monkeypatch.setattr(backend, 'run_simulation', fake)
     user.find('Simulate basis set').click()
-    for _ in range(100):
+    for _ in range(600):                 # rendering the results takes seconds on a slow runner
         if app._basis_set_valid:
             break
         await asyncio.sleep(0.05)
