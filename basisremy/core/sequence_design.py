@@ -48,9 +48,10 @@ _FLIP = {'exc': 90.0, 'ref': 180.0, 'edit': 180.0}
 GRADIENTS = {'max_mT_m': 80.0, 'rise_ms': 0.4}        # clinical system (200 T/m/s) without header values
 _SALEH = "Saleh et al. 2019, multi-vendor universal MEGA-PRESS"
 # standard pulses offered per role
-STANDARD_FOR = {'exc': ['sinc-exc'],
-                'ref': ['sinc-ref', 'hs4-ref', 'hs1-inv', 'goia-wurst', 'goia-hs', 'foci'],
-                'edit': ['gauss-edit', 'gauss-edit-20ms']}
+STANDARD_FOR = {'exc': ['sinc-exc', 'universal-exc'],
+                'ref': ['sinc-ref', 'universal-ref', 'hs4-ref', 'hs1-inv', 'goia-wurst', 'goia-hs', 'foci'],
+                'edit': ['gauss-edit', 'gauss-edit-20ms', 'sincgauss-edit', 'sincgauss-edit-20ms',
+                         'sincgauss-edit-22ms']}
 # timing values per sequence (ms); TE itself is the scan's
 _TIMING_KEYS = {'PRESS': ('TE1', 'TE2'), 'MEGA-PRESS': ('TE1', 'TE2'),
                 'sLASER': ('TE1', 'TE2', 'TE3'), 'MEGA-sLASER': ('TE1', 'TE2', 'TE3'),

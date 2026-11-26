@@ -78,7 +78,7 @@ def test_universal_pulses_meet_the_published_targets(kind, tp, bw, peak_ut):
     """Saleh 2019 Table 1: duration, bandwidth (within 10 %), peak B1 at most 13.5 uT at the
     engines' scaling, asymmetric real waveform; in-slice >= 0.8 and out-of-slice <= 0.02."""
     p = pl.universal(kind)
-    assert p.tp_ms == tp and p.n == 200 and p.waveform[0, 1] < 0.02 and p.waveform[-1, 1] < 0.02
+    assert p.tp_ms == tp and p.n == 256 and p.waveform[0, 1] < 0.02 and p.waveform[-1, 1] < 0.02
     assert set(np.unique(p.waveform[:, 0])) <= {0.0, 180.0}
     env = p.waveform[:, 1]
     assert not np.allclose(env, env[::-1], atol=0.05)                                 # asymmetric

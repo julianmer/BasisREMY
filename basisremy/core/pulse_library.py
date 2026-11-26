@@ -273,7 +273,7 @@ _UNIVERSAL = {
 }
 
 
-def universal(kind: str, n: int = 200) -> Pulse:
+def universal(kind: str, n: int = 256) -> Pulse:
     """BasisREMY's universal excitation ('exc') or refocusing ('ref') pulse: the sine series
     in _UNIVERSAL, zero at both edges, written like a vendor file (phase 0 / 180)."""
     if kind not in _UNIVERSAL:
@@ -406,6 +406,13 @@ STANDARD = {
     'sinc-ref':    (lambda: sinc(7, kind='ref', tp_ms=5.0), '.pta'),
     'gauss-edit':  (lambda: gauss(14.0, 88.0, kind='inv'), '.pta'),       # MEGA editing, 14 ms / 88 Hz
     'gauss-edit-20ms': (lambda: gauss(20.0, 62.0, kind='inv'), '.pta'),   # HERMES/HERCULES style, 20 ms
+    # own universal pulses to the Saleh et al. 2019 targets (durations published, editing
+    # bandwidths chosen to match the Gaussian entries: 15 ms GABA, 20 ms HERMES, 22 ms Lac)
+    'universal-exc': (lambda: universal('exc'), '.pta'),                  # 7.2 ms / 2.25 kHz
+    'universal-ref': (lambda: universal('ref'), '.pta'),                  # 7.0 ms / 1.34 kHz
+    'sincgauss-edit': (lambda: sincgauss(15.0, 80.0, kind='inv'), '.pta'),
+    'sincgauss-edit-20ms': (lambda: sincgauss(20.0, 62.0, kind='inv'), '.pta'),
+    'sincgauss-edit-22ms': (lambda: sincgauss(22.0, 55.0, kind='inv'), '.pta'),
     # adiabatic, frequency selective, .pta
     'hs1-inv':     (lambda: hsn(5.0, 15.0, order=1, kind='inv'), '.pta'),
     'hs4-ref':     (lambda: hsn(3.5, 25.0, order=4, kind='ref'), '.pta'),  # HS4R25 (Oz & Tkac)
