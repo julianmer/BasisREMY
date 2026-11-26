@@ -11,13 +11,14 @@
 #          amplitude 0..1, time step, (gradient G/cm)] so they go through the same loader and      #
 #          B1 scaling as a vendor file (io_loadRFwaveform / core.rf_pulses).                       #
 #                                                                                                  #
-#          Shapes: sinc, Gaussian (FID-A rf_gauss, calibrated to its inversion FWHM),              #
-#          sinc-Gaussian editing pulses with a dual-lobe option (Saleh et al. 2019 universal       #
-#          MEGA-PRESS / HERMES), HSn (Silver 1984; Tannus & Garwood 1997), GOIA-WURST / GOIA-HS /  #
-#          FOCI (Tannus & Garwood 1997; Andronesi et al. JMR 2010; Kinchesh 2005), following       #
-#          FID-A's rf_hs / rf_goia and the CMRR universal-sLASER formulation. A named catalogue    #
-#          of "standard pulses" (STANDARD) resolves a 'standard:<name>' value of 'Path to Pulse' / #
-#          'Edit Pulse Path' to a generated file in the run's workdir.                             #
+#          Shapes: sinc, Gaussian (FID-A rf_gauss, calibrated to its inversion FWHM), sinc-        #
+#          Gaussian editing pulses with a dual-lobe option and own universal excitation /          #
+#          refocusing pulses (Saleh et al. 2019 targets), HSn (Silver 1984; Tannus & Garwood       #
+#          1997), GOIA-WURST / GOIA-HS / FOCI (Tannus & Garwood 1997; Andronesi et al. JMR 2010;   #
+#          Kinchesh 2005), following FID-A's rf_hs / rf_goia and the CMRR universal-sLASER         #
+#          formulation. A named catalogue of "standard pulses" (STANDARD) resolves a               #
+#          'standard:<name>' value of 'Path to Pulse' / 'Edit Pulse Path' to a generated file in   #
+#          the run's workdir.                                                                      #
 #                                                                                                  #
 ####################################################################################################
 
@@ -251,6 +252,37 @@ def dual_lobe(pulse: Pulse, split_hz: float, tp_ms: float | None = None) -> Puls
                             pulse.waveform[:, 2]])
     return Pulse(f'{pulse.name}_dual{split_hz:g}Hz', wave, pulse.kind, tp, bw_hz=pulse.bw_hz,
                  meta={'w1max_hz': float(np.max(np.abs(sig))), 'split_hz': float(split_hz)})
+
+
+# Sine-series coefficients of BasisREMY's own universal excitation / refocusing pulses, designed
+# to the published targets of the universal MEGA-PRESS sequence (Saleh et al. 2019: 7.2 ms /
+# 2.247 kHz and 7.0 ms / 1.342 kHz, both asymmetric, peak B1 13.5 uT at 180 degrees) by
+# tests/validation/design_universal_pulses.py: a real waveform, scaled as the engines scale a
+# vendor file, optimised for the inversion / excitation profile within that B1.
+_UNIVERSAL = {
+    'exc': (7.2, 2247.0, np.array([
+        0.137942, -0.185832, 0.123373, 0.006309, -0.128948, 0.190328,
+        -0.164238, 0.053613, 0.112487, -0.222077, 0.050317, 0.193188,
+        0.043537, -0.144473, -0.073019, 0.051694, 0.015598, -0.005856,
+        0.000778, 0.000160, -0.000277, 0.000440, -0.000387, 0.000191])),
+    'ref': (7.0, 1342.0, np.array([
+        0.074147, 0.293218, 0.416481, -0.142029, -0.029554, 0.343741,
+        0.094153, -0.127394, -0.275613, -0.091897, 0.058555, 0.011512,
+        -0.007381, -0.001660, 0.003759, 0.007254, 0.010253, 0.007236,
+        -0.003829, -0.005727, -0.000762, 0.002887, -0.000371, -0.002451])),
+}
+
+
+def universal(kind: str, n: int = 200) -> Pulse:
+    """BasisREMY's universal excitation ('exc') or refocusing ('ref') pulse: the sine series
+    in _UNIVERSAL, zero at both edges, written like a vendor file (phase 0 / 180)."""
+    if kind not in _UNIVERSAL:
+        raise ValueError("universal: kind must be 'exc' or 'ref'")
+    tp_ms, bw_hz, coef = _UNIVERSAL[kind]
+    t = (np.arange(n) + 0.5) / n
+    env = np.sin(np.pi * np.outer(np.arange(1, coef.size + 1), t)).T @ coef
+    return Pulse(f'universal-{kind}', _matrix(180.0 * (env < 0), np.abs(env)), kind, tp_ms,
+                 bw_hz=bw_hz, meta={'source': 'Saleh et al. 2019 targets, own design'})
 
 
 def hsn(tp_ms: float, tbw: float, order: int = 1, n: int = 512, trunc: float = 0.01,

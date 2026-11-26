@@ -73,6 +73,27 @@ def test_dual_lobe_inverts_both_targets_and_nothing_between(tmp_path):
     assert max(d.to_fslmrs(tp_ms=10.0)['amp']) == pytest.approx(2 * d.meta['w1max_hz'])   # played faster
 
 
+@pytest.mark.parametrize('kind, tp, bw, peak_ut', [('exc', 7.2, 2247.0, 13.5), ('ref', 7.0, 1342.0, 13.5)])
+def test_universal_pulses_meet_the_published_targets(kind, tp, bw, peak_ut):
+    """Saleh 2019 Table 1: duration, bandwidth (within 10 %), peak B1 at most 13.5 uT at the
+    engines' scaling, asymmetric real waveform; in-slice >= 0.8 and out-of-slice <= 0.02."""
+    p = pl.universal(kind)
+    assert p.tp_ms == tp and p.n == 200 and p.waveform[0, 1] < 0.02 and p.waveform[-1, 1] < 0.02
+    assert set(np.unique(p.waveform[:, 0])) <= {0.0, 180.0}
+    env = p.waveform[:, 1]
+    assert not np.allclose(env, env[::-1], atol=0.05)                                 # asymmetric
+    assert pl.bandwidth_hz(p, span_hz=4000, points=8001) == pytest.approx(bw, rel=0.10)
+    assert np.max(np.abs(p.to_array()[0])) / 42.577 <= peak_ut + 0.05
+    off = np.linspace(-4000, 4000, 801)
+    m = pl.bloch_profile(p, off)
+    inside, outside = np.abs(off) <= bw / 2, np.abs(off) >= 0.75 * bw
+    mxy = np.abs(m[0] + 1j * m[1])
+    assert np.mean(mxy[inside] if kind == 'exc' else -m[2][inside]) > 0.8
+    assert np.mean(mxy[outside]) < 0.02
+    with pytest.raises(ValueError):
+        pl.universal('edit')
+
+
 def test_goia_has_gradient_column_and_edges_full_gradient():
     g = pl.make_standard('goia-wurst')
     assert g.is_gradient_modulated and g.waveform.shape[1] == 4
