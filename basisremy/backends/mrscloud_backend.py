@@ -749,21 +749,16 @@ class MRSCloudBackend(Backend):
     def _dual_lobe_file(self, d, targets, label) -> str:
         """The design's editing pulse with one lobe per target (cosine modulation about their
         mean, as MRSCloud's dl_* waveforms), written as .pta into the workdir."""
-        from basisremy.core.pulse_library import Pulse
+        from basisremy.core.pulse_library import dual_lobe
         from basisremy.core.sequence_view import read_pulse
         if not d.bfield:
             raise ValueError("MRSCloud: a dual-lobe editing pulse needs the field strength (Bfield).")
         pulse = read_pulse(d.pulses['edit']['source'], 'inv')
-        dur = float(d.pulses['edit']['dur'])
-        b1, dt = pulse.to_array(dur)[:2]
-        t = np.cumsum(dt) - dt / 2 - np.sum(dt) / 2
-        hz = [(p - float(np.mean(targets))) * float(d.bfield) * 42.577 for p in targets]
-        sig = b1 * sum(np.exp(2j * np.pi * f * t) for f in hz)
-        wave = np.column_stack([np.rad2deg(np.angle(sig)), np.abs(sig) / np.max(np.abs(sig)),
-                                pulse.waveform[:, 2]])
-        name = f"design_edit_dual_{label}_{'_'.join(f'{p:g}' for p in targets)}"
-        dest = os.path.join(self.ensure_workdir(), name + '.pta')
-        Pulse(name, wave, 'inv', dur).to_pta(dest)
+        split = (max(targets) - min(targets)) * float(d.bfield) * 42.577
+        dual = dual_lobe(pulse, split, tp_ms=float(d.pulses['edit']['dur']))
+        dual.name = f"design_edit_dual_{label}_{'_'.join(f'{p:g}' for p in targets)}"
+        dest = os.path.join(self.ensure_workdir(), dual.name + '.pta')
+        dual.to_pta(dest)
         try:
             return os.path.relpath(dest)
         except ValueError:

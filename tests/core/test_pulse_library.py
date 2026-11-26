@@ -34,6 +34,45 @@ def test_gaussian_is_calibrated_to_its_fwhm():
     assert m[2, 0] < -0.95 and m[2, 1] > 0.9
 
 
+def test_sincgauss_is_a_symmetric_calibrated_single_lobe():
+    """Saleh 2019 editing family: one sinc lobe (zeros at the edges) under a Gaussian window,
+    inversion FWHM calibrated; 15 ms / 20 ms at the bandwidths of the Gaussian entries."""
+    for tp, bw in ((15.0, 80.0), (20.0, 62.0)):
+        p = pl.sincgauss(tp, bw)
+        assert pl.bandwidth_hz(p, span_hz=400, points=4001) == pytest.approx(bw, rel=0.03)
+        env = p.waveform[:, 1]
+        assert np.allclose(env, env[::-1]) and np.all(p.waveform[:, 0] == 0)   # symmetric, no sign change
+        assert env[0] < 0.02 and env[p.n // 2] > 0.99                           # zeros at the edges
+        off = np.linspace(-300, 300, 601)
+        mz = pl.bloch_profile(p, off)[2]
+        assert np.allclose(mz, mz[::-1], atol=1e-6) and mz[300] < -0.95 and mz[0] > 0.9
+    with pytest.raises(ValueError, match='lengthen'):
+        pl.sincgauss(20.0, 40.0)
+
+
+def test_dual_lobe_inverts_both_targets_and_nothing_between(tmp_path):
+    """Cosine modulation puts one lobe at +-split/2 around the carrier; the stored amplitude
+    makes the Bloch profile and the exports right although there is no on-resonance flip."""
+    single = pl.sincgauss(20.0, 62.0)
+    split = (4.56 - 1.90) * 2.89 * 42.577                        # HERMES C at 2.89 T
+    d = pl.dual_lobe(single, split)
+    assert d.kind == 'inv' and d.tp_ms == 20.0 and d.meta['w1max_hz'] == pytest.approx(
+        2 * np.max(single.to_array()[0].real), rel=1e-3)                 # cos sampled near 1
+    assert set(np.unique(np.round(d.waveform[:, 0]))) <= {0.0, 180.0}
+    off = np.linspace(-400, 400, 1601)
+    mz = pl.bloch_profile(d, off)[2]
+    assert np.allclose(mz, mz[::-1], atol=1e-6)
+    for f in (-split / 2, split / 2):
+        assert mz[np.argmin(np.abs(off - f))] < -0.95
+    assert mz[800] > 0.9                                          # carrier untouched
+    assert pl.bandwidth_hz(pl.dual_lobe(single, split, tp_ms=20.0)) == pytest.approx(split + 62.0, rel=0.1)
+    path = d.write(str(tmp_path / 'dual.pta'))                    # signed amplitude survives the writer
+    rf = read_waveform(path)
+    assert np.allclose(np.mod(rf[:, 0], 360), np.mod(d.waveform[:, 0], 360), atol=0.01)
+    assert len(d.to_fslmrs()['amp']) == d.n and max(d.to_fslmrs()['amp']) == pytest.approx(d.meta['w1max_hz'])
+    assert max(d.to_fslmrs(tp_ms=10.0)['amp']) == pytest.approx(2 * d.meta['w1max_hz'])   # played faster
+
+
 def test_goia_has_gradient_column_and_edges_full_gradient():
     g = pl.make_standard('goia-wurst')
     assert g.is_gradient_modulated and g.waveform.shape[1] == 4

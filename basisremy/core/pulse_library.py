@@ -11,12 +11,13 @@
 #          amplitude 0..1, time step, (gradient G/cm)] so they go through the same loader and      #
 #          B1 scaling as a vendor file (io_loadRFwaveform / core.rf_pulses).                       #
 #                                                                                                  #
-#          Shapes: sinc, Gaussian (FID-A rf_gauss, calibrated to its inversion FWHM), HSn          #
-#          (Silver 1984; Tannus & Garwood 1997), GOIA-WURST / GOIA-HS / FOCI (Tannus & Garwood     #
-#          1997; Andronesi et al. JMR 2010; Kinchesh 2005), following FID-A's rf_hs / rf_goia and  #
-#          the CMRR universal-sLASER formulation. A named catalogue of "standard pulses"           #
-#          (STANDARD) resolves a 'standard:<name>' value of 'Path to Pulse' / 'Edit Pulse Path'    #
-#          to a generated file in the run's workdir.                                               #
+#          Shapes: sinc, Gaussian (FID-A rf_gauss, calibrated to its inversion FWHM),              #
+#          sinc-Gaussian editing pulses with a dual-lobe option (Saleh et al. 2019 universal       #
+#          MEGA-PRESS / HERMES), HSn (Silver 1984; Tannus & Garwood 1997), GOIA-WURST / GOIA-HS /  #
+#          FOCI (Tannus & Garwood 1997; Andronesi et al. JMR 2010; Kinchesh 2005), following       #
+#          FID-A's rf_hs / rf_goia and the CMRR universal-sLASER formulation. A named catalogue    #
+#          of "standard pulses" (STANDARD) resolves a 'standard:<name>' value of 'Path to Pulse' / #
+#          'Edit Pulse Path' to a generated file in the run's workdir.                             #
 #                                                                                                  #
 ####################################################################################################
 
@@ -62,6 +63,16 @@ class Pulse:
     @property
     def n(self) -> int:
         return int(self.waveform.shape[0])
+
+    def scaled(self, tp_s: float, flip=None):
+        """(phase deg, amplitude Hz, dwell s) played in `tp_s`: the engines' scaling
+        (scale_waveform), or meta['w1max_hz'] when the waveform carries its own amplitude
+        (dual_lobe: no on-resonance flip for the loaders to calibrate against)."""
+        phase, amp_hz, dt = scale_waveform(self.waveform, tp_s, flip or self.kind)
+        if 'w1max_hz' in self.meta:
+            amp = np.abs(self.waveform[:, 1])
+            amp_hz = amp / np.max(amp) * self.meta['w1max_hz'] * (self.tp_ms / 1000.0) / tp_s
+        return phase, amp_hz, dt
 
     # ---- writers ---------------------------------------------------------------
     def write(self, path: str) -> str:
@@ -121,7 +132,7 @@ class Pulse:
         the slice gradient amplitude for the wanted thickness is grad_mt_per_m.
         """
         tp = float(tp_ms if tp_ms is not None else self.tp_ms) / 1000.0
-        phase, amp_hz, dt = scale_waveform(self.waveform, tp, flip or self.kind)
+        phase, amp_hz, dt = self.scaled(tp, flip)
         if self.is_gradient_modulated:
             g = self.waveform[:, 3] / np.max(np.abs(self.waveform[:, 3])) * float(grad_mt_per_m)
             grad = [g.tolist(), [0.0] * self.n, [0.0] * self.n]
@@ -133,7 +144,7 @@ class Pulse:
     def to_array(self, tp_ms: float | None = None, flip=None):
         """(complex B1 in Hz, dwell times in s[, gradient G/cm]) for spant / Spinach workers."""
         tp = float(tp_ms if tp_ms is not None else self.tp_ms) / 1000.0
-        phase, amp_hz, dt = scale_waveform(self.waveform, tp, flip or self.kind)
+        phase, amp_hz, dt = self.scaled(tp, flip)
         b1 = amp_hz * np.exp(1j * np.deg2rad(phase))
         if self.is_gradient_modulated:
             return b1, dt, self.waveform[:, 3].copy()
@@ -191,6 +202,55 @@ def gauss(tp_ms: float, bw_hz: float, n: int = 256, kind: str = 'inv',
         width *= measured / bw_hz                            # wider in time -> narrower band
     return Pulse(f'gauss_{tp_ms:g}ms_{bw_hz:g}Hz', _matrix(np.zeros(n), env), kind, tp_ms,
                  bw_hz=bw_hz, meta={'fwhm_t_s': width})
+
+
+def sincgauss(tp_ms: float, bw_hz: float, n: int = 400, kind: str = 'inv',
+              calibrate: bool = True) -> Pulse:
+    """Symmetric sinc-Gaussian whose inversion profile has FWHM `bw_hz`, on resonance.
+
+    The editing pulses of the universal MEGA-PRESS / HERMES sequences (Saleh et al.
+    2019) are of this family: one sinc lobe, its zeros at the pulse edges, under a
+    Gaussian window. The paper gives durations (15 / 20 / 22 ms), not bandwidths, so
+    the window width is calibrated against the Bloch profile until the measured
+    inversion FWHM equals `bw_hz`; the bare sinc lobe sets the narrowest bandwidth a
+    duration allows (about 57 Hz at 20 ms). On resonance for the same reason as gauss().
+    """
+    tps = tp_ms / 1000.0
+    t = np.linspace(-tps / 2 + tps / (2 * n), tps / 2 - tps / (2 * n), n)
+    lobe = np.sinc(2 * t / tps)                              # zeros at +-tp/2
+    sigma = 0.5 * tps                                        # window FWHM ~ the lobe
+    for _ in range(8 if calibrate else 1):
+        env = lobe * np.exp(-t ** 2 / (2 * sigma ** 2))
+        p = Pulse('sincgauss', _matrix(np.zeros(n), env), kind, tp_ms)
+        if not calibrate:
+            break
+        measured = bandwidth_hz(p, span_hz=4 * bw_hz, points=2001)
+        if abs(measured - bw_hz) < 0.01 * bw_hz:
+            break
+        sigma *= measured / bw_hz                            # wider window -> narrower band
+        if sigma > 4 * tps:
+            raise ValueError(f"sincgauss: {bw_hz:g} Hz is narrower than a {tp_ms:g} ms sinc "
+                             f"lobe gives ({measured:.0f} Hz); lengthen the pulse")
+    return Pulse(f'sincgauss_{tp_ms:g}ms_{bw_hz:g}Hz', _matrix(np.zeros(n), env), kind, tp_ms,
+                 bw_hz=bw_hz, meta={'sigma_s': sigma})
+
+
+def dual_lobe(pulse: Pulse, split_hz: float, tp_ms: float | None = None) -> Pulse:
+    """Two copies of an editing pulse `split_hz` apart, symmetric about the carrier: the
+    envelope times 2 cos(pi split t), as the universal HERMES / HERCULES pulses (the engines
+    put the carrier midway between the two targets). The sign changes are written as 180
+    degree phase steps. Played in `tp_ms` (default the pulse's own). The waveform has no
+    on-resonance flip the loaders could calibrate B1 against, so meta['w1max_hz'] carries the
+    amplitude (twice the single lobe's) and Pulse.scaled applies it.
+    """
+    tp = float(tp_ms if tp_ms is not None else pulse.tp_ms)
+    b1, dt = pulse.to_array(tp)[:2]
+    t = np.cumsum(dt) - dt / 2 - np.sum(dt) / 2
+    sig = b1 * 2 * np.cos(np.pi * split_hz * t)
+    wave = np.column_stack([np.rad2deg(np.angle(sig)), np.abs(sig) / np.max(np.abs(sig)),
+                            pulse.waveform[:, 2]])
+    return Pulse(f'{pulse.name}_dual{split_hz:g}Hz', wave, pulse.kind, tp, bw_hz=pulse.bw_hz,
+                 meta={'w1max_hz': float(np.max(np.abs(sig))), 'split_hz': float(split_hz)})
 
 
 def hsn(tp_ms: float, tbw: float, order: int = 1, n: int = 512, trunc: float = 0.01,
@@ -271,7 +331,7 @@ def bloch_profile(pulse: Pulse, offsets_hz, tp_ms: float | None = None, w1max_hz
     w1max defaults to the engines' own scaling for the pulse kind (scale_waveform).
     """
     tp = float(tp_ms if tp_ms is not None else pulse.tp_ms) / 1000.0
-    phase, amp_hz, dt = scale_waveform(pulse.waveform, tp, pulse.kind)
+    phase, amp_hz, dt = pulse.scaled(tp)
     if w1max_hz is not None:
         amp_hz = amp_hz / np.max(amp_hz) * w1max_hz
     off = np.asarray(offsets_hz, dtype=float)
