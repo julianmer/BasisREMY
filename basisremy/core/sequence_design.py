@@ -921,12 +921,13 @@ def fsl_sequences(path: str, params: dict) -> dict:
         for i, r in enumerate(rf):
             if r.role != 'exc' or not r.slab_axis or r.grad_hz_m is not None:
                 continue
-            area = r.slab_grad_hz_m / GAMMA_HZ_T * 1e3 * r.dur_ms / 2e3
+            # from the reference point (rf_centre_s), not the middle: an asymmetric pulse's differs
+            g = r.slab_grad_hz_m / GAMMA_HZ_T * 1e3
             ax = 'xyz'.index(r.slab_axis)
             if steam and i == 1:
-                reph[0][ax] -= area
+                reph[0][ax] -= g * (r.centre_ms - r.start_ms) / 1e3
             else:
-                reph[i][ax] -= area
+                reph[i][ax] -= g * (r.start_ms + r.dur_ms - r.centre_ms) / 1e3
         delays = []                                   # pulse end to next pulse start
         for a, b in zip(rf, rf[1:]):
             delays.append((b.start_ms - (a.start_ms + a.dur_ms)) / 1e3)

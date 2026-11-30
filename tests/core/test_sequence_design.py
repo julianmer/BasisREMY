@@ -117,6 +117,29 @@ def test_fsl_translation_matches_fsl_ideal_steam(tmp_path):
         assert (c['phase'][0] - a['phase'][0] + np.pi) % (2 * np.pi) - np.pi == pytest.approx(0, abs=1e-4)
 
 
+def test_fsl_translation_rephases_asymmetric_excitation(tmp_path):
+    import pypulseq as pp
+    d = sd.recommend('PRESS', 35.0, _SHEET)
+    d.pulses['exc'] = {'source': 'standard:universal-exc', 'dur': 7.2}
+    path = sd.write_seq(d, str(tmp_path / 'u.seq'))
+    tr = sd.fsl_sequences(path, {'TE': 35, 'Bandwidth': 4000, 'Samples': 2048, 'Bfield': 2.89})[None]
+    seq = pp.Sequence()
+    seq.read(path)
+    ids = sorted(seq.block_durations)
+    i = next(k for k, b in enumerate(ids) if seq.get_block(b).rf is not None)
+    exc, nxt = seq.get_block(ids[i]), seq.get_block(ids[i + 1])
+    ax = next(a for a in 'xyz' if getattr(exc, 'g' + a) is not None)
+    g, reph = getattr(exc, 'g' + ax), getattr(nxt, 'g' + ax)
+    # the .seq's rephaser undoes the flat part after the reference point plus the ramp down;
+    # denmatsim's slab has no ramps, so its rephasing area is the .seq's less the ramp's
+    want = (reph.area + g.amplitude * g.fall_time / 2) / sd.GAMMA_HZ_T * 1e3
+    got = tr['rephaseAreas'][0]['xyz'.index(ax)]
+    assert got == pytest.approx(want, abs=g.amplitude * 1e-5 / sd.GAMMA_HZ_T * 1e3)
+    # the time middle (the old rule) is 1.8 ms off for this pulse
+    half = -g.amplitude * 3.6e-3 / sd.GAMMA_HZ_T * 1e3
+    assert abs(got - half) > 0.4 * abs(half)
+
+
 def test_fsl_translation_mega_on_off(tmp_path):
     params = {'TE': 68, 'Bandwidth': 4000, 'Samples': 2048, 'Bfield': 2.89}
     path = sd.write_seq(sd.recommend('MEGA-PRESS', 68.0, _SHEET), str(tmp_path / 'm.seq'))
