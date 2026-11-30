@@ -76,7 +76,9 @@ def test_dual_lobe_inverts_both_targets_and_nothing_between(tmp_path):
 @pytest.mark.parametrize('kind, tp, bw, peak_ut', [('exc', 7.2, 2247.0, 13.5), ('ref', 7.0, 1342.0, 13.5)])
 def test_universal_pulses_meet_the_published_targets(kind, tp, bw, peak_ut):
     """Saleh 2019 Table 1: duration, bandwidth (within 10 %), peak B1 at most 13.5 uT at the
-    engines' scaling, asymmetric real waveform; in-slice >= 0.8 and out-of-slice <= 0.02."""
+    engines' scaling, asymmetric real waveform; in-slice >= 0.8 and out-of-slice <= 0.02; the
+    refocusing pulse's spin echo summed over its slab >= 0.85 with no phase twist across it
+    (the first design inverted well but its echo twisted 2.2 cycles: 0.2, ~4 % PRESS signal)."""
     p = pl.universal(kind)
     assert p.tp_ms == tp and p.n == 256 and p.waveform[0, 1] < 0.02 and p.waveform[-1, 1] < 0.02
     assert set(np.unique(p.waveform[:, 0])) <= {0.0, 180.0}
@@ -90,6 +92,10 @@ def test_universal_pulses_meet_the_published_targets(kind, tp, bw, peak_ut):
     mxy = np.abs(m[0] + 1j * m[1])
     assert np.mean(mxy[inside] if kind == 'exc' else -m[2][inside]) > 0.8
     assert np.mean(mxy[outside]) < 0.02
+    if kind == 'ref':
+        from tests.validation.design_universal_pulses import figures
+        f = figures(p, bw)
+        assert f['slab_echo'] >= 0.85 and abs(f['echo_slope_ms']) < 0.05
     with pytest.raises(ValueError):
         pl.universal('edit')
 
