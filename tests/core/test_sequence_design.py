@@ -77,6 +77,16 @@ def test_waveform_and_slab_survive(tmp_path):
     assert pulseq.slab_cm(ref) == pytest.approx(2.0, abs=0.05)
 
 
+def test_signed_waveform_reads_back_as_0_180(tmp_path):
+    """universal-ref's 0 degree samples read back as -1e-14 degrees: they must not wrap to ~360
+    (taken for phase modulation: other B1, a 5 cm slab instead of the 2 cm voxel)."""
+    d = sd.recommend('PRESS', 35.0, _SHEET)
+    d.pulses['ref'] = {'source': 'standard:universal-ref', 'dur': 7.0}
+    ref = next(r for r in pulseq.read_seq(sd.write_seq(d, str(tmp_path / 'u.seq'))).rf if r.role == 'ref')
+    assert set(np.unique(np.round(pulseq.waveform_pulse(ref, 'ref').waveform[:, 0]))) <= {0.0, 180.0}
+    assert pulseq.slab_cm(ref) == pytest.approx(2.0, abs=0.05)
+
+
 def test_overlap_and_sum_are_reported():
     d = sd.recommend('PRESS', 35.0, _SHEET)
     d.timing = {'TE1': 10.0, 'TE2': 20.0}

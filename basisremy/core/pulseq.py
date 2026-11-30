@@ -192,7 +192,9 @@ def waveform_pulse(event: RFEvent, kind: str = 'ref'):
     pulse carries its gradient in G/cm as the fourth column)."""
     from basisremy.core.pulse_library import GYRO_HZ_PER_G, Pulse
     amp = np.abs(event.signal)
-    cols = [np.degrees(np.angle(event.signal)) % 360.0, amp / amp.max(), np.ones(len(amp))]
+    # rounded first: a 0 degree sample read back as -1e-14 degrees would wrap to 359.99999999,
+    # which the engines' 0 / 180 test takes for phase modulation (wrong B1 and slab)
+    cols = [np.round(np.degrees(np.angle(event.signal)), 6) % 360.0, amp / amp.max(), np.ones(len(amp))]
     if event.grad_hz_m is not None:
         cols.append(np.abs(event.grad_hz_m) / GYRO_HZ_PER_G / 100.0)
     return Pulse('seq', np.column_stack(cols), kind, event.dur_ms)
