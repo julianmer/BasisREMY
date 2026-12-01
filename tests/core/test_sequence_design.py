@@ -150,6 +150,11 @@ def test_fsl_translation_rephases_asymmetric_excitation(tmp_path):
     assert abs(got - half) > 0.4 * abs(half)
 
 
+def test_recommended_editing_pulse_is_sinc_gaussian():
+    assert sd.recommend('MEGA-PRESS', 68.0, _SHEET).pulses['edit']['source'] == 'standard:sincgauss-edit'
+    assert sd.recommend('HERMES', 80.0, _SHEET).pulses['edit']['source'] == 'standard:sincgauss-edit-20ms'
+
+
 def test_fsl_translation_mega_on_off(tmp_path):
     params = {'TE': 68, 'Bandwidth': 4000, 'Samples': 2048, 'Bfield': 2.89}
     path = sd.write_seq(sd.recommend('MEGA-PRESS', 68.0, _SHEET), str(tmp_path / 'm.seq'))

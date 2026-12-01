@@ -368,8 +368,8 @@ def recommended(backend, sequence: str | None) -> dict:
         put('Edit Bandwidth (Hz)', round(2.274 / (tp / 1e3), 1),
             f"FWHM of a {tp:g} ms Gaussian ({_SALEH})")
         if 'Edit Pulse Path' in shown:
-            put('Edit Pulse Path', 'standard:gauss-edit',
-                f"Gaussian editing pulse, open stand-in for the sinc-Gaussian of {_SALEH}")
+            put('Edit Pulse Path', 'standard:sincgauss-edit',
+                f"Sinc-Gaussian editing pulse, own design to the published duration of {_SALEH}")
     return out
 
 

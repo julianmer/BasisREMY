@@ -324,8 +324,8 @@ REGISTRY: dict[str, ParamInfo] = {
         label="Editing pulse waveform",
         description=(
             "File with the frequency-selective editing RF waveform (.pta / "
-            ".RF / .txt), or 'standard:gauss-edit' (generated 14 ms / 88 Hz "
-            "Gaussian). Loaded as an inversion pulse and frequency-shifted "
+            ".RF / .txt), or 'standard:sincgauss-edit' (generated 15 ms / 80 Hz "
+            "sinc-Gaussian). Loaded as an inversion pulse and frequency-shifted "
             "to 'Edit On' for the ON and 'Edit Off' for the OFF sub-spectrum."
         ),
         widget_hint="file",

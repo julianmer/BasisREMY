@@ -637,7 +637,7 @@ class FidaMegaPressShaped(FidaBackend):
         self.mandatory_params = {
             'Samples':   None, 'Bandwidth': None, 'Bfield': None,
             'Linewidth': 1.0,  'TE':        None,   # 68 ms is the standard
-            'Edit Pulse Path': 'standard:gauss-edit-20ms',   # open pulses until vendor
+            'Edit Pulse Path': 'standard:sincgauss-edit-20ms',   # open pulses until vendor
             'Edit Tp':         20.0,                         # files are picked
             'Edit On':         1.9,                 # ppm (GABA); 4.56 for GSH
             'Edit Off':        7.5,
@@ -768,7 +768,7 @@ class FidaMegaSpecialShaped(FidaBackend):
             'Linewidth': 1.0,  'TE':        None,   # 68 ms is the standard
             'Path to Pulse':   'standard:sinc-ref',   # refocusing; open pulses until
             'RefTp':           5.0,                   # vendor files are picked
-            'Edit Pulse Path': 'standard:gauss-edit',
+            'Edit Pulse Path': 'standard:sincgauss-edit',
             'Edit Tp':         14.0,
             'Edit On':         1.9,                 # ppm (GABA); 4.56 for GSH
             'Edit Off':        7.5,

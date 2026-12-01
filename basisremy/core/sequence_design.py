@@ -210,9 +210,9 @@ def recommend(kind: str, te: float, sheet: dict | None = None, header: dict | No
         fit = te / 4 - 2 * IDEAL_MS                   # between the (ideal) pulses of a pair
         if lay == 'MEGA-sLASER' and fit < tp:
             tp, src = round(math.floor(fit * 100) / 100, 2), src + ", shortened to fit TE"
-        d.pulses['edit'] = {'source': 'standard:gauss-edit-20ms' if family else 'standard:gauss-edit',
+        d.pulses['edit'] = {'source': 'standard:sincgauss-edit-20ms' if family else 'standard:sincgauss-edit',
                             'dur': tp}
-        d.rec['pulse:edit'] = (f"Gaussian editing pulse, open stand-in for the sinc-Gaussian "
+        d.rec['pulse:edit'] = (f"Sinc-Gaussian editing pulse, own design to the published duration "
                                f"of {_SALEH}; an editing pulse is never ideal")
         d.rec['dur:edit'] = src
         if family:
