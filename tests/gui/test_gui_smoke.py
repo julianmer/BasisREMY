@@ -300,6 +300,19 @@ async def test_simulate_says_what_is_missing(user: User, apps) -> None:
     assert not app.simulate_button.enabled and app._sim_reason.text.startswith('Missing or not a number:')
 
 
+async def test_a_closed_page_stops_its_simulation(user: User, apps) -> None:
+    """Browser mode: a reload or a closed tab builds a new app; the old page's run must stop
+    (it ran on, could not be cancelled, and a second Simulate ran beside it)."""
+    import threading
+    await _open(user)
+    app = apps[-1]
+    app._sim_thread = threading.Thread(target=app._sim_stop_event.wait, daemon=True)
+    app._sim_thread.start()
+    user.client.delete()
+    app._sim_thread.join(2.0)
+    assert app._sim_stop_event.is_set() and not app._sim_thread.is_alive()
+
+
 async def test_results_stay_until_a_parameter_changes(user: User, apps, monkeypatch) -> None:
     """Looking at the sheet keeps the basis set; changing a value locks the results step, and the
     export still carries the parameters the basis set was simulated with."""

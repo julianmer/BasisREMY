@@ -365,6 +365,9 @@ class BasisREMYApp:
         self._tooltips: dict = {}
         self._programmatic = False
 
+        # a reload or a closed tab (browser mode) builds a new app: this page's run must not go on
+        ui.context.client.on_delete(self._stop_simulation)
+
         # step navigation state (custom sleek stepper drives the tab panels)
         self._current_step = "data"
         # Native-window file drops (real paths) arrive as app-level events
@@ -515,6 +518,22 @@ class BasisREMYApp:
         self._step_unlocked[key] = False
         self._refresh_stepper()
 
+    def _stop_simulation(self) -> None:
+        """Stop the running simulation: no further metabolite starts, and the Octave jobs
+        already running in Docker are killed."""
+        if self._sim_thread is None or not self._sim_thread.is_alive():
+            return
+        self._sim_stop_event.set()
+        try:
+            from basisremy.docker.docker_octave import DockerOctave
+            octave = self.BasisREMY.backend.octave
+            # isinstance, not hasattr: oct2py resolves unknown names in
+            # the Octave workspace and raises
+            if isinstance(octave, DockerOctave):
+                octave.kill_running_processes()
+        except Exception as e:  # noqa: BLE001
+            print(f"  (Could not kill Docker Octave process: {e})")
+
     # ============================================================== tab navigation
     def _on_tab_changed(self, _event=None) -> None:
         """Invalidate stale results when the user steps back to edit params."""
@@ -528,19 +547,10 @@ class BasisREMYApp:
             # cancel any in-flight simulation immediately
             if self._sim_thread is not None and self._sim_thread.is_alive():
                 print("⏹  Cancelling simulation (user navigated back)…")
-                self._sim_stop_event.set()
+                self._stop_simulation()
                 # step 3 must be re-earned via Simulate; otherwise it shows a
                 # frozen progress page whose poll timer is gone
                 self._step_unlocked["sim"] = False
-                try:
-                    from basisremy.docker.docker_octave import DockerOctave
-                    octave = self.BasisREMY.backend.octave
-                    # isinstance, not hasattr: oct2py resolves unknown names in
-                    # the Octave workspace and raises
-                    if isinstance(octave, DockerOctave):
-                        octave.kill_running_processes()
-                except Exception as e:  # noqa: BLE001
-                    print(f"  (Could not kill Docker Octave process: {e})")
 
         self._refresh_stepper()
 
