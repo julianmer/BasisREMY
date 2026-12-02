@@ -676,6 +676,7 @@ class Plan:
     notes: list = field(default_factory=list)
     route: object = None
     values: dict = field(default_factory=dict)       # what apply() wrote into the sheet
+    rec: dict = field(default_factory=dict)          # {key: why} of those it only recommends
 
 
 def _symmetric(d: Design) -> bool:
@@ -817,9 +818,91 @@ def apply(br, d: Design, path: str, category: str | None = None) -> Plan:
         (b.mandatory_params if k in b.mandatory_params or k not in b.optional_params
          else b.optional_params)[k] = v
     assumed = {'Edit On', 'Edit Off'} if 'edit' in d.rec else set()   # not what the file says
+    assumed |= {'nX', 'nY'}                     # grid_points' advice: recommended, not the file's
     br.from_file.setdefault(b.name, {}).update({k: v for k, v in vals.items() if k not in assumed})
     pl.values = vals
+    pl.rec = {k: (f"{vals[k]} points per axis: with fewer, these pulses' slab signal changes "
+                  f"by more than 1 %") for k in ('nX', 'nY') if k in vals}
     return pl
+
+
+GRID_CANDIDATES = (8, 10, 12, 16, 20, 24, 32, 40)
+_GRID_PPM = (1.3, 2.0, 3.0, 3.9)       # resonances across the metabolite range
+_GRID_FINE = 129
+
+
+def grid_points(pulse, role: str, dur_ms: float, bfield: float) -> int | None:
+    """Points per axis the engines' spatial grid needs for this slice-selective pulse: the
+    smallest of GRID_CANDIDATES whose slab signal, for resonances across the metabolite range,
+    is within 1 % of a fine grid's relative to their mean (a factor common to all resonances,
+    such as from the slab edges, cancels in a basis set; what differs between them does not).
+    The grid spans the slab and its transition bands (+-bandwidth, as fov = 2 x slab); an
+    excitation is measured after the slice rephaser (from its reference point), a refocusing
+    pulse by its spin echo (mean beta^2). None (the engine's own default) for a gradient- or
+    phase-modulated pulse (its slab is not a frequency offset / an adiabatic pair cancels its
+    twist) or without a field."""
+    from basisremy.core.pulse_library import bandwidth_hz, bloch_profile, echo_beta
+    from basisremy.core import pulseq
+    import dataclasses
+    if role not in ('exc', 'ref') or not bfield or pulse.is_gradient_modulated or not dur_ms:
+        return None
+    if not set(np.round(pulse.waveform[:, 0]) % 360) <= {0.0, 180.0}:
+        return None
+    if pulse.n > 512:                  # a .seq waveform is on the 1 us raster: thin it for speed
+        pulse = dataclasses.replace(pulse, waveform=pulse.waveform[::int(np.ceil(pulse.n / 512))])
+    bw = bandwidth_hz(pulse, dur_ms)
+    if bw <= 0:
+        return None
+    tp = dur_ms / 1e3
+    env = np.abs(pulse.waveform[:, 1])
+    tau = tp - pulseq.rf_centre_s(env, tp / env.size, 'exc')
+
+    def signal(n, shift):
+        x = np.linspace(-bw, bw, n)                    # positions, in Hz of the slice gradient
+        if role == 'ref':
+            return np.mean(echo_beta(pulse, x + shift, dur_ms) ** 2)
+        m = bloch_profile(pulse, x + shift, dur_ms)
+        return np.mean((m[0] + 1j * m[1]) * np.exp(-2j * np.pi * x * tau))
+
+    shifts = [(ppm - WATER_PPM) * float(bfield) * 42.577 for ppm in _GRID_PPM]
+
+    def relative(n):
+        s = np.array([signal(n, sh) for sh in shifts])
+        return s / np.mean(s)
+
+    fine = relative(_GRID_FINE)
+    for n in GRID_CANDIDATES:
+        if np.all(np.abs(relative(n) - fine) <= 0.01):
+            return n
+    return GRID_CANDIDATES[-1]
+
+
+def _design_grid(d: Design) -> int | None:
+    """grid_points over the design's slice-selective (shaped excitation / refocusing) pulses."""
+    from basisremy.core.sequence_view import read_pulse
+    ns = []
+    for role, p in d.pulses.items():
+        if role in ('exc', 'ref') and p['source'] != 'ideal':
+            try:
+                ns.append(grid_points(read_pulse(p['source'], role), role, p['dur'], d.bfield))
+            except Exception:                              # noqa: BLE001 - unreadable: no advice
+                pass
+    ns = [n for n in ns if n]
+    return max(ns) if ns else None
+
+
+def _seq_grid(rf, bfield) -> int | None:
+    """grid_points over the slice-selective RF events of a .seq acquisition (FSL-MRS)."""
+    from basisremy.core import pulseq
+    ns = []
+    for r in rf:
+        if r.slab_axis and r.role in ('exc', 'ref'):
+            try:
+                ns.append(grid_points(pulseq.waveform_pulse(r, r.role), r.role, r.dur_ms, bfield))
+            except Exception:                              # noqa: BLE001 - no advice
+                pass
+    ns = [n for n in ns if n]
+    return max(ns) if ns else None
 
 
 def _sheet_values(b, d: Design, path: str) -> dict:
@@ -858,6 +941,9 @@ def _sheet_values(b, d: Design, path: str) -> dict:
         for ax, size in (('X', d.voxel[1]), ('Y', d.voxel[2])):
             vals[f'thk{ax}'] = size
             vals[f'fov{ax}'] = round(2 * size, 3)          # grid covers the transition bands
+        n = _design_grid(d)                                # the points these pulses need
+        if n:
+            vals['nX'] = vals['nY'] = n
     return {k: v for k, v in vals.items() if k in shown}
 
 
@@ -949,7 +1035,7 @@ def fsl_sequences(path: str, params: dict) -> dict:
         for r in rf:
             if r.slab_axis:
                 half_mm[r.slab_axis] = max(half_mm.get(r.slab_axis, 0.0), (pulseq.slab_cm(r) or 0) * 10.0)
-        res = int(_num(params.get('Spatial Points')) or 10)
+        res = int(_num(params.get('Spatial Points')) or _seq_grid(rf, bfield) or 10)
         seq = {
             'sequenceName': os.path.splitext(os.path.basename(path))[0],
             'description': f'{kind} from {os.path.basename(path)} (BasisREMY .seq translation)',

@@ -443,3 +443,34 @@ def test_what_a_file_does_not_state_is_marked(tmp_path):
     path.write_text(json.dumps(seq))
     d = sd.read_design(str(path))
     assert d.kind == 'MEGA-PRESS' and 'edit' in d.rec and 'voxel' in d.rec
+
+
+def test_grid_points_follow_the_pulse():
+    """Points per axis from a 1-D Bloch check (Julian, 2 Dec 2026). At 3 T they match the
+    FSL-MRS runs: sinc pulses settle by 10, universal-ref at 20, universal-exc beyond 20; at 7 T
+    a sinc's resonances already differ by 7 % at 10 points (chemical shift ~ the bandwidth)."""
+    g = lambda name, role, dur, b0=3.0: sd.grid_points(make_standard(name), role, dur, b0)  # noqa: E731
+    assert g('sinc-ref', 'ref', 5.0) <= 10 and g('sinc-exc', 'exc', 2.0) <= 12
+    assert g('universal-ref', 'ref', 7.0) in (16, 20, 24)
+    assert g('universal-exc', 'exc', 7.2) >= 24
+    assert g('sinc-ref', 'ref', 5.0, 7.0) >= 32
+    assert g('goia-wurst', 'ref', 4.5) is None and g('hs4-ref', 'ref', 3.5) is None   # engine default
+    assert g('sinc-ref', 'ref', 5.0, None) is None
+
+
+def test_engines_get_the_grid_the_pulses_need(br, tmp_path):
+    d = sd.recommend('PRESS', 35.0, {**_SHEET, 'Bfield': 3.0})
+    d.pulses['exc'] = {'source': 'standard:universal-exc', 'dur': 7.2}
+    d.pulses['ref'] = {'source': 'standard:universal-ref', 'dur': 7.0}
+    path = sd.write_seq(d, str(tmp_path / 'u.seq'))
+    params = {'TE': 35, 'Bandwidth': 2000, 'Samples': 2048, 'Bfield': 3.0}
+    res = sd.fsl_sequences(path, params)[None]['resolution']
+    assert min(r for r in res if r > 1) >= 24                          # FSL-MRS: no sheet field
+    assert sd.fsl_sequences(path, {**params, 'Spatial Points': 10})[None]['resolution'][1] == 10
+    d.pulses['exc'] = {'source': 'ideal', 'dur': 0.0}
+    path = sd.write_seq(d, str(tmp_path / 'r.seq'))
+    pl = sd.apply(br, sd.read_design(path, 3.0), path, 'FID-A')          # FidaPressShaped
+    b = br.backend
+    n = b.mandatory_params.get('nX', b.optional_params.get('nX'))
+    assert n in (16, 20, 24) and pl.rec.get('nX')                        # recommended ...
+    assert 'nX' not in br.from_file.get(b.name, {})                      # ... not the file's

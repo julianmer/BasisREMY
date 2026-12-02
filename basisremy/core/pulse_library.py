@@ -385,6 +385,24 @@ def bloch_profile(pulse: Pulse, offsets_hz, tp_ms: float | None = None, w1max_hz
     return m
 
 
+def echo_beta(pulse: Pulse, offsets_hz, tp_ms: float | None = None):
+    """Cayley-Klein beta after the pulse vs offset [Hz] (engines' B1 scaling, no gradient): a
+    refocusing pulse turns transverse magnetisation into beta^2 times its conjugate, so the spin
+    echo of a slab is the mean of beta^2 over it (a phase twist cancels in the mean)."""
+    w1, dt = pulse.to_array(tp_ms)[:2]
+    off = np.asarray(offsets_hz, dtype=float)
+    a = np.ones(off.size, complex)
+    b = np.zeros(off.size, complex)
+    for s, d in zip(w1, dt):
+        bx, by, bz = 2 * np.pi * s.real * d, 2 * np.pi * s.imag * d, 2 * np.pi * off * d
+        phi = np.maximum(np.sqrt(bx ** 2 + by ** 2 + bz ** 2), 1e-30)
+        sn = np.sin(phi / 2)
+        aj = np.cos(phi / 2) - 1j * bz / phi * sn
+        bj = -1j * (bx + 1j * by) / phi * sn
+        a, b = aj * a - np.conj(bj) * b, bj * a + np.conj(aj) * b
+    return b
+
+
 def bandwidth_hz(pulse: Pulse, tp_ms: float | None = None, span_hz: float = 20000.0,
                  points: int = 4001) -> float:
     """Bandwidth as FID-A measures it: Mz < 0 (ref/inv) or |Mxy| > 0.5 (exc) extent."""

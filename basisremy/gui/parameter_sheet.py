@@ -123,12 +123,19 @@ def _style(app, el, key, value) -> None:
         app._tooltips[key].set_text(tip)
 
 
+def _design_rec(app) -> dict:
+    """{key: why} of the values the active design only recommends (its grid points)."""
+    pl = getattr(app, '_plan', None) if getattr(app, 'seq_file', None) else None
+    return {k: v for k, v in (getattr(pl, 'rec', None) or {}).items() if k not in app._user_set}
+
+
 def refresh_states(app) -> None:
     """Re-colour every field (after an edit: recommendations follow TE)."""
     b = app.BasisREMY.backend
     seq, _ = ss.current(app.BasisREMY)
     if not _whole_file(app):
         app._rec = ss.apply_recommended(b, seq, _keep(app))
+    app._rec.update(_design_rec(app))
     app._programmatic = True
     try:
         for key, el in app._fields.items():
@@ -217,6 +224,7 @@ def build(app) -> None:
     whole = _whole_file(app)
     app._fields, app._tooltips = {}, {}
     app._rec = {} if whole else ss.apply_recommended(b, seq, _keep(app))
+    app._rec.update(_design_rec(app))
     shown = b.get_params_for_mode()
 
     with ui.column().classes("w-full gap-5"):
