@@ -530,8 +530,13 @@ class DockerOctave:
         # caller for ever: coreutils' timeout ends the run (exit code 124).
         limit = self.call_timeout_s()
         started = time.monotonic()
+        # OpenBLAS starts a thread per CPU in every Octave: parallel workers on a shared machine
+        # thrash (measured 2 Dec 2026: 25 s as it was, 11 s with one thread, same FIDs)
+        from basisremy.backends.base import Backend
+        threads = str(max(1, min(4, (os.cpu_count() or 2) // Backend.octave_workers())))
         exit_code, output = self.container.exec_run(
-            f"timeout -s KILL {limit} octave-cli {script_rel}")   # KILL: no octave-workspace dump
+            f"timeout -s KILL {limit} octave-cli {script_rel}",   # KILL: no octave-workspace dump
+            environment={'OPENBLAS_NUM_THREADS': threads, 'OMP_NUM_THREADS': threads})
         if exit_code in (124, 137):
             # 137 is any SIGKILL: the time limit, a cancel, or the kernel out of memory
             took = time.monotonic() - started

@@ -193,9 +193,13 @@ class _FakeContainer:
 
     def __init__(self, code):
         self.code = code
+        self.env = None
 
     def exec_run(self, cmd, **kw):
-        return (self.code, b'Killed') if 'octave-cli' in cmd and 'timeout' in cmd else (1, b'')
+        if 'octave-cli' in cmd and 'timeout' in cmd:
+            self.env = kw.get('environment')
+            return self.code, b'Killed'
+        return 1, b''
 
 
 def _bare_runner(tmp_path, code=0):
@@ -242,3 +246,14 @@ def test_two_pulse_files_of_one_name_both_survive_staging(tmp_path):
     edit = b._stage_into_workdir(str(tmp_path / 'edit' / 'pulse.pta'))
     assert ref != edit and open(ref).read() == 'refocusing\n' and open(edit).read() == 'editing\n'
     assert b._stage_into_workdir(str(tmp_path / 'ref' / 'pulse.pta')) == ref     # same file: kept
+
+
+def test_octave_runs_share_the_cpus(tmp_path, monkeypatch):
+    """OpenBLAS started a thread per CPU in every Octave call: four parallel workers on a shared
+    machine thrashed (a FID-A run: 25 s as it was, 11 s with 1 thread, same result)."""
+    monkeypatch.setenv('BASISREMY_OCTAVE_WORKERS', '4')
+    r = _bare_runner(tmp_path, code=137)
+    with pytest.raises(RuntimeError):
+        r.feval('sum', 1.0)
+    n = int(r.container.env['OPENBLAS_NUM_THREADS'])
+    assert 1 <= n <= 4 and r.container.env['OMP_NUM_THREADS'] == str(n)
