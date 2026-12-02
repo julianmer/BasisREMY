@@ -530,3 +530,19 @@ class TestFSLMRSModeErrors:
         spec = np.abs(np.fft.fftshift(np.fft.fft(fid)))
         ppm = np.fft.fftshift(np.fft.fftfreq(fid.size, 1 / 6000)) / (7.0 * 42.577) + 4.65
         assert ppm[np.argmax(spec)] == pytest.approx(2.01, abs=0.03)
+
+    def test_other_sub_experiment_labels_do_not_crash(self, tmp_path, monkeypatch):
+        """A .seq whose editing pulses both sit below water gives sub-experiments 'ON' / 'ON1':
+        the backend took any set but ON / OFF for HERMES and stopped on KeyError 'A'."""
+        from basisremy.core import sequence_design as sd
+        path = sd.write_seq(sd.recommend('MEGA-PRESS', 68.0, {'Samples': 1024, 'Bandwidth': 2000,
+                                                              'Bfield': 3.0}), str(tmp_path / 'm.seq'))
+        real = sd.fsl_sequences
+        monkeypatch.setattr(sd, 'fsl_sequences', lambda p, params: dict(
+            zip(('ON', 'ON1'), real(p, params).values())))
+        b, p = self._backend()
+        b.current_mode = 'Custom'
+        p.update({'Custom Sequence': path, 'TE': 68, 'Bfield': 3.0, 'Center Freq': 127.7,
+                  'Samples': 1024, 'Bandwidth': 2000, 'Metabolites': ['Cr']})
+        out = b.run_simulation(p)
+        assert set(out) == {'Cr (ON)', 'Cr (ON1)'}

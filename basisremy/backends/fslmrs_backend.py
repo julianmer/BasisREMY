@@ -980,8 +980,8 @@ class FSLMRSBackend(Backend):
                     basis_set[f'{metab} ({label})'] = fid
                 if set(fids) == {'ON', 'OFF'}:
                     basis_set[f'{metab} (DIFF)'] = fids['ON'] - fids['OFF']
-                else:
-                    a, b, c, d = (fids[k] for k in 'ABCD')
+                elif set(fids) == set('ABCD'):          # other labels (a .seq whose editing
+                    a, b, c, d = (fids[k] for k in 'ABCD')   # pulses are both ON): as they are
                     basis_set[f'{metab} (SUM)'] = a + b + c + d
                     # DIFF1 (GABA): the two sub-experiments editing at 1.9 ppm minus the
                     # other two - HERMES B + C, HERCULES C + D
