@@ -185,13 +185,19 @@ image with the `spant` package on first use) or an R installation of your own,
 into which the package is installed on first use. The Vespa backend needs
 neither — it runs in a Python side-environment or Docker.
 
-Three environment variables tune the runtimes:
+These environment variables tune the runtimes and folders:
 
 | Variable | Effect |
 | --- | --- |
 | `BASISREMY_OCTAVE_WORKERS` | Octave processes used to simulate metabolites in parallel (default: half the CPUs, at most 4). |
+| `BASISREMY_OCTAVE_TIMEOUT` | Time limit in seconds for one Octave call in Docker (default: 7200). |
 | `BASISREMY_NO_DOCKER` | Set to `1` to ignore Docker entirely and use only a local Octave. |
 | `BASISREMY_SPANT_RUNTIME` | `docker` or `local` to force the Spant runtime (default: Docker, then your own R). |
+| `BASISREMY_RSCRIPT` | Path to `Rscript` when R is not on `PATH`. |
+| `BASISREMY_PYGAMMA_RUNTIME` | `docker` or `env` to force the Vespa (PyGAMMA) runtime. |
+| `BASISREMY_HOME` | Folder for the downloaded toolboxes and the GUI's saved state (default: `~/.basisremy`). |
+| `BASISREMY_SEQUENCES_DIR` | Where the sequence designer saves `.seq` files (default: `~/BasisREMY/sequences`). |
+| `BASISREMY_VERBOSE` | Set to `1` for detailed Octave runtime messages. |
 
 ---
 
