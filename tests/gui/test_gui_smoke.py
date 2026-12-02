@@ -378,6 +378,22 @@ async def test_a_file_that_does_not_read_leaves_no_old_values(user: User, apps, 
     assert app.BasisREMY.backend.mandatory_params.get('TE') in (None, '')
 
 
+async def test_a_design_from_another_scan_is_flagged(user: User, apps, tmp_path) -> None:
+    """A design saved for scan A was applied to scan B as it was: B's header TE gave way to the
+    design's with no word. It stays (one .seq may serve a whole protocol), with a warning."""
+    from basisremy.core import sequence_design as sd
+    from tests.remy.test_readers import _write_rda
+    await _open(user)
+    app = apps[-1]
+    path = sd.write_seq(sd.recommend('PRESS', 35.0, {'Samples': 512, 'Bandwidth': 2000,
+                                                     'Bfield': 2.89}), str(tmp_path / 'a.seq'))
+    app.seq_file = path
+    app.selected_file = _write_rda(tmp_path / 'b.rda')             # TE 30
+    with user.client.layout:
+        await app._process_file()
+    await user.should_see('TE 35 ms, this scan 30 ms')
+
+
 async def test_results_stay_until_a_parameter_changes(user: User, apps, monkeypatch) -> None:
     """Looking at the sheet keeps the basis set; changing a value locks the results step, and the
     export still carries the parameters the basis set was simulated with."""

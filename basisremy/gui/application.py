@@ -778,6 +778,17 @@ class BasisREMYApp:
                 if picked:
                     self._build_tab2()     # the sheet shows the new file's values all the same
                 return
+            if picked and self.seq_file and self._design is not None:
+                # the sequence file stays (one .seq may serve a protocol), but its timing now
+                # replaces this scan's: say so when they differ
+                try:
+                    te = float(MRSinMRS.get('TE'))
+                except (TypeError, ValueError):
+                    te = None
+                if te is not None and abs(self._design.te - te) > 0.5:
+                    ui.notify(f"{Path(self.seq_file).name} has TE {self._design.te:g} ms, this scan "
+                              f"{te:g} ms: the sequence file is still used. Remove it in the "
+                              f"Data step if it is not this scan's.", type="warning", multi_line=True)
         except Exception as exc:  # noqa: BLE001
             ui.notify(f"Could not read file: {exc}", type="negative")
             print(f"REMY error: {exc}")
