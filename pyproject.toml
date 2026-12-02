@@ -16,9 +16,8 @@ authors = [
 keywords = ["MRS", "spectroscopy", "basis set", "simulation", "FID-A", "FSL-MRS", "MRSCloud",
             "Vespa", "PyGAMMA", "spant", "Spinach"]
 
-# NOTE: Tkinter is intentionally NOT listed here. It ships with the CPython
-# standard library and cannot be installed from PyPI. See the README
-# "Troubleshooting" section for platform-specific Tk install notes.
+# NOTE: Tkinter is not needed and not listed: only the vendored REMY file imports it, for its
+# own standalone GUI, and runs without it (remy/MRSinMRS.py stubs it).
 dependencies = [
     "brukerapi>=0.2.5",
     "docker>=6.0.0",
