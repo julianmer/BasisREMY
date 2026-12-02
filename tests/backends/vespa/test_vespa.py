@@ -238,3 +238,17 @@ class TestVespaLive:
             sel = np.abs(ppm - expected) < 0.1
             ratio = ss[sel].max() / si[sel].max()
             assert 0.85 < ratio < 1.05, f"{metab} shaped/ideal = {ratio:.3f}"
+
+
+def test_docker_serves_vespa_without_uv(monkeypatch, tmp_path):
+    """A pip install without uv and no side-env yet: Vespa failed ('needs the uv tool') even
+    with Docker running, which runs PyGAMMA too."""
+    from basisremy.core import pygamma_manager as pm
+    monkeypatch.delenv('BASISREMY_PYGAMMA_RUNTIME', raising=False)
+    monkeypatch.setattr(pm, 'env_dir', lambda: tmp_path / 'pygamma-env')
+    monkeypatch.setattr(pm, '_python_key', lambda: 'cpython-3.9')
+    monkeypatch.setattr(pm.shutil, 'which', lambda name: None)
+    monkeypatch.setattr(pm, 'docker_available', lambda: True)
+    assert pm.preferred_runtime() == 'docker'
+    monkeypatch.setattr(pm, 'docker_available', lambda: False)
+    assert pm.preferred_runtime() == 'env'          # no Docker: the env path says what is missing

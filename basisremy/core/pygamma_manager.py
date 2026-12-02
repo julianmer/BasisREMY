@@ -59,8 +59,8 @@ def _python_key() -> str:
     if key is None:
         raise PyGammaUnavailable(
             f"PyGAMMA has no wheel for {platform.system()}/{platform.machine()} "
-            f"(wheels exist only for Python 3.9 on x86_64/AMD64). A Docker-based "
-            f"runtime for this platform is on the roadmap."
+            f"(wheels exist only for Python 3.9 on x86_64/AMD64); with Docker running, "
+            f"BasisREMY runs it in a container instead."
         )
     return key
 
@@ -181,6 +181,10 @@ def preferred_runtime() -> str:
         if docker_available():
             return 'docker'
         raise
+    # the side-env is built with uv: without uv (a plain pip install) and no env yet, a running
+    # Docker serves instead of failing with "needs the 'uv' tool"
+    if not env_python().exists() and shutil.which('uv') is None and docker_available():
+        return 'docker'
     return 'env'
 
 
