@@ -155,6 +155,15 @@ def test_recommended_editing_pulse_is_sinc_gaussian():
     assert sd.recommend('HERMES', 80.0, _SHEET).pulses['edit']['source'] == 'standard:sincgauss-edit-20ms'
 
 
+def test_editing_values_from_the_header_are_kept():
+    # a GSH-edited scan (header ON 4.56 ppm, 20 ms) was designed as GABA editing at 1.9 ppm, 15 ms
+    d = sd.recommend('MEGA-PRESS', 68.0, _SHEET, {'Edit On': 4.56, 'Edit Off': 7.5, 'Edit Tp': 20.0})
+    assert d.edit == (4.56, 7.5) and d.pulses['edit']['dur'] == 20.0
+    assert 'edit' not in d.rec and 'dur:edit' not in d.rec          # from the file, not recommended
+    d = sd.recommend('MEGA-PRESS', 68.0, {**_SHEET, 'Edit On': 1.9, 'Edit Tp': 14.0})
+    assert 'edit' in d.rec and d.pulses['edit']['dur'] == 15.0       # an engine's seed is no reading
+
+
 def test_editing_pulse_from_a_waveform_file(tmp_path):
     # a picked .pta editing pulse was read with the B1 kind 'inv' instead of its role:
     # KeyError on Save ("Could not save the design: 'inv'")

@@ -167,8 +167,8 @@ def _shape_file(name: str, waveform) -> str:
 def recommend(kind: str, te: float, sheet: dict | None = None, header: dict | None = None) -> Design:
     """The recommended design for ``kind`` at ``te``: ideal excitation and refocusing, a shaped
     editing pulse (Saleh 2019), symmetric timing; sheet values (TE1/TE2, sLASER TE1-3, TM) that
-    the user set or the file gave are kept, and the voxel comes from the data ``header`` (REMY's
-    L-R / A-P / C-C sizes) when it has one."""
+    the user set or the file gave are kept, and the voxel (REMY's L-R / A-P / C-C sizes) and the
+    editing frequencies and duration come from the data ``header`` when it has them."""
     sheet = sheet or {}
     d = Design(kind=kind, te=float(te))
     lay = layout(kind)
@@ -210,14 +210,21 @@ def recommend(kind: str, te: float, sheet: dict | None = None, header: dict | No
         fit = te / 4 - 2 * IDEAL_MS                   # between the (ideal) pulses of a pair
         if lay == 'MEGA-sLASER' and fit < tp:
             tp, src = round(math.floor(fit * 100) / 100, 2), src + ", shortened to fit TE"
+        # what the data header states wins (the header, not the sheet: a sheet value may be an
+        # engine's seed); problems() reports a header duration that does not fit
+        hdr_tp = _num((header or {}).get('Edit Tp'))
+        hdr_on, hdr_off = (_num((header or {}).get(k)) for k in ('Edit On', 'Edit Off'))
         d.pulses['edit'] = {'source': 'standard:sincgauss-edit-20ms' if family else 'standard:sincgauss-edit',
-                            'dur': tp}
+                            'dur': hdr_tp or tp}
         d.rec['pulse:edit'] = (f"Sinc-Gaussian editing pulse, own design to the published duration "
                                f"of {_SALEH}; an editing pulse is never ideal")
-        d.rec['dur:edit'] = src
+        if not hdr_tp:
+            d.rec['dur:edit'] = src
         if family:
             d.scheme = dict(SCHEMES[family])
             d.rec['edit'] = _SCHEME_SRC[family]
+        elif hdr_on is not None and hdr_off is not None:
+            d.edit = (hdr_on, hdr_off)
         else:
             d.rec['edit'] = f"GABA editing: ON 1.9 ppm, OFF 7.5 ppm ({_SALEH})"
     mm = [_num((header or {}).get(k)) for k in _VOXEL_KEYS]
