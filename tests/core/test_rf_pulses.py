@@ -37,6 +37,18 @@ class TestScaling:
         _, amp_hz, _ = scale_waveform(rf, 2e-3, 'exc')
         assert amp_hz.max() * 2e-3 == pytest.approx(0.25)
 
+    def test_constant_phase_offset_is_not_adiabatic(self):
+        """A real pulse turned by a constant phase (an FSL-MRS / WIN JSON at pi/2) was taken for
+        phase-modulated and scaled by the adiabatic search: ~2.9x B1 (2300 Hz, not 801.5)."""
+        import basisremy.core.pulse_library as pl
+        wf = pl.make_standard('sinc-ref').waveform
+        ref = scale_waveform(wf, 5e-3, 'ref')[1].max()
+        turned = wf.copy()
+        turned[:, 0] = (turned[:, 0] + 90.0) % 360.0
+        phase, amp_hz, _ = scale_waveform(turned, 5e-3, 'ref')
+        assert amp_hz.max() == pytest.approx(ref, rel=1e-6)
+        assert np.allclose(np.mod(phase - turned[:, 0], 360.0), 0.0)   # the phase is kept
+
     def test_numeric_flip(self):
         rf = np.column_stack([np.zeros(50), np.ones(50)])
         _, amp_hz, _ = scale_waveform(rf, 1e-3, 45.0)

@@ -229,7 +229,16 @@ def scale_waveform(rf: np.ndarray, tp_s: float, flip='ref'):
     jumps = np.diff(phase)
     for idx in np.where((np.abs(jumps) > 355) & (np.abs(jumps) < 365))[0]:
         phase[idx + 1:] -= 360.0 * np.sign(jumps[idx])
-    is_phase_modulated = bool(np.any((np.round(phase) != 180) & (np.round(phase) != 0)))
+    # a real pulse turned by a constant phase (a JSON pulse at pi/2) is still amplitude-
+    # modulated: test 0 / 180 after taking that constant out (the returned phase keeps it)
+    on = np.abs(amp) > 1e-6 * np.max(np.abs(amp))
+    offset = 0.0
+    if on.any():
+        p180 = np.mod(phase[on], 180.0)
+        if np.all(np.abs((p180 - p180[0] + 90.0) % 180.0 - 90.0) < 0.5):
+            offset = p180[0]
+    test_phase = np.mod(np.round(phase - offset), 360.0)
+    is_phase_modulated = bool(np.any(on & (test_phase != 180) & (test_phase != 0)))
 
     amp = amp / np.max(np.abs(amp))
 
@@ -241,7 +250,7 @@ def scale_waveform(rf: np.ndarray, tp_s: float, flip='ref'):
         target = math.cos(math.radians(float(flip)))
 
     if not is_phase_modulated:
-        sign = np.where(phase > 179, -1.0, 1.0)
+        sign = np.where(test_phase > 179, -1.0, 1.0)
         int_rf = float(np.sum(amp * sign) / len(amp))
         w1max = flip_cyc / (int_rf * tp_s) if int_rf else 0.0
     else:
