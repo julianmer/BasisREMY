@@ -565,7 +565,7 @@ def _drop_file(app) -> None:
     pl = getattr(app, '_plan', None)
     if pl is not None:
         import copy
-        given = br.from_file.get(b.name, {})
+        given = br.from_file.setdefault(b.name, {})
         for k in pl.values:
             if k in ss.SCAN_KEYS:
                 continue
@@ -578,6 +578,20 @@ def _drop_file(app) -> None:
                     params[k] = copy.deepcopy(defaults[k])
                 elif k in params:              # spliced in later (MRSCloud's Edit Tp): the
                     del params[k]              # engine puts its own value back, not a blank
+        # the scan values the design wrote (TE ...): the header's again, else no longer 'file'
+        header = getattr(br, '_last_mrsinmrs', None)
+        hdr = {}
+        if header is not None:
+            m, o = b.parseREMY(header)
+            hdr = {**o, **m}
+        for k in set(pl.values) & ss.SCAN_KEYS:
+            if k in app._user_set:
+                continue
+            if hdr.get(k) not in (None, ''):
+                (b.mandatory_params if k in b.mandatory_params else b.optional_params)[k] = hdr[k]
+                given[k] = hdr[k]
+            else:
+                given.pop(k, None)
     path = app.seq_file
     app.seq_file, app._design, app._plan = None, None, None
     if b.name == 'FSL-MRS':

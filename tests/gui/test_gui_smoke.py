@@ -307,6 +307,26 @@ def test_removing_a_design_clears_it_from_every_engine(tmp_path) -> None:
     assert 'Path to Pulse' not in br.from_file.get(fida.name, {})
 
 
+def test_removing_a_design_brings_back_the_headers_te(tmp_path) -> None:
+    """A design's TE replaced the header's and stayed, marked as from the file, after the
+    design was removed."""
+    from types import SimpleNamespace
+    from basisremy.core import sequence_design as sd
+    from basisremy.core.basisremy import BasisREMY
+    from basisremy.gui.parameter_sheet import _drop_file
+    from tests.remy.test_readers import _write_rda
+    br = BasisREMY('FSL-MRS')
+    br.apply_remy(br.runREMY(import_fpath=_write_rda(tmp_path / 's.rda')))      # TE 30
+    path = sd.write_seq(sd.recommend('PRESS', 35.0, {'Samples': 512, 'Bandwidth': 2000,
+                                                     'Bfield': 2.89}), str(tmp_path / 'd.seq'))
+    pl = sd.apply(br, sd.read_design(path, 2.89), path, 'FSL-MRS')
+    assert float(br.backend.mandatory_params['TE']) == 35.0
+    app = SimpleNamespace(BasisREMY=br, _plan=pl, seq_file=path, _design=None, _user_set=set())
+    _drop_file(app)
+    assert float(br.backend.mandatory_params['TE']) == 30.0
+    assert float(br.from_file['FSL-MRS']['TE']) == 30.0
+
+
 def test_format_switch_keeps_the_name() -> None:
     """Switching format replaced '.9T' of 'PRESS_TE30_2.9T' as if it were an extension."""
     from basisremy.gui.export_dialog import _with_extension
