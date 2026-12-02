@@ -151,7 +151,10 @@ class DockerOctave:
         volumes = {
             self.project_root: {'bind': '/workspace', 'mode': 'rw'},
         }
-        adapters_rel = os.path.relpath(str(ADAPTERS_DIR), self.project_root)
+        try:
+            adapters_rel = os.path.relpath(str(ADAPTERS_DIR), self.project_root)
+        except ValueError:          # Windows: package and runtime folder on different drives
+            adapters_rel = os.pardir
         if not adapters_rel.startswith(os.pardir) and not os.path.isabs(adapters_rel):
             # Inside the project: reach the adapters via the /workspace mount.
             self.ADAPTERS_MOUNT = adapters_rel.replace(os.sep, '/')
