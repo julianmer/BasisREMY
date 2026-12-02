@@ -28,6 +28,10 @@ dependencies = [
     "pillow>=10.0.0",
     "pyMapVBVD==0.6.1",
     "pymiox>=0.1.2",
+    # imported directly (readers, NIfTI-MRS, CSA headers); came only through spec2nii / pymiox
+    "nibabel>=5.0",
+    "nifti-mrs>=1.0",
+    "pydicom>=3.0",
     "pypulseq>=1.5.0",
     "scipy>=1.10.0",
     "spec2nii>=0.8.15",
