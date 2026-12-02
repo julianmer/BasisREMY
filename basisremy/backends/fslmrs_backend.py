@@ -70,7 +70,7 @@ class FSLMRSBackend(Backend):
                 'description': '11ms STEAM at 7T with real pulse shapes',
                 'B0': 6.98,
                 'TE': 11,
-                'Rx_Points': 8192,
+                'Rx_Points': 4096,           # as in example.json (the run takes the sheet's)
                 'Rx_SW': 6000,
                 'notes': 'FMRIB 7T STEAM sequence with real pulse shapes'
             },
@@ -444,16 +444,9 @@ class FSLMRSBackend(Backend):
                 f"Set TE to {te_file:.1f}, or use Simple mode for an ideal-pulse "
                 f"basis at {float(te_req):g} ms.")
 
-        # Update ONLY acquisition parameters (not pulse shapes!)
-        # User can override Rx_Points and Rx_SW for their specific needs
-        if params['Samples'] != predefined_info['Rx_Points']:
-            print(f"  ⚠️  Updating Rx_Points from {predefined_info['Rx_Points']} to {params['Samples']}")
-            seq_params['Rx_Points'] = params['Samples']
-
-        if params['Bandwidth'] != predefined_info['Rx_SW']:
-            print(f"  ⚠️  Updating Rx_SW from {predefined_info['Rx_SW']} to {params['Bandwidth']}")
-            seq_params['Rx_SW'] = params['Bandwidth']
-
+        # The readout is the scan's (as in Custom mode); the pulse shapes stay the template's
+        seq_params['Rx_Points'] = int(float(params['Samples']))
+        seq_params['Rx_SW'] = float(params['Bandwidth'])
         return seq_params
 
     @staticmethod

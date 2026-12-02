@@ -477,6 +477,14 @@ class TestFSLMRSModeErrors:
         with pytest.raises(ValueError, match='fixed TE'):
             b.run_simulation(p)
 
+    def test_template_takes_the_scans_readout(self):
+        """The template's pulses with the sheet's points and width: a scan with exactly 8192
+        points got the file's 4096 (compared against a stated 8192 the file does not hold)."""
+        b, p = self._backend()
+        info = b.predefined_sequences['STEAM_7T_11ms']
+        seq = b._load_predefined(info, {**p, 'Samples': 8192, 'Bandwidth': 6000, 'TE': None})
+        assert (seq['Rx_Points'], seq['Rx_SW']) == (8192, 6000.0)
+
     def test_simple_mode_never_substitutes_a_template(self):
         """PRESS at 7 T in Simple mode is the ideal sequence at the sheet's TE."""
         b, p = self._backend()
