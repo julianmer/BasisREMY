@@ -300,11 +300,11 @@ def open_sequence_dialog(app) -> None:
             ui.notify(f"Could not save the design: {exc}", type="negative", multi_line=True)
             return
         with app.panel2:            # the dialog deletes itself on close: work in the page
-            app.seq_file = path
+            previous, app.seq_file = app.seq_file, path
             if app._apply_sequence_file():
                 ui.notify(f"Saved {os.path.basename(path)} in {folder}", type="positive")
             else:
-                app.seq_file = None
+                app.seq_file = previous   # the sheet keeps the previous design: so must the field
                 ui.notify(f"Saved {os.path.basename(path)} in {folder}; pick an engine that "
                           "runs it.", type="warning")
             app._rebuild_soon()

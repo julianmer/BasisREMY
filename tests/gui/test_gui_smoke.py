@@ -149,6 +149,19 @@ async def test_designer_saves_and_selects_the_design(user: User, tmp_path, monke
     assert 'readonly' in user.find(marker='param:TE').elements.pop().props
     engine = await _select(user, lambda s: 'FID-A' in s.options and 'MRSCloud' in s.options)
     assert 'cannot run' not in engine.options['MRSCloud']
+    # a second design the engine cannot run (Vespa has no sLASER): the first stays selected,
+    # as it stays simulated (the field went blank while the old design ran on)
+    first = saved.value
+    user.find(marker='sequence-panel').click()
+    await user.should_see('Sequence designer')
+    kind = await _select(user, lambda s: 'sLASER' in s.options and s.value == 'PRESS')
+    kind.value = 'sLASER'
+    await user.should_see('Duration [ms]')
+    user.find(marker='designer-save').click()
+    await user.should_see('pick an engine that runs it')
+    kept = await _select(user, lambda s: any(str(k).endswith('.seq') for k in s.options)
+                         and str(s.value).endswith('.seq'))
+    assert kept.value == first
 
 
 @pytest.mark.requires_octave_runtime       # FID-A: without an Octave runtime the engine does not switch
