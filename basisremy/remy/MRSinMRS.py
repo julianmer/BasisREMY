@@ -928,6 +928,8 @@ class DataReaders():
 		except:
 			write_log(log, 'Data Read: Siemens RDA - Could not get Spectral Width') 		# Log - Note Success
 
+		if not MRSinMRS: 																	# BasisREMY: no header line read,
+			return {}, log 																	# so nothing to say it is Siemens
 		MRSinMRS['Manufacturer'] = 'Siemens' 												# RDA is a Siemens-only format
 		return MRSinMRS, log 																# Return MRSinMRS Dictionary and Log
 

@@ -155,3 +155,12 @@ def test_reads_a_file_written_here(br, tmp_path, monkeypatch, kind, reader):
     assert float(got['TE']) == pytest.approx(30.0)
     assert float(got['Center Freq']) == pytest.approx(123.2, abs=1e-4)
     assert float(got['B0']) == pytest.approx(123.2 / 42.577, rel=1e-6)
+
+
+def test_a_file_without_a_header_is_not_read(br, tmp_path):
+    """A junk .rda 'read' as {'Manufacturer': 'Siemens'} (set from the extension alone): the
+    GUI took it as loaded and showed a sheet; it must say that nothing could be read."""
+    junk = tmp_path / 'junk.rda'
+    junk.write_bytes(b'not a spectroscopy file\r\n')
+    with pytest.raises(ValueError, match='No header could be read'):
+        br.runREMY(import_fpath=str(junk))
