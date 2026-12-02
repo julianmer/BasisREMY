@@ -78,7 +78,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
             [n, sw, Bfield, lw, opt.te, pulse_path, opt.tp, thkX, thkY, ...
              fovX, fovY, nX, nY, opt.flip, opt.centre] = deal(varargin{1:15});
             opt.RF = load_pulse(pulse_path, opt.kind);
-            [opt.RF, opt.Gx, opt.Gy] = pulse_gradients(opt.RF, opt.tp, thkX, thkY, true);
+            [opt.RF, opt.Gx, opt.Gy, opt.RFy] = pulse_gradients(opt.RF, opt.tp, thkX, thkY, true);
             [opt.x, opt.y] = spatial_grid(fovX, fovY, nX, nY);
             opt.phase = 0;
         otherwise
@@ -234,10 +234,10 @@ function fid = simulate_part(part, opt, n, sw, Bfield)
             end
             fid = zeros(n, 1);
             for iy = 1:numel(opt.y)
-                rho = shaped_rf(rho_x, op, opt.RF, opt.tp, opt.flip, opt.phase, opt.y(iy), opt.Gy);
+                rho = shaped_rf(rho_x, op, opt.RFy, opt.tp, opt.flip, opt.phase, opt.y(iy), opt.Gy);
                 rho = rho .* (op.order == 1);
                 rho = delay(rho, op.H, tau2);
-                rho = shaped_rf(rho, op, opt.RF, opt.tp, opt.flip, opt.phase, opt.y(iy), opt.Gy);
+                rho = shaped_rf(rho, op, opt.RFy, opt.tp, opt.flip, opt.phase, opt.y(iy), opt.Gy);
                 rho = rho .* (op.order == -1);
                 rho = delay(rho, op.H, tau1);
                 fid = fid + readout(rho, op, n, sw, nsp);
@@ -307,11 +307,12 @@ function RF = load_pulse(pulse_path, kind)
 end
 
 
-function [RF, Gx, Gy] = pulse_gradients(RF, tp, thkX, thkY, per_axis)
+function [RF, Gx, Gy, RFy] = pulse_gradients(RF, tp, thkX, thkY, per_axis)
     % Slice gradients [G/cm] from the pulse's time-bandwidth (or time*thickness) product,
     % fida_run.m conventions. Gradient-modulated waveforms carry their own gradient shape,
     % which is scaled to the requested thickness; per_axis allows different X/Y thicknesses
-    % (semi-LASER keeps two copies), otherwise thkX == thkY is required.
+    % (semi-LASER plays RF along X and RFy along Y), otherwise thkX == thkY is required.
+    RFy = RF;
     if RF.isGM
         Gx = (RF.tthk / (tp/1000)) / thkX;
         Gy = (RF.tthk / (tp/1000)) / thkY;
@@ -319,6 +320,7 @@ function [RF, Gx, Gy] = pulse_gradients(RF, tp, thkX, thkY, per_axis)
             error(['spinach_run: gradient-modulated waveform with thkX ~= thkY: this ' ...
                    'kind applies the same waveform along X and Y, use equal thicknesses']);
         end
+        RFy = rf_scaleGrad(RF, Gy);
         RF = rf_scaleGrad(RF, Gx);
         Gx = 0;
         Gy = 0;

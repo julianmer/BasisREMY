@@ -219,7 +219,10 @@ class TestSpinachLive:
          'externals/fidA/rfPulseTools/rfPulses/sampleRefocPulse.pta', {'TE': 30, 'RefTp': 5.0}),
         (SpinachSemiLaserShaped, 'FidaSemiLaserShaped',
          'externals/jbss/my_pulse/standardized_goia.txt', {'TE': 35, 'RefTp': 4.5008}),
-    ], ids=['press_shaped', 'semilaser_goia'])
+        # a gradient-modulated pulse scaled to X's slab was played along Y too
+        (SpinachSemiLaserShaped, 'FidaSemiLaserShaped',
+         'externals/jbss/my_pulse/standardized_goia.txt', {'TE': 35, 'RefTp': 4.5008, 'thkY': 1.2}),
+    ], ids=['press_shaped', 'semilaser_goia', 'semilaser_goia_unequal_slabs'])
     def test_shaped_matches_fida(self, spinach_cls, fida_name, pulse, extra):
         import basisremy.backends.fida_backends as fb
         root = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
