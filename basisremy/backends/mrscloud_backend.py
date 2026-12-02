@@ -486,7 +486,11 @@ class MRSCloudBackend(Backend):
         if ('slaser' in p or 'semi_laser' in p
                 or 'semi-laser' in p or 'semilaser' in p):
             return 'sLASER'
-        return 'PRESS'
+        # only a name that says PRESS (Siemens: svs_se, svs_edit); HERMES / HERCULES / MEGA /
+        # UnEdited name no localisation: blank, the user picks (Julian, 2 Dec 2026)
+        if re.search(r'(?<!sup)press|svs_se|svs_edit', p):
+            return 'PRESS'
+        return None
 
     def parseSystem(self, system):
         """Map a vendor string onto the MRSCloud vendor list.

@@ -179,8 +179,12 @@ class TestMRSCloudParameters:
         ('STEAM_7T_11ms',     'UnEdited', 'STEAM_7T'),
         ('semi_LASER_TE30',   'UnEdited', 'sLASER'),
         ('MEGA_PRESS_GABA',   'MEGA',     'PRESS'),
-        ('HERMES_GABA_GSH',   'HERMES',   'PRESS'),
-        ('HERCULES_TE80',     'HERCULES', 'PRESS'),
+        ('HERMES_GABA_GSH',   'HERMES',   None),          # names no localisation: user picks
+        ('HERCULES_TE80',     'HERCULES', None),
+        ('HERC_ACC (HERCULES)', 'HERCULES', None),
+        ('gaba (MEGA-PRESS)', 'MEGA',     'PRESS'),
+        ('svs_edit_GABA',     'MEGA',     'PRESS'),         # Siemens product MEGA-PRESS
+        ('unedited (Spin Echo)', 'UnEdited', None),
         ('mega_sLASER_GABA',  'MEGA',     'sLASER'),
         ('LASER_TE72',        None,       None),          # plain LASER: not an MRSCloud sequence
         ('mega_steam',        None,       'STEAM_7T'),    # no edited STEAM
@@ -277,6 +281,28 @@ class TestMRSCloudLive:
     }
 
     _TE = {'MEGA': 68, 'HERMES': 80, 'HERCULES': 80}   # MRSCloud's own timings
+
+    def test_hermes_design_plays_its_editing_duration(self, tmp_path):
+        """MRSCloud's loader fixes HERMES / HERCULES editing pulses at 20 ms: a design's own
+        duration was ignored and its waveform stretched to 20 ms. Sub-spectrum A (single-lobe,
+        the same waveform file at either duration) must change with the duration."""
+        from basisremy.core import sequence_design as sd
+        sheet = {'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0}
+        out = {}
+        for tp in (15.0, 20.0):
+            br = BasisREMY()
+            d = sd.recommend('HERMES', 80.0, sheet)
+            d.pulses['edit']['dur'] = tp
+            path = sd.write_seq(d, str(tmp_path / f'h{tp:g}.seq'))
+            assert sd.apply(br, sd.read_design(path), path, 'MRSCloud').status == 'ok'
+            b = br.backend
+            out[tp] = b.run_simulation({**b.optional_params, **b.mandatory_params,
+                                        'System': 'Siemens', 'Bfield': 3.0, 'Samples': 2048,
+                                        'Bandwidth': 2000, 'TE': 80, 'Spatial Points': 5,
+                                        'Metabolites': ['GABA']})
+        a = [k for k in out[15.0] if k.endswith('(A)')]
+        assert a, list(out[15.0])
+        assert not np.allclose(out[15.0][a[0]], out[20.0][a[0]], rtol=1e-3, atol=1e-6)
 
     @pytest.mark.parametrize("sequence,localization", [
         # runnable from the public MRSCloud repo (bundled universal waveforms)
