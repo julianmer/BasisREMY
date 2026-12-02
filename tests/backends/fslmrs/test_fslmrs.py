@@ -140,6 +140,11 @@ class TestFSLMRSBackend:
         assert b.parseProtocol('HERMES') == 'HERMES'
         assert b.parseProtocol('HERCULES') == 'HERCULES'
         assert b.parseProtocol('unknown') is None
+        # a different sequence is not substituted: these stay blank
+        assert b.parseProtocol('csi_se_30 (Spin Echo)') is None      # a spin echo is not PRESS
+        assert b.parseProtocol('hermes_slaser') is None              # HERMES here is PRESS-timed
+        assert b.parseProtocol('mega_steam') is None
+        assert b.parseProtocol('unsuppressed_water_ref') is None
 
     def test_gating_params_are_rendered(self, basisremy):
         """Required FSL-MRS fields should be editable in each mode."""

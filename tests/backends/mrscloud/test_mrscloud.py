@@ -183,10 +183,21 @@ class TestMRSCloudParameters:
         ('HERCULES_TE80',     'HERCULES', 'PRESS'),
         ('mega_sLASER_GABA',  'MEGA',     'sLASER'),
         ('LASER_TE72',        None,       None),          # plain LASER: not an MRSCloud sequence
+        ('mega_steam',        None,       'STEAM_7T'),    # no edited STEAM
+        ('unsuppressed_ref',  None,       None),          # 'suppressed' names no PRESS
     ])
     def test_parse_protocol_table(self, backend, protocol, seq, loc):
         assert backend.parseProtocol(protocol)     == seq
         assert backend.parseLocalization(protocol) == loc
+
+    @pytest.mark.parametrize("seq,expected", [
+        ('PRESS', 'UnEdited'), ('sLASER', 'UnEdited'), ('STEAM', 'UnEdited'),
+        ('MEGA-PRESS', 'MEGA'), ('HERMES', 'HERMES'),
+        ('Spin Echo', None), ('LASER', None), ('SPECIAL', None), ('MEGA-SPECIAL', None),
+        ('ISIS', None), ('Pulse-acquire', None),
+    ])
+    def test_map_sequence_in_leaves_what_it_cannot_run_blank(self, backend, seq, expected):
+        assert backend.map_sequence_in(seq) == expected
 
     @pytest.mark.parametrize("vendor_in,expected", [
         ('Philips Achieva',     'Philips'),

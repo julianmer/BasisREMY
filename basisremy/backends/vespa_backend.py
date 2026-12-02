@@ -88,8 +88,7 @@ class VespaBackend(Backend):
             return None   # edited sequences not supported (yet)
         if 'steam' in s:
             return 'STEAM'
-        # 'UnEdited' is the MRSCloud/BigGABA name for a plain acquisition
-        if 'press' in s or 'unedited' in s:
+        if re.search(r'(?<!sup)press', s):        # not 'unsuppressed'
             return 'PRESS'
         if 'laser' in s:
             return None   # LASER/sLASER not supported (yet); 'laser' contains 'se'

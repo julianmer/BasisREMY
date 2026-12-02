@@ -333,8 +333,8 @@ class MRSCloudBackend(Backend):
         if seq in ('MEGA', 'HERMES', 'HERCULES'):
             restricted = ['PRESS', 'sLASER']
             self.dropdown['Localization'] = restricted
-            # If a STEAM_7T localization carried over, reset to PRESS
-            if loc not in restricted:
+            # If a STEAM_7T localization carried over, reset to PRESS (a blank one stays blank)
+            if loc and loc not in restricted:
                 self.mandatory_params['Localization'] = 'PRESS'
                 params['Localization'] = 'PRESS'
         else:
@@ -448,6 +448,8 @@ class MRSCloudBackend(Backend):
         p = str(protocol).lower()
         if 'special' in p or self._plain_laser(p):   # not MRSCloud sequences
             return None
+        if ('mega' in p or 'herm' in p or 'herc' in p) and 'steam' in p:
+            return None                               # no edited STEAM
         if 'hercules' in p:
             return 'HERCULES'
         if 'hermes' in p:
@@ -466,6 +468,7 @@ class MRSCloudBackend(Backend):
         return bool(re.search(r'(?<!s)laser', p)) and 'semi' not in p
 
     def _names_sequence(self, p: str) -> bool:
+        p = p.replace('suppress', '')                 # 'unsuppressed' names no PRESS
         return any(w in p for w in self._SEQUENCE_WORDS)
 
     def parseLocalization(self, protocol):
@@ -520,14 +523,9 @@ class MRSCloudBackend(Backend):
         for opt in self._SEQUENCES:
             if opt.lower() == s:
                 return opt
-        # Cross-backend synonyms
-        if 'hercules' in s:
-            return 'HERCULES'
-        if 'hermes' in s:
-            return 'HERMES'
-        if 'mega' in s:
-            return 'MEGA'
-        return 'UnEdited'
+        # Cross-backend synonyms: the same rules as a protocol name, so a sequence MRSCloud
+        # cannot run (Spin Echo, LASER, SPECIAL, ISIS, pulse-acquire) stays blank
+        return self.parseProtocol(s)
 
     # --------------------------------------------------------------- Octave paths
     def setup_octave_paths(self, octave=None):

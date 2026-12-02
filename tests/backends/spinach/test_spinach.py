@@ -109,6 +109,8 @@ class TestSpinachSchema:
         assert b.parseProtocol('sLASER') is None           # semi-LASER is not LASER
         assert b.parseProtocol('') is None
         assert b.map_sequence_in('MEGA-PRESS') is None     # an edited scan is not plain PRESS
+        assert b.parseProtocol('SV_STEAM_unsuppressed') == 'STEAM'   # 'suppressed' is not PRESS
+        assert b.map_sequence_in('UnEdited') is None       # MRSCloud's 'no editing': names no localisation
 
     def test_patch_and_shims_ship_with_the_package(self):
         patch = ADAPTERS_DIR / 'backends' / 'spinach_octave.patch'

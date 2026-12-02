@@ -145,6 +145,8 @@ class SpantBackend(Backend):
                 return opt
         if 'hermes' in s or 'hercules' in s:
             return None          # spant has no HERMES / HERCULES sequence
+        if 'mega' in s and any(w in s for w in ('slaser', 'semi', 'special', 'steam')):
+            return None          # spant's only edited sequence is MEGA-PRESS
         if 'mega' in s:
             return 'MEGA-PRESS'
         if 'steam' in s:
@@ -153,8 +155,7 @@ class SpantBackend(Backend):
             return 'sLASER'
         if 'laser' in s:
             return None          # no full LASER in spant; 'laser' contains 'se'
-        # 'UnEdited' is the MRSCloud / BigGABA name for a plain acquisition
-        if 'press' in s or 'unedited' in s:
+        if re.search(r'(?<!sup)press', s):        # not 'unsuppressed'
             return 'PRESS'
         if 'pulse-acquire' in s or 'pulse acquire' in s:
             return 'Pulse-acquire'

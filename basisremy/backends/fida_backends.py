@@ -309,8 +309,10 @@ class FidaIdeal(FidaBackend):
         # Cross-backend synonyms
         if 'steam' in s:
             return 'STEAM'
-        if 'press' in s or 'spin echo' in s or 'spinecho' in s or s == 'se':
+        if re.search(r'(?<!sup)press', s):
             return 'PRESS'
+        if 'spin echo' in s or 'spinecho' in s or s == 'se':
+            return 'Spin Echo'
         if 'laser' in s and 'mega' not in s and 'slaser' not in s and 'semi' not in s:
             return 'LASER'
         # sLASER, MEGA-*, HERMES, HERCULES — no equivalent in FidaIdeal
@@ -337,7 +339,8 @@ class FidaIdeal(FidaBackend):
         if 'slaser' in p:
             print("Warning: FidaIdeal does not support sLASER. Switch backend.")
             return None
-        if 'press' in p or 'svs_se' in p: return 'PRESS'     # svs_se: Siemens product PRESS
+        if re.search(r'(?<!sup)press', p) or 'svs_se' in p:   # svs_se: Siemens product PRESS
+            return 'PRESS'                                     # (not 'unsuppressed')
         if 'steam' in p:      return 'STEAM'
         # 'laser' must be tested before the bare 'se' substring — "laser"
         # contains "se", which used to shadow this branch entirely.
@@ -345,9 +348,6 @@ class FidaIdeal(FidaBackend):
         # SPECIAL: the add/subtract of the adiabatic inversion leaves a spin echo at TE
         if 'special' in p:    return 'Spin Echo'
         if 'spin' in p or re.search(r'(^|[^a-z])se([^a-z]|$)', p): return 'Spin Echo'
-        # 'UnEdited' is MRSCloud / BigGABA convention for a plain (non-edited)
-        # acquisition — default to PRESS, which is by far the most common.
-        if 'unedited' in p:   return 'PRESS'
         return None
 
     # ---- args ---------------------------------------------------------

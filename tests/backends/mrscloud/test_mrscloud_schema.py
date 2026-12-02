@@ -81,6 +81,13 @@ class TestSchemaAware:
         assert params['Localization'] == 'PRESS'
         assert backend.mandatory_params['Localization'] == 'PRESS'
 
+    def test_edited_seq_keeps_a_blank_localization_blank(self, backend):
+        backend.mandatory_params['Sequence'] = 'MEGA'
+        backend.mandatory_params['Localization'] = None
+        backend.mandatory_params['System'] = 'Philips'
+        params = backend.get_params_for_mode()
+        assert params['Localization'] is None and backend.mandatory_params['Localization'] is None
+
     def test_unedited_restores_full_localization(self, backend):
         backend.mandatory_params['Sequence'] = 'MEGA'
         backend.mandatory_params['Bfield'] = 7.0

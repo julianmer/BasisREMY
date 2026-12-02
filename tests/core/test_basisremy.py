@@ -126,6 +126,22 @@ class TestBasisREMYIntegration:
         assert r({'Protocol': 'Dataset_28 PRESS TE35'}, {}, 'Siemens') == {}       # names itself
         assert r({'Protocol': ''}, {}, 'Siemens') == {}
 
+    def test_canonical_does_not_match_inside_words(self):
+        c = BasisREMY._canonical
+        assert c('omega_test') is None                       # 'mega' inside a word
+        assert c('CerebellumPRESS') == 'PRESS'               # not 'mpress'
+        assert c('eja_svs_mpress_pre') == 'MEGA-PRESS'
+        assert c('sLASER_MEGA_GABA') == 'MEGA-sLASER'        # MEGA and sLASER apart
+        assert c('MEGA-semiLASER') == 'MEGA-sLASER'
+        assert c('svs_edit_hercules') == 'HERCULES'          # not the svs_edit MEGA product
+
+    def test_engine_switch_adds_no_sequence_field(self):
+        br = BasisREMY()
+        br.set_backend('FidaIdeal')
+        br.backend.mandatory_params['Sequence'] = 'PRESS'
+        br.set_backend('SpinachPressShaped')
+        assert 'Sequence' not in br.backend.mandatory_params
+
     def test_resolve_protocol_maps_csi_to_its_localisation(self):
         """A CSI basis is the basis of the localising sequence: the name after 'csi', or the
         Bruker method's LocalizationMode. GE PROBE-P stays unmapped, whatever its description."""

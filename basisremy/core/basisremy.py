@@ -161,7 +161,7 @@ class BasisREMY:
             old_seq = (old_backend.mandatory_params.get('Sequence') or '').strip()
             if old_seq:
                 mapped = self.backend.map_sequence_in(old_seq)
-                if mapped is not None:
+                if mapped is not None and 'Sequence' in self.backend.mandatory_params:
                     self.backend.mandatory_params['Sequence'] = mapped
                 # If no mapping (e.g. sLASER → FidaIdeal), leave whatever step 1
                 # set so the user is shown the REMY value or None.
@@ -439,9 +439,12 @@ class BasisREMY:
     # mslaser / csi_se, GE oslaser. (A fuller recogniser belongs to the loader project.)
     # CSI names its localisation (csi_slaser, csi_se, csi_fid): the basis of a CSI is that
     # of its localising sequence, phase encoding does not change the spin response.
+    # 'mega' / 'mpress' only at the start of a word: not inside 'omega' / 'compressed'
     _SEQUENCE_PATTERNS = (
-        ('MEGA-sLASER', r'mega.?s?laser|mslaser'), ('MEGA-PRESS', r'mega|mpress|meshcher|svs_edit'),
-        ('HERMES', r'hermes'), ('HERCULES', r'hercules'), ('sLASER', r'slaser|semi.?laser'),
+        ('MEGA-sLASER', r'(?=.*(?<![a-z])mega)(?=.*(slaser|semi.?laser))|mslaser'),
+        ('HERMES', r'hermes'), ('HERCULES', r'hercules'),
+        ('MEGA-PRESS', r'(?<![a-z])mega|(?<![a-z])mpress|meshcher|svs_edit'),
+        ('sLASER', r'slaser|semi.?laser'),
         ('LASER', r'(?<!s)laser'), ('SPECIAL', r'special'), ('ISIS', r'isis'),
         ('STEAM', r'steam'), ('PRESS', r'(?<!sup)press|svs_se'),   # not 'unsuppressed'
         ('Spin Echo', r'spin.?echo|unedited|csi_se'), ('Pulse-acquire', r'csi.?fid'),

@@ -77,7 +77,10 @@ class TestFidaIdeal:
         b = FidaIdeal()
         assert b.parseProtocol('PRESS_TE30')  == 'PRESS'
         assert b.parseProtocol('svs_steam')   == 'STEAM'
-        assert b.parseProtocol('UnEdited')    == 'PRESS'  # BigGABA / MRSCloud convention
+        assert b.parseProtocol('UnEdited')    is None     # MRSCloud's 'no editing': names no localisation
+        assert b.parseProtocol('steam_te20_unsuppressed') == 'STEAM'   # 'suppressed' is not PRESS
+        assert b.parseProtocol('laser_wsuppress') == 'LASER'
+        assert b.map_sequence_in('csi_se (Spin Echo)') == 'Spin Echo'
         assert b.parseProtocol('svs_slaserVOI') is None  # unsupported
 
 

@@ -91,7 +91,8 @@ class TestVespaBackend:
 
     def test_sequence_synonyms(self):
         b = VespaBackend()
-        assert b.map_sequence_in('UnEdited') == 'PRESS'
+        assert b.map_sequence_in('UnEdited') is None     # MRSCloud's 'no editing': names no localisation
+        assert b.map_sequence_in('unsuppressed_water_ref') is None
         assert b.map_sequence_in('steam_te11') == 'STEAM'
         assert b.map_sequence_in('MEGA-PRESS') is None  # not supported (yet)
         assert b.map_sequence_in('Bruker:CSI (Pulse-acquire)') is None   # 'se' inside a word

@@ -165,8 +165,8 @@ class SpinachBackend(_SpinachRuntime):
             return None      # an edited scan is not the plain sequence of its localisation
         if 'slaser' in p or 'semi' in p:
             return None      # semi-LASER is not LASER (four refocusing pulses, not six)
-        if 'press' in p or 'unedited' in p or 'svs_se' in p:   # svs_se: Siemens product PRESS
-            return 'PRESS'
+        if re.search(r'(?<!sup)press', p) or 'svs_se' in p:   # svs_se: Siemens product PRESS
+            return 'PRESS'                                     # (not 'unsuppressed')
         if 'steam' in p:
             return 'STEAM'
         if 'laser' in p:

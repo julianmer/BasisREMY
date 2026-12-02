@@ -17,6 +17,7 @@
 #*************#
 import os
 import json
+import re
 import numpy as np
 from basisremy.backends.base import Backend
 
@@ -160,8 +161,13 @@ class FSLMRSBackend(Backend):
         # Cross-backend synonyms
         if 'special' in s:              # runs only as a design (.seq), not from the sheet
             return None
+        edited = 'mega' in s or 'hermes' in s or 'hercules' in s
+        if edited and 'steam' in s:     # no edited STEAM
+            return None
         if 'steam' in s:
             return 'STEAM'
+        if ('hermes' in s or 'hercules' in s) and ('slaser' in s or 'semi' in s):
+            return None                 # HERMES / HERCULES here are PRESS-timed
         if 'hercules' in s:
             return 'HERCULES'
         if 'hermes' in s:
@@ -174,7 +180,7 @@ class FSLMRSBackend(Backend):
             return 'sLASER'
         if 'laser' in s:
             return 'LASER'
-        if 'press' in s or 'spin echo' in s or 'spinecho' in s or s == 'se':
+        if re.search(r'(?<!sup)press', s):        # not 'unsuppressed'; a spin echo is not PRESS
             return 'PRESS'
         return None
 
