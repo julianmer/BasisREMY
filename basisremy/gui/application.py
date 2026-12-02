@@ -338,6 +338,7 @@ class BasisREMYApp:
         self.basis_set: dict | None = None
         self._basis_set_valid = False
         self._sim_params: dict = {}           # the parameters the basis set was simulated with
+        self._sim_sequence: str | None = None  # and its sequence (not every sheet has the field)
 
         # simulation threading
         self._sim_stop_event = threading.Event()
@@ -1066,6 +1067,9 @@ class BasisREMYApp:
         import copy
         backend = self.BasisREMY.backend
         self._sim_params = copy.deepcopy({**backend.optional_params, **backend.mandatory_params})
+        # engines whose sheet has no Sequence field imply it (FID-A sLASER ...): the export names it
+        from basisremy.core.sequence_setup import current
+        self._sim_sequence = current(self.BasisREMY)[0]
 
         self._sim_stop_event.clear()
         self._sim_thread = threading.Thread(target=self._run_simulation, daemon=True)
@@ -1247,7 +1251,8 @@ class BasisREMYApp:
     def _open_export_dialog(self) -> None:
         if not self.basis_set:
             return
-        open_export_dialog(self.basis_set, self._sim_params)
+        sequence = {'Sequence': self._sim_sequence} if self._sim_sequence else {}
+        open_export_dialog(self.basis_set, {**sequence, **self._sim_params})
 
     def _update_plot(self, _event=None) -> None:
         axis_col = "#8a95a3"  # neutral grey that reads on light and dark

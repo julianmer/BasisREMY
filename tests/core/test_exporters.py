@@ -294,6 +294,17 @@ class TestExportFormats:
             assert any(not k.startswith('__') for k in loaded)
         assert (out_dir / 'basis_sidecar.json').exists()
 
+    def test_run_values_reach_the_file(self, tmp_path):
+        # TE, linewidth and sequence went to the writers only as call arguments that most
+        # ignore: the FID-A .mat said te 0, seq 'unedited', linewidth 1 whatever was simulated
+        scipy_io = pytest.importorskip('scipy.io')
+        params = {**_PARAMS_LEGACY, 'TE': 30, 'Linewidth': 2.5, 'Sequence': 'sLASER'}
+        export(_synthetic_basis(), str(tmp_path / 'fida'), 'fida_mat', params)
+        out = scipy_io.loadmat(str(tmp_path / 'fida' / 'NAA.mat'), simplify_cells=True)['out']
+        assert (out['te'], out['seq'], out['linewidth']) == (30.0, 'sLASER', 2.5)
+        export(_synthetic_basis(), str(tmp_path / 'b.basis'), 'lcmodel_basis', params)
+        assert "SEQ = 'sLASER'" in (tmp_path / 'b.basis').read_text()
+
     def test_mrscloud_mat_folder(self, tmp_path, params):
         scipy_io = pytest.importorskip('scipy.io')
         out_dir = tmp_path / 'mrscloud'

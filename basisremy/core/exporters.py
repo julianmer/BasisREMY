@@ -433,18 +433,31 @@ def _basic(module_key: str):
     return mod
 
 
-def _to_core_list(basis: dict[str, np.ndarray], hdr: dict[str, Any]) -> list[dict]:
+def _to_core_list(basis: dict[str, np.ndarray], hdr: dict[str, Any],
+                  params: dict | None = None) -> list[dict]:
     """Adapt a BasisREMY basis dict into basic 'core' structs.
 
     Each core carries the keys the toolbox writers expect:
     ``fid`` (complex FID), ``sw`` (spectral width, Hz), ``sf`` (Larmor
-    frequency, MHz), ``n`` (points) and ``name``.
+    frequency, MHz), ``n`` (points) and ``name``; and ``te`` (ms),
+    ``linewidth`` (Hz) and ``seq`` where the run states them (a writer
+    otherwise uses its own default: a None would be written as 'None').
     """
     sw = float(hdr["bandwidth"])
     sf = float(hdr["centralFrequency"])   # Larmor frequency in MHz
     n = int(hdr["points"])
+    extra = {}
+    if hdr.get("echotime") is not None:
+        extra["te"] = hdr["echotime"]
+    try:
+        extra["linewidth"] = float((params or {})["Linewidth"])
+    except (KeyError, TypeError, ValueError):
+        pass
+    seq = sequence_label(params or {})
+    if seq:
+        extra["seq"] = seq
     return [
-        {"fid": np.asarray(fid).ravel(), "sw": sw, "sf": sf, "n": n, "name": str(name)}
+        {"fid": np.asarray(fid).ravel(), "sw": sw, "sf": sf, "n": n, "name": str(name), **extra}
         for name, fid in basis.items()
     ]
 
@@ -452,7 +465,7 @@ def _to_core_list(basis: dict[str, np.ndarray], hdr: dict[str, Any]) -> list[dic
 # ---- LCModel .RAW per metabolite -------------------------------------------
 
 def _write_lcmodel_raw_folder(basis, out_dir, hdr, params):
-    _basic("lcmodel").write_lcmodel_raw_folder(_to_core_list(basis, hdr), out_dir)
+    _basic("lcmodel").write_lcmodel_raw_folder(_to_core_list(basis, hdr, params), out_dir)
 
 
 # ---- LCModel .basis (single file) ------------------------------------------
@@ -460,24 +473,24 @@ def _write_lcmodel_raw_folder(basis, out_dir, hdr, params):
 def _write_lcmodel_basis(basis, out_file, hdr, params):
     if not out_file.lower().endswith(".basis"):
         out_file = out_file + ".basis"
-    seq = sequence_label(params) or "PRESS"
+    seq = sequence_label(params)
+    named = {"seq": seq} if seq else {}               # else the writer's own 'unedited'
     _basic("lcmodel").write_lcmodel_basis(
-        _to_core_list(basis, hdr), out_file,
-        te=hdr["echotime"], seq=seq,
-        description=f"BasisREMY {seq} basis",
+        _to_core_list(basis, hdr, params), out_file,
+        te=hdr["echotime"], description=f"BasisREMY {seq + ' ' if seq else ''}basis", **named,
     )
 
 
 # ---- jMRUI text format -----------------------------------------------------
 
 def _write_jmrui_folder(basis, out_dir, hdr, params):
-    _basic("jmrui").write_jmrui_folder(_to_core_list(basis, hdr), out_dir)
+    _basic("jmrui").write_jmrui_folder(_to_core_list(basis, hdr, params), out_dir)
 
 
 # ---- FSL-MRS JSON basis directory ------------------------------------------
 
 def _write_fsl_json_folder(basis, out_dir, hdr, params):
-    _basic("fslmrs").write_fsLmrs_folder(_to_core_list(basis, hdr), out_dir)
+    _basic("fslmrs").write_fsLmrs_folder(_to_core_list(basis, hdr, params), out_dir)
 
 
 # ---- Osprey .mat ------------------------------------------------------------
@@ -491,7 +504,7 @@ def _write_osprey_mat(basis, out_file, hdr, params):
         out_file = out_file + ".mat"
     _ensure_dir(os.path.dirname(out_file))
     _basic("osprey").write_osprey(
-        _to_core_list(basis, hdr), out_file,
+        _to_core_list(basis, hdr, params), out_file,
         target_n=0, add_mm=False,
         te=float(hdr["echotime"] or 0.0),
         sequence=sequence_label(params) or "unedited",
@@ -501,7 +514,7 @@ def _write_osprey_mat(basis, out_file, hdr, params):
 # ---- FID-A .mat (one file per metabolite) ----------------------------------
 
 def _write_fida_folder(basis, out_dir, hdr, params):
-    _basic("fida").write_fida_folder(_to_core_list(basis, hdr), out_dir)
+    _basic("fida").write_fida_folder(_to_core_list(basis, hdr, params), out_dir)
 
 
 # ---- INSPECTOR .mat (single file) ------------------------------------------
@@ -509,7 +522,7 @@ def _write_fida_folder(basis, out_dir, hdr, params):
 def _write_inspector_mat(basis, out_file, hdr, params):
     if not out_file.lower().endswith(".mat"):
         out_file = out_file + ".mat"
-    _basic("inspector").write_inspector(_to_core_list(basis, hdr), out_file)
+    _basic("inspector").write_inspector(_to_core_list(basis, hdr, params), out_file)
 
 
 # ---- ProFit .mat (single file) ---------------------------------------------
@@ -517,25 +530,25 @@ def _write_inspector_mat(basis, out_file, hdr, params):
 def _write_profit_mat(basis, out_file, hdr, params):
     if not out_file.lower().endswith(".mat"):
         out_file = out_file + ".mat"
-    _basic("profit").write_profit(_to_core_list(basis, hdr), out_file)
+    _basic("profit").write_profit(_to_core_list(basis, hdr, params), out_file)
 
 
 # ---- MARSS .mat (one file per metabolite) ----------------------------------
 
 def _write_marss_folder(basis, out_dir, hdr, params):
-    _basic("marss").write_marss_folder(_to_core_list(basis, hdr), out_dir)
+    _basic("marss").write_marss_folder(_to_core_list(basis, hdr, params), out_dir)
 
 
 # ---- MRSCloud .mat (one file per metabolite) -------------------------------
 
 def _write_mrscloud_folder(basis, out_dir, hdr, params):
-    _basic("mrscloud").write_mrscloud_folder(_to_core_list(basis, hdr), out_dir)
+    _basic("mrscloud").write_mrscloud_folder(_to_core_list(basis, hdr, params), out_dir)
 
 
 # ---- SpinWizard / JET (folder of two-column ASCII files) -------------------
 
 def _write_spinwizard_folder(basis, out_dir, hdr, params):
-    _basic("spinwizard").write_spinwizard(_to_core_list(basis, hdr), out_dir)
+    _basic("spinwizard").write_spinwizard(_to_core_list(basis, hdr, params), out_dir)
 
 
 # ---- Reproducibility sidecar -----------------------------------------------
