@@ -189,6 +189,7 @@ class MRSCloudBackend(Backend):
         self.display_name = 'MRSCloud'
         self.category = 'MRSCloud'
         self.requires_octave = True
+        self._placeholders: set = set()   # design stand-ins staged under vendor file names
 
         # Universal (bundled, vendor-agnostic) vs vendor-specific System
         # options. Exposed in the GUI as a "Mode" selector; the choice filters
@@ -606,6 +607,18 @@ class MRSCloudBackend(Backend):
                 self._stage_standard_pulse('standard:goia-wurst', dst)
             elif design.get('edit_file'):
                 shutil.copyfile(design['edit_file'], dst)
+            self._placeholders.add(dst)
+
+    def _drop_design_placeholders(self) -> None:
+        """A design run's stand-ins carry MRSCloud's vendor file names in the work folder (on
+        Octave's path): a later run without the design must not take them for the vendor's
+        waveforms, it needs the real file or fails saying it is missing."""
+        for path in self._placeholders:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        self._placeholders.clear()
 
     def _stage_standard_pulse(self, spec: str, dst: str) -> None:
         """Stand a generated standard pulse in for a missing vendor waveform.
@@ -828,6 +841,7 @@ class MRSCloudBackend(Backend):
             vendor = design.pop('vendor')
             self._stage_design_placeholders(workdir, vendor, sequence, localization, design)
         else:
+            self._drop_design_placeholders()
             self._stage_user_pulse(workdir, vendor, sequence, localization,
                                    params.get(self._pulse_param_label))
         self._stage_pulse_shims(workdir)

@@ -426,3 +426,19 @@ if __name__ == '__main__':
     pytest.main([__file__, '-v'])
 
 
+
+
+def test_design_stand_ins_do_not_serve_a_later_run(tmp_path):
+    """A design run stages its pulses under MRSCloud's vendor file names in the work folder; a
+    later run without the design took them for the vendor's (Octave finds them on its path)."""
+    from basisremy.core.pulse_library import make_standard
+    b = MRSCloudBackend()
+    edit = make_standard('sincgauss-edit-20ms').to_pta(str(tmp_path / 'edit.pta'))
+    work = tmp_path / 'work'
+    work.mkdir()
+    b._stage_design_placeholders(str(work), 'Siemens', 'HERCULES', 'PRESS', {'edit_file': edit})
+    staged = sorted(os.listdir(work))
+    if not staged:
+        pytest.skip('the MRSCloud checkout holds these waveforms')
+    b._drop_design_placeholders()
+    assert os.listdir(work) == []
