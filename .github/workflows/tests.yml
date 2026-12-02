@@ -9,6 +9,7 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    timeout-minutes: 120            # a wedged Octave / Docker call must not hold the runner 6 h
     strategy:
       fail-fast: false
       matrix:
@@ -69,7 +70,7 @@ jobs:
       - name: Test
         env:
           BASISREMY_NO_DOCKER: ${{ matrix.python-version == '3.11' && '1' || '' }}
-        run: uv run pytest -q -m "not heavy"
+        run: uv run pytest -q -m "not heavy" --timeout=1800
 
   # basisremy --install-shortcut on every desktop OS: the launcher is created,
   # and the command it runs starts BasisREMY (--check instead of the window).
