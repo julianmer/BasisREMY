@@ -130,16 +130,22 @@ class BasisREMY:
         #     overwrite the freshly re-parsed step-1 value (e.g. Bfield, Center Freq).
         if old_backend is not None and old_backend is not self.backend:
             _skip = {'Sequence', 'Metabolites'}
+            # only what differs from the old engine's own defaults (an edit or a file value):
+            # an untouched default of one engine (FID-A PRESS's sinc-ref) is not the next one's
+            old_m, old_o = getattr(old_backend, '_defaults', ({}, {}))
+            _unset = object()
             self.backend.mandatory_params.update({
                 k: v for k, v in old_backend.mandatory_params.items()
                 if k in self.backend.mandatory_params
                 and k not in _skip
                 and v is not None
+                and v != old_m.get(k, _unset)
             })
             self.backend.optional_params.update({
                 k: v for k, v in old_backend.optional_params.items()
                 if k in self.backend.optional_params
                 and v is not None
+                and v != old_o.get(k, _unset)
             })
             # Carry over the metabolite on/off state (e.g. user turned off GABA) —
             # by identity, so FID-A's 'Ins' lands on MRSCloud's 'mI' and spant's 'ins'.

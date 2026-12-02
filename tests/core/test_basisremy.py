@@ -135,6 +135,17 @@ class TestBasisREMYIntegration:
         assert c('MEGA-semiLASER') == 'MEGA-sLASER'
         assert c('svs_edit_hercules') == 'HERCULES'          # not the svs_edit MEGA product
 
+    def test_engine_switch_carries_edits_not_defaults(self):
+        """A switch copied the old engine's untouched defaults: shaped PRESS -> shaped STEAM ran
+        with PRESS's refocusing pulse (sinc-ref, 5 ms, 180 deg) instead of STEAM's excitation."""
+        br = BasisREMY()
+        br.set_backend('FidaPressShaped')
+        br.backend.mandatory_params['TE'] = 33.0                    # a user's value
+        br.set_backend('FidaSteamShaped')
+        m = br.backend.mandatory_params
+        assert (m['Path to Pulse'], m['RefTp'], m['Flip Angle']) == ('standard:sinc-exc', 2.0, 90.0)
+        assert m['TE'] == 33.0
+
     def test_engine_switch_adds_no_sequence_field(self):
         br = BasisREMY()
         br.set_backend('FidaIdeal')
