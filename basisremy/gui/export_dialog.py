@@ -38,6 +38,45 @@ from basisremy.gui.ui_state import get_state, set_state
 _ACCENT = "var(--br-primary)"
 
 
+# the files each folder format writes ('' = no extension: SpinWizard), so that replacing an
+# earlier export removes only those (a folder picked by mistake keeps everything else)
+_FOLDER_FILES = {'lcmodel_raw': ('.raw',), 'jmrui_txt': ('.txt',), 'fsl_json': ('.json',),
+                 'fida_mat': ('.mat',), 'marss_mat': ('.mat',), 'mrscloud_mat': ('.mat',),
+                 'spinwizard': ('',)}
+
+
+def _old_basis_files(folder: str, fmt: str) -> list[str]:
+    """Files in ``folder`` that an export of ``fmt`` writes, and its sidecar: what is left of an
+    earlier export there (FSL-MRS reads every .json in the folder as a basis function)."""
+    exts = _FOLDER_FILES.get(fmt, ())
+    if not os.path.isdir(folder):
+        return []
+
+    def written(path, name):
+        ext = os.path.splitext(name)[1].lower()
+        if name == 'basis_sidecar.json' or (ext and ext in exts):
+            return True
+        if ext or '' not in exts:
+            return False
+        try:                    # extension-less: only SpinWizard's two-column FIDs, not a README
+            with open(path, errors='strict') as f:
+                first = f.readline().split()
+            return len(first) == 2 and all(_is_number(v) for v in first)
+        except (OSError, UnicodeDecodeError):
+            return False
+
+    return [os.path.join(folder, n) for n in sorted(os.listdir(folder))
+            if os.path.isfile(os.path.join(folder, n)) and written(os.path.join(folder, n), n)]
+
+
+def _is_number(text: str) -> bool:
+    try:
+        float(text)
+        return True
+    except ValueError:
+        return False
+
+
 def _with_extension(path: str, ext: str) -> str:
     """``path`` with a format's extension ('' for a folder format): only a format extension is
     replaced ('PRESS_TE30_2.9T' keeps its '.9T', which splitext takes for one)."""
@@ -176,14 +215,14 @@ def open_export_dialog(basis: dict, params: dict) -> None:
 
         status = ui.label("").classes("text-sm")
 
-        async def confirm_overwrite(p: str) -> bool:
+        async def confirm_overwrite(p: str, text: str | None = None, action: str = "Overwrite") -> bool:
             with ui.dialog() as confirm, ui.card().classes("gap-3"):
-                ui.label(f"“{os.path.basename(p)}” already exists. Overwrite?"
+                ui.label(text or f"“{os.path.basename(p)}” already exists. Overwrite?"
                          ).classes("text-sm")
                 with ui.row().classes("w-full justify-end gap-2"):
                     ui.button("Cancel",
                               on_click=lambda: confirm.submit(False)).props("flat")
-                    ui.button("Overwrite",
+                    ui.button(action,
                               on_click=lambda: confirm.submit(True)
                               ).props("color=primary")
             result = bool(await confirm)  # Esc/outside-click → None → False
@@ -213,6 +252,17 @@ def open_export_dialog(basis: dict, params: dict) -> None:
             existing = [p for p in targets if ext and os.path.isfile(p)]
             if existing and not await confirm_overwrite(existing[0]):
                 return
+            # a folder that holds an earlier export: its files would mix with the new ones
+            old = [f for p in targets if not ext for f in _old_basis_files(p, fmt)]
+            if old:
+                where = os.path.basename(os.path.dirname(old[0]))
+                if not await confirm_overwrite(
+                        old[0], f"“{where}” already holds {len(old)} file(s) of an earlier "
+                                f"{FORMAT_LABELS[fmt]} export. Replace them? Other files in "
+                                f"it are kept.", "Replace"):
+                    return
+                for f in old:
+                    os.remove(f)
             do_export._busy = True
             export_btn.props("loading")
             try:

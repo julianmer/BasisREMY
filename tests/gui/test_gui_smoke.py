@@ -268,6 +268,22 @@ async def test_a_deleted_picker_does_not_block_the_others(user: User) -> None:
     assert LocalFilePicker.active() is None
 
 
+def test_replacing_a_folder_export_touches_only_its_files(tmp_path) -> None:
+    """Export into a folder with an earlier export left the old metabolite files there (FSL-MRS
+    reads every .json in it); replacing removes those and the sidecar, nothing else."""
+    from basisremy.gui.export_dialog import _old_basis_files
+    for name in ('NAA.json', 'GABA.json', 'basis_sidecar.json', 'notes.docx', 'README'):
+        (tmp_path / name).write_text('x')
+    (tmp_path / 'sub').mkdir()
+    (tmp_path / 'sub' / 'Cr.json').write_text('x')
+    got = {os.path.basename(p) for p in _old_basis_files(str(tmp_path), 'fsl_json')}
+    assert got == {'NAA.json', 'GABA.json', 'basis_sidecar.json'}
+    (tmp_path / 'NAA').write_text('0.5 0.1\n0.4 0.2\n')      # SpinWizard: extension-less FIDs
+    got = {os.path.basename(p) for p in _old_basis_files(str(tmp_path), 'spinwizard')}
+    assert got == {'NAA', 'basis_sidecar.json'}              # not the README
+    assert _old_basis_files(str(tmp_path / 'none'), 'fsl_json') == []
+
+
 def test_format_switch_keeps_the_name() -> None:
     """Switching format replaced '.9T' of 'PRESS_TE30_2.9T' as if it were an extension."""
     from basisremy.gui.export_dialog import _with_extension
