@@ -8,7 +8,12 @@ on:
     tags: ["v*"]
 
 jobs:
+  # the full suite on the tagged commit: a tag alone used to publish untested code
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   pypi:
+    needs: tests
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -25,6 +30,17 @@ jobs:
           uv pip install --python /tmp/wheel-check/bin/python dist/*.whl
           cd /tmp
           /tmp/wheel-check/bin/python -c "import os; from basisremy.core import externals; m = [p for p in externals.PATCHES.values() if not os.path.isfile(p)]; assert not m, m"
+          # every package-data pattern of pyproject.toml has its file in the installed wheel
+          /tmp/wheel-check/bin/python - "$GITHUB_WORKSPACE/pyproject.toml" <<'EOF'
+          import glob, os, sys, tomllib, basisremy
+          pkg = os.path.dirname(basisremy.__file__)
+          with open(sys.argv[1], 'rb') as f:
+              patterns = tomllib.load(f)['tool']['setuptools']['package-data']['basisremy']
+          missing = [p for p in patterns if not glob.glob(os.path.join(pkg, p))]
+          assert not missing, f'not in the wheel: {missing}'
+          EOF
+          # the engines and the GUI import against the dependencies resolved today
+          /tmp/wheel-check/bin/python -c "from basisremy.core.basisremy import BasisREMY; BasisREMY(); import basisremy.gui.application"
           /tmp/wheel-check/bin/basisremy --check
       - name: Check the tag matches the package version
         run: |
