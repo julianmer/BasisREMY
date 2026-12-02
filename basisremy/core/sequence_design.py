@@ -877,12 +877,13 @@ def grid_points(pulse, role: str, dur_ms: float, bfield: float) -> int | None:
     return GRID_CANDIDATES[-1]
 
 
-def _design_grid(d: Design) -> int | None:
-    """grid_points over the design's slice-selective (shaped excitation / refocusing) pulses."""
+def _design_grid(d: Design, roles=('exc', 'ref')) -> int | None:
+    """grid_points over the design's slice-selective pulses of ``roles`` (FID-A, Spinach and
+    spant simulate the excitation ideal: their nX / nY grid spans the refocusing slabs only)."""
     from basisremy.core.sequence_view import read_pulse
     ns = []
     for role, p in d.pulses.items():
-        if role in ('exc', 'ref') and p['source'] != 'ideal':
+        if role in roles and p['source'] != 'ideal':
             try:
                 ns.append(grid_points(read_pulse(p['source'], role), role, p['dur'], d.bfield))
             except Exception:                              # noqa: BLE001 - unreadable: no advice
@@ -941,7 +942,7 @@ def _sheet_values(b, d: Design, path: str) -> dict:
         for ax, size in (('X', d.voxel[1]), ('Y', d.voxel[2])):
             vals[f'thk{ax}'] = size
             vals[f'fov{ax}'] = round(2 * size, 3)          # grid covers the transition bands
-        n = _design_grid(d)                                # the points these pulses need
+        n = _design_grid(d, roles=('ref',))                # the points its refocusing pulses need
         if n:
             vals['nX'] = vals['nY'] = n
     return {k: v for k, v in vals.items() if k in shown}
