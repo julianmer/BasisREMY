@@ -202,6 +202,40 @@ def test_timeline_draws_an_asymmetric_excitation_from_its_start() -> None:
     plt.close(fig)
 
 
+def test_designer_works_on_a_copy_of_the_active_design() -> None:
+    """Cancel discards the dialog's edits: the copy it opens with shares nothing with the design
+    the sheet uses (a TM typed and cancelled reached the next engine's sheet)."""
+    from types import SimpleNamespace
+    from basisremy.core import sequence_design as sd
+    from basisremy.gui.sequence_dialog import _seed
+    active = sd.recommend('STEAM', 20.0, {'Samples': 2048, 'Bandwidth': 4000, 'Bfield': 2.89})
+    app = SimpleNamespace(seq_file='s.seq', _design=active, BasisREMY=SimpleNamespace(
+        backend=SimpleNamespace(optional_params={}, mandatory_params={})))
+    copy = _seed(app)
+    copy.timing['TM'] = 20.0
+    copy.rec['TM'] = 'edited'
+    copy.scheme['A'] = (1.9,)
+    assert active.timing['TM'] == 10.0 and active.rec['TM'] != 'edited' and not active.scheme
+
+
+def test_removing_a_design_leaves_no_unfillable_blank() -> None:
+    """MRSCloud MEGA: Edit Tp is spliced in after start-up; dropping a design set it to None,
+    and Simulate stayed blocked on a field the sheet has no row for."""
+    from types import SimpleNamespace
+    from basisremy.core.basisremy import BasisREMY
+    from basisremy.gui.parameter_sheet import _drop_file
+    br = BasisREMY()
+    br.set_backend('MRSCloud')
+    b = br.backend
+    b.mandatory_params.update({'Sequence': 'MEGA', 'System': 'Siemens', 'Localization': 'PRESS'})
+    b.get_params_for_mode()
+    b.mandatory_params['Edit Tp'] = 20.0                       # as a design sets it
+    app = SimpleNamespace(BasisREMY=br, _plan=SimpleNamespace(values={'Edit Tp': 20.0}),
+                          seq_file='d.seq', _design=object())
+    _drop_file(app)
+    assert b.get_params_for_mode()['Edit Tp'] == b._edit_params['Edit Tp']
+
+
 def test_export_name_rounds_the_field() -> None:
     from basisremy.gui.export_dialog import _default_basename
     assert _default_basename({'Sequence': 'PRESS', 'TE': 35, 'Bfield': 2.894812}) == 'PRESS_TE35_2.9T'

@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import copy
 import os
 import re
 
@@ -127,8 +128,7 @@ def _seed(app) -> sd.Design | None:
     b = br.backend
     sheet = {**b.optional_params, **b.mandatory_params}
     if app.seq_file and getattr(app, '_design', None) is not None:
-        return sd.Design(**{**app._design.__dict__, 'pulses': {r: dict(p) for r, p in
-                                                              app._design.pulses.items()}})
+        return copy.deepcopy(app._design)      # Cancel must leave the active design untouched
     seq = ss.current(br)[0]
     kind = seq if seq in sd.DESIGNABLE else 'PRESS'
     te = sd._num(sheet.get('TE'))

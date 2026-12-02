@@ -566,8 +566,10 @@ def _drop_file(app) -> None:
             # with shaped pulses only has no field for these and would stay blocked on a blank
             for params, defaults in zip((b.mandatory_params, b.optional_params),
                                         getattr(b, '_defaults', ({}, {}))):
-                if k in params:
-                    params[k] = copy.deepcopy(defaults.get(k))
+                if k in params and k in defaults:
+                    params[k] = copy.deepcopy(defaults[k])
+                elif k in params:              # spliced in later (MRSCloud's Edit Tp): the
+                    del params[k]              # engine puts its own value back, not a blank
     app.seq_file, app._design, app._plan = None, None, None
     if b.name == 'FSL-MRS':
         b.optional_params['Custom Sequence'] = None
