@@ -284,6 +284,29 @@ def test_replacing_a_folder_export_touches_only_its_files(tmp_path) -> None:
     assert _old_basis_files(str(tmp_path / 'none'), 'fsl_json') == []
 
 
+def test_removing_a_design_clears_it_from_every_engine(tmp_path) -> None:
+    """The design was applied to each engine visited; removing it cleaned only the active one,
+    and switching back simulated the removed design (Path to Pulse = design.seq#ref)."""
+    from types import SimpleNamespace
+    from basisremy.core import sequence_design as sd
+    from basisremy.core.basisremy import BasisREMY
+    from basisremy.gui.parameter_sheet import _drop_file
+    br = BasisREMY()
+    d = sd.recommend('PRESS', 35.0, {'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0})
+    d.pulses['ref'] = {'source': 'standard:universal-ref', 'dur': 7.0}
+    path = sd.write_seq(d, str(tmp_path / 'd.seq'))
+    sd.apply(br, sd.read_design(path, 3.0), path, 'FID-A')                   # FidaPressShaped
+    fida = br.backend
+    assert str(fida.mandatory_params['Path to Pulse']).startswith(path)
+    pl = sd.apply(br, sd.read_design(path, 3.0), path, 'FSL-MRS')
+    app = SimpleNamespace(BasisREMY=br, _plan=pl, seq_file=path, _design=d, _user_set=set())
+    _drop_file(app)
+    assert br.backend.optional_params['Custom Sequence'] is None
+    assert fida.mandatory_params['Path to Pulse'] == fida._defaults[0]['Path to Pulse']
+    assert fida.mandatory_params['RefTp'] == fida._defaults[0]['RefTp']
+    assert 'Path to Pulse' not in br.from_file.get(fida.name, {})
+
+
 def test_format_switch_keeps_the_name() -> None:
     """Switching format replaced '.9T' of 'PRESS_TE30_2.9T' as if it were an extension."""
     from basisremy.gui.export_dialog import _with_extension

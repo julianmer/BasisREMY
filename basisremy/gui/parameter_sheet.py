@@ -578,6 +578,7 @@ def _drop_file(app) -> None:
                     params[k] = copy.deepcopy(defaults[k])
                 elif k in params:              # spliced in later (MRSCloud's Edit Tp): the
                     del params[k]              # engine puts its own value back, not a blank
+    path = app.seq_file
     app.seq_file, app._design, app._plan = None, None, None
     if b.name == 'FSL-MRS':
         b.optional_params['Custom Sequence'] = None
@@ -585,9 +586,36 @@ def _drop_file(app) -> None:
         b.set_mode('Simple')
     if b.name == 'MRSCloud':
         b.optional_params['Sequence File'] = None
+    for other in br.backends.values():            # the design was applied on every engine visited
+        if other is not b and path:
+            _undo_design(br, other, path)
     seq, _ = ss.current(br)
     if seq:
         ss.apply(br, b.category, seq, {})
+
+
+_DESIGN_GEOMETRY = ('RefTp', 'thkX', 'thkY', 'fovX', 'fovY', 'nX', 'nY', 'Flip Angle')
+
+
+def _undo_design(br, b, path: str) -> None:
+    """Take the removed design ``path`` off engine ``b`` (not the active one): the fields that
+    point at it and the pulse geometry it wrote go back to the engine's own values."""
+    import copy
+    params_both = (b.mandatory_params, b.optional_params)
+    if not any(str(v).split('#')[0] == path for p in params_both for v in p.values()):
+        return
+    if b.name == 'FSL-MRS':
+        b.optional_params['Custom Sequence'] = None
+        b.set_mode('Simple')
+    given = br.from_file.get(b.name, {})
+    for params, defaults in zip(params_both, getattr(b, '_defaults', ({}, {}))):
+        for k in list(params):
+            if str(params[k]).split('#')[0] == path or k in _DESIGN_GEOMETRY:
+                given.pop(k, None)
+                if k in defaults:
+                    params[k] = copy.deepcopy(defaults[k])
+                else:
+                    del params[k]
 
 
 def _clear_file(app) -> None:
