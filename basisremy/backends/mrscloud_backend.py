@@ -753,7 +753,7 @@ class MRSCloudBackend(Backend):
         from basisremy.core.sequence_view import read_pulse
         if not d.bfield:
             raise ValueError("MRSCloud: a dual-lobe editing pulse needs the field strength (Bfield).")
-        pulse = read_pulse(d.pulses['edit']['source'], 'inv')
+        pulse = read_pulse(d.pulses['edit']['source'], 'edit')
         split = (max(targets) - min(targets)) * float(d.bfield) * 42.577
         dual = dual_lobe(pulse, split, tp_ms=float(d.pulses['edit']['dur']))
         dual.name = f"design_edit_dual_{label}_{'_'.join(f'{p:g}' for p in targets)}"

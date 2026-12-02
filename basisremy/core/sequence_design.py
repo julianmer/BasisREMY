@@ -117,7 +117,7 @@ def default_duration(source: str, role: str) -> tuple[float, str]:
         return 0.0, ''
     try:
         from basisremy.core.sequence_view import read_pulse
-        tp = read_pulse(source, _KIND[role]).tp_ms
+        tp = read_pulse(source, role).tp_ms
     except Exception:                                      # noqa: BLE001 - unreadable: typical value
         tp = float('nan')
     if tp == tp and tp > 0:
@@ -367,7 +367,7 @@ def _waveform(source: str, role: str, dur_ms: float):
     from basisremy.core.pulse_library import bandwidth_hz
     from basisremy.core.rf_pulses import scale_waveform
     from basisremy.core.sequence_view import read_pulse
-    pulse = read_pulse(source, _KIND[role])
+    pulse = read_pulse(source, role)
     phase, amp, dt = scale_waveform(pulse.waveform, dur_ms / 1e3, _KIND[role])
     edges = np.concatenate([[0.0], np.cumsum(dt)])
     mid = (edges[:-1] + edges[1:]) / 2
@@ -839,7 +839,7 @@ def _sheet_values(b, d: Design, path: str) -> dict:
             vals['Flip Angle'] = _FLIP[role]
         if role == 'edit':
             try:
-                pulse = sv.read_pulse(f'{path}#edit', 'inv')
+                pulse = sv.read_pulse(f'{path}#edit', 'edit')
                 vals['Edit Bandwidth (Hz)'] = round(bandwidth_hz(pulse, p['dur']), 1)
             except Exception:                              # noqa: BLE001 - keeps the sheet's
                 pass

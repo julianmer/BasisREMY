@@ -155,6 +155,17 @@ def test_recommended_editing_pulse_is_sinc_gaussian():
     assert sd.recommend('HERMES', 80.0, _SHEET).pulses['edit']['source'] == 'standard:sincgauss-edit-20ms'
 
 
+def test_editing_pulse_from_a_waveform_file(tmp_path):
+    # a picked .pta editing pulse was read with the B1 kind 'inv' instead of its role:
+    # KeyError on Save ("Could not save the design: 'inv'")
+    pta = make_standard('sincgauss-edit').to_pta(str(tmp_path / 'edit.pta'))
+    assert sd.default_duration(pta, 'edit') == (15.0, "typical duration: the file does not hold one")
+    d = sd.recommend('MEGA-PRESS', 68.0, _SHEET)
+    d.pulses['edit'] = {'source': pta, 'dur': 15.0}
+    path = sd.write_seq(d, str(tmp_path / 'e.seq'))
+    assert sd.read_design(path).pulses['edit']['dur'] == pytest.approx(15.0)
+
+
 def test_fsl_translation_mega_on_off(tmp_path):
     params = {'TE': 68, 'Bandwidth': 4000, 'Samples': 2048, 'Bfield': 2.89}
     path = sd.write_seq(sd.recommend('MEGA-PRESS', 68.0, _SHEET), str(tmp_path / 'm.seq'))
