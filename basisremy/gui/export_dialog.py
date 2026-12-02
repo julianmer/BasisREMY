@@ -38,6 +38,15 @@ from basisremy.gui.ui_state import get_state, set_state
 _ACCENT = "var(--br-primary)"
 
 
+def _with_extension(path: str, ext: str) -> str:
+    """``path`` with a format's extension ('' for a folder format): only a format extension is
+    replaced ('PRESS_TE30_2.9T' keeps its '.9T', which splitext takes for one)."""
+    known = {e.lower() for e in FORMAT_EXTENSIONS.values() if e}
+    root, old = os.path.splitext(path)
+    base = root if old.lower() in known else path
+    return base + ext if ext else base
+
+
 def _default_basename(params: dict) -> str:
     """Descriptive default file name, e.g. 'PRESS_TE35_3T' (Osprey-style)."""
     parts = []
@@ -138,10 +147,8 @@ def open_export_dialog(basis: dict, params: dict) -> None:
         # keep the suggested filename extension in sync with the format
         def on_fmt_change() -> None:
             fmt = fmt_select.value
-            ext = FORMAT_EXTENSIONS[fmt]
             cur = path_input.value or os.path.join(default_dir, "basis")
-            base = os.path.splitext(cur)[0] if "." in os.path.basename(cur) else cur
-            path_input.value = base + ext if ext else base
+            path_input.value = _with_extension(cur, FORMAT_EXTENSIONS[fmt])
         fmt_select.on_value_change(on_fmt_change)
 
         # ---- summary ----

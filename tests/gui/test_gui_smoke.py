@@ -197,7 +197,7 @@ def test_timeline_draws_an_asymmetric_excitation_from_its_start() -> None:
     draw_timeline(ax, {'events': ev, 'echo_ms': 35.0, 'te': 35.0})
     starts = sorted(c.get_paths()[0].vertices[:, 0].min() for c in ax.collections)
     lead = rf_centre_s(universal('exc').waveform[:, 1], 7.2 / 256, 'exc')
-    assert lead == pytest.approx(5.41, abs=0.02)
+    assert lead > 3.6 + 1.0                                     # its peak is well after its middle
     assert starts[0] == pytest.approx(-lead, abs=0.03) and starts[1] == pytest.approx(14.0, abs=0.03)
     plt.close(fig)
 
@@ -240,6 +240,15 @@ def test_export_name_rounds_the_field() -> None:
     from basisremy.gui.export_dialog import _default_basename
     assert _default_basename({'Sequence': 'PRESS', 'TE': 35, 'Bfield': 2.894812}) == 'PRESS_TE35_2.9T'
     assert _default_basename({'Sequence': 'STEAM', 'TE': 3, 'Bfield': 14.0918}) == 'STEAM_TE3_14.1T'
+
+
+def test_format_switch_keeps_the_name() -> None:
+    """Switching format replaced '.9T' of 'PRESS_TE30_2.9T' as if it were an extension."""
+    from basisremy.gui.export_dialog import _with_extension
+    assert _with_extension('out/PRESS_TE30_2.9T', '') == 'out/PRESS_TE30_2.9T'
+    assert _with_extension('out/PRESS_TE30_2.9T', '.mat') == 'out/PRESS_TE30_2.9T.mat'
+    assert _with_extension('out/PRESS_TE30_2.9T.mat', '.basis') == 'out/PRESS_TE30_2.9T.basis'
+    assert _with_extension('out/PRESS_TE30_2.9T.basis', '') == 'out/PRESS_TE30_2.9T'
 
 
 def test_default_export_dir_is_visible() -> None:

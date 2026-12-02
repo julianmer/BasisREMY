@@ -157,7 +157,10 @@ def export(basis: dict[str, np.ndarray],
         sidecar_dir, sidecar_name = out, "basis_sidecar.json"
     else:
         sidecar_dir = os.path.dirname(out)
-        stem = os.path.splitext(os.path.basename(os.path.normpath(out)))[0]
+        stem = os.path.basename(os.path.normpath(out))
+        ext = FORMAT_EXTENSIONS[fmt]             # not splitext: 'PRESS_TE30_2.9T' lost its '.9T'
+        if ext and stem.lower().endswith(ext):
+            stem = stem[:-len(ext)]
         sidecar_name = f"{stem}_sidecar.json"
     _ensure_dir(sidecar_dir)
     sidecar_path = os.path.join(sidecar_dir, sidecar_name)

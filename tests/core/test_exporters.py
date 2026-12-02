@@ -221,6 +221,8 @@ class TestExportFormats:
         json_files = list(out_dir.glob('*.json'))
         assert {f.stem for f in json_files} == {'NAA', 'Cr'}
         assert (tmp_path / 'fsl_sidecar.json').exists()
+        export(_synthetic_basis(), str(tmp_path / 'PRESS_TE30_2.9T'), 'fsl_json', params)
+        assert (tmp_path / 'PRESS_TE30_2.9T_sidecar.json').exists()      # not 'PRESS_TE30_2_...'
         for f in json_files:
             payload = json.loads(f.read_text())
             assert 'basis' in payload
