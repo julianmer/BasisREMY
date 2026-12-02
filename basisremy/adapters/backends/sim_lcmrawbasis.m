@@ -5,9 +5,11 @@
 %
 % NOTE: This file is a BasisREMY adapter that overrides the original
 %       FID-A sim_lcmrawbasis.m (externals/fidA/simulationTools/).
-%       Two changes from the original:
+%       Three changes from the original:
 %         1. Added 'path' argument so output files go to the correct directory.
 %         2. Changed spinSystems.mat load path to 'metabolites/spinSystems.mat'.
+%         3. A metabolite not in spinSystems.mat is loaded from its own file
+%            (metabolites/Lip.mat), as fida_run.m does.
 %       adapters/backends/ is added to the Octave path BEFORE
 %       externals/fidA/simulationTools/ so this version takes precedence.
 %       The FID-A submodule now points to the unmodified upstream repo:
@@ -69,7 +71,13 @@ function [RF,out]=sim_lcmrawbasis(n,sw,Bfield,linewidth,metab,tau1,tau2,addref,m
 
 load('metabolites/spinSystems.mat');
 
-eval(['sys=sys' metab ';']);
+if exist(['sys' metab], 'var')
+    eval(['sys=sys' metab ';']);
+else   % only shipped as its own file (Lip): spinSystems.mat has no sysLip
+    S = load(fullfile('metabolites', [metab '.mat']));
+    f = fieldnames(S);
+    sys = S.(f{1});
+end
 spins=0;
 for k=1:length(sys)
     spins=spins+length(sys(k).shifts);

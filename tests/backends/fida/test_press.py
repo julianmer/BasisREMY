@@ -67,3 +67,13 @@ class TestLCModelPRESS:
         print(f"   Output: NAA.RAW ({file_size} bytes)")
         print(f"{'='*80}\n")
 
+
+    def test_lipid_simulates(self, basisremy, cleanup_docker_processes):
+        """Lip is on FID-A's list but only shipped as metabolites/Lip.mat (no sysLip in
+        spinSystems.mat): ticking it on FID-A Ideal aborted the whole run."""
+        import numpy as np
+        params = {'Sequence': 'PRESS', 'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0,
+                  'Linewidth': 1, 'TE': 35, 'TE2': 0, 'Metabolites': ['Lip'], 'Center Freq': 127.736713}
+        basisremy.backend.initialize_octave(prefer_docker=True, verbose=False)
+        fid = np.asarray(basisremy.backend.run_simulation(params)['Lip'])
+        assert fid.size == 2048 and np.max(np.abs(fid)) > 0
