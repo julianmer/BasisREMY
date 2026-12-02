@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import queue
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from basisremy.core.metabolite_identity import metabolite_identity
@@ -382,13 +383,20 @@ class Backend:
         for s in sessions:
             free.put(s)
         results = {}
+        failed = threading.Event()      # set by the failing worker itself: a freed worker must
+                                        # not start the next item before the caller cancels it
 
         def task(item):
-            if stop_event and stop_event.is_set():
+            if failed.is_set() or (stop_event and stop_event.is_set()):
                 return item, None
             session = free.get()
             try:
+                if failed.is_set():
+                    return item, None
                 return item, work(session, item)
+            except BaseException:
+                failed.set()
+                raise
             finally:
                 free.put(session)
 

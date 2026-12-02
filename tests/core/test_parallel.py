@@ -90,6 +90,25 @@ class TestSimulateInParallel:
         with pytest.raises(RuntimeError, match='boom'):
             _Fake().simulate_in_parallel([1, 2, 3], work)
 
+    def test_no_item_starts_after_a_failure(self, monkeypatch):
+        # a worker freed by a failure must not start the next queued item (that run's
+        # result is discarded; on 2 Dec a fifth 8 h FID-A job started this way)
+        monkeypatch.setenv('BASISREMY_OCTAVE_WORKERS', '1')
+        started = []
+
+        def work(session, item):
+            started.append(item)
+            if item == 'a':
+                time.sleep(0.05)                  # fail while the caller is already waiting
+                raise RuntimeError('boom')
+            return item
+
+        for _ in range(20):                       # the race needs a few tries to show
+            started.clear()
+            with pytest.raises(RuntimeError, match='boom'):
+                _Fake().simulate_in_parallel(['a', 'b', 'c'], work)
+            assert started == ['a']
+
     def test_worker_count(self, monkeypatch):
         monkeypatch.setenv('BASISREMY_OCTAVE_WORKERS', '7')
         assert Backend.octave_workers() == 7
