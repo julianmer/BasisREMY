@@ -226,3 +226,19 @@ def test_a_kill_before_the_limit_is_not_called_a_timeout(tmp_path, monkeypatch):
     r = _bare_runner(tmp_path, code=137)
     with pytest.raises(RuntimeError, match='killed after'):
         r.feval('sum', 1.0)
+
+
+def test_two_pulse_files_of_one_name_both_survive_staging(tmp_path):
+    """A refocusing and an editing pulse both called pulse.pta: the second overwrote the first
+    in the work folder, and one role ran with the other's waveform."""
+    b = _Fake()
+    b._workdir = str(tmp_path / 'work')
+    os.makedirs(b._workdir)
+    (tmp_path / 'ref').mkdir()
+    (tmp_path / 'edit').mkdir()
+    (tmp_path / 'ref' / 'pulse.pta').write_text('refocusing\n')
+    (tmp_path / 'edit' / 'pulse.pta').write_text('editing\n')
+    ref = b._stage_into_workdir(str(tmp_path / 'ref' / 'pulse.pta'))
+    edit = b._stage_into_workdir(str(tmp_path / 'edit' / 'pulse.pta'))
+    assert ref != edit and open(ref).read() == 'refocusing\n' and open(edit).read() == 'editing\n'
+    assert b._stage_into_workdir(str(tmp_path / 'ref' / 'pulse.pta')) == ref     # same file: kept

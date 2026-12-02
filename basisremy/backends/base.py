@@ -112,13 +112,20 @@ class Backend:
         a user-picked file elsewhere on the host (e.g. under $HOME) would be
         unreachable from the container without this staging step.
         """
-        import os, shutil
+        import filecmp, os, shutil
         from basisremy.core.pulse_library import resolve_pulse
         workdir = self.ensure_workdir()
         src_path = resolve_pulse(src_path, workdir)   # 'standard:<name>' -> generated file
         dest = os.path.join(workdir, os.path.basename(src_path))
         if os.path.abspath(src_path) != os.path.abspath(dest):
-            shutil.copy2(src_path, dest)
+            # two different files of one name (refocusing and editing 'pulse.pta') must not
+            # overwrite each other; the same file is not written again under a running Octave
+            stem, ext = os.path.splitext(dest)
+            n = 1
+            while os.path.exists(dest) and not filecmp.cmp(src_path, dest, shallow=False):
+                dest, n = f"{stem}_{n}{ext}", n + 1
+            if not os.path.exists(dest):
+                shutil.copy2(src_path, dest)
         return dest
 
     def cleanup_workdir(self):
