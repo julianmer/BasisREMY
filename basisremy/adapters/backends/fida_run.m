@@ -219,6 +219,10 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                 error('fida_run/steam_shaped: pulse waveform not found: "%s"', pulse_path);
             end
             RF = io_loadRFwaveform(pulse_path, 'exc', 0);
+            % sim_shapedRF scales a loaded pulse as w1max = tw1*flip/(tp*180), i.e. takes tw1
+            % as calibrated for 180 deg; 'exc' calibrates it for 90 deg, so the sheet's 90 ran
+            % 45 deg pulses (2 Dec 2026: Flip Angle 180 gave 1.9x the NAA signal of 90)
+            RF.tw1 = 2 * RF.tw1;
             gamma = 42577000;
             if RF.isGM
                 Gx = (RF.tthk / (tp/1000)) / thkX;
@@ -396,7 +400,10 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
             if ~exist(pulse_path, 'file')
                 error('fida_run/onepulse_shaped: pulse waveform not found: "%s"', pulse_path);
             end
-            RF  = io_loadRFwaveform(pulse_path, flipAngle, 0);
+            % sim_onepulse_shaped plays the pulse at 90 deg with tw1 taken per 180 deg (see
+            % steam_shaped): calibrate for 90, express per 180, scale to the sheet's angle
+            RF  = io_loadRFwaveform(pulse_path, 'exc', 0);
+            RF.tw1 = 2 * RF.tw1 * flipAngle / 90;
             out = sim_onepulse_shaped(n, sw, Bfield, lw, sys, RF, tp, 0, 0);
             fid    = out.fids(:);
             fid_re = real(fid); fid_im = imag(fid);

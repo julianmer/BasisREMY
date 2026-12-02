@@ -112,6 +112,23 @@ class TestFidaPhase1Kinds:
         })
         _assert_valid_fid(result)
 
+    def test_steam_shaped_plays_the_sheets_flip_angle(self, cleanup_docker_processes):
+        """STEAM ~ sin^3(flip): 90 deg must beat 180 deg by far. The pulses ran at half the
+        sheet's angle (180 gave 1.9x the NAA signal of 90; 2 Dec 2026)."""
+        import numpy as np
+        br = BasisREMY()
+        br.set_backend('FidaSteamShaped')
+        br.backend.initialize_octave(prefer_docker=True)
+        peak = {}
+        for flip in (90.0, 180.0):
+            out = br.backend.run_simulation({
+                'Samples': 1024, 'Bandwidth': 2000, 'Bfield': 3.0, 'Linewidth': 1.0,
+                'TE': 20, 'TM': 10, 'RefTp': 2.0, 'thkX': 2.0, 'thkY': 2.0, 'fovX': 3.0,
+                'fovY': 3.0, 'nX': 4, 'nY': 4, 'Flip Angle': flip, 'Sim Centre (ppm)': 4.65,
+                'Path to Pulse': 'standard:sinc-exc', 'Metabolites': ['NAA']})
+            peak[flip] = np.abs(np.fft.fft(out['NAA'])).max()
+        assert peak[180.0] < 0.3 * peak[90.0]
+
     def test_semilaser_shaped_goia(self, cleanup_docker_processes, project_root_dir):
         pulse = os.path.join(project_root_dir, 'externals', 'jbss',
                              'my_pulse', 'standardized_goia.txt')
@@ -285,6 +302,22 @@ class TestFidaModesLive:
             'Path to Pulse': self._rf(project_root_dir, 'sampleExcPulse.pta'),
         })
         _assert_valid_fid(result, metab='Cr')
+
+    def test_onepulse_shaped_plays_the_sheets_flip_angle(self, cleanup_docker_processes):
+        """Signal ~ sin(flip): 30 deg half of 90, 180 next to nothing (it ran at half the angle,
+        and a numeric angle went through a degrees-as-radians bandwidth step)."""
+        import numpy as np
+        br = BasisREMY()
+        br.set_backend('FidaOnePulse')
+        br.backend.initialize_octave(prefer_docker=True)
+        br.backend.current_mode = 'Shaped'
+        peak = {}
+        for flip in (30.0, 90.0, 180.0):
+            out = br.backend.run_simulation({**self._base(), 'Flip Angle': flip, 'RefTp': 2.0,
+                                             'Path to Pulse': 'standard:sinc-exc'})
+            peak[flip] = np.abs(np.fft.fft(out['Cr'])).max()
+        assert peak[30.0] / peak[90.0] == pytest.approx(0.5, abs=0.1)
+        assert peak[180.0] < 0.2 * peak[90.0]
 
     def test_semilaser_phase_cycled(self, cleanup_docker_processes, project_root_dir):
         br = BasisREMY()
