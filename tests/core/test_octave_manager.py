@@ -125,3 +125,15 @@ def test_octave_call_timeout_from_the_environment(monkeypatch):
     assert DockerOctave.call_timeout_s() == 90
     monkeypatch.setenv('BASISREMY_OCTAVE_TIMEOUT', 'soon')
     assert DockerOctave.call_timeout_s() == 7200
+
+
+def test_a_runtime_started_later_is_found(monkeypatch):
+    """'Docker not available' was remembered for two minutes: starting Docker after the
+    message and clicking Simulate again gave the same message."""
+    from basisremy.core import octave_manager as om
+    monkeypatch.setattr(om, '_probe_cache', {})
+    answers = iter([False, True])
+    monkeypatch.setattr(om.OctaveManager, '_probe_docker', lambda self: next(answers))
+    m = om.OctaveManager()
+    assert m.check_docker_availability() is False
+    assert m.check_docker_availability() is True

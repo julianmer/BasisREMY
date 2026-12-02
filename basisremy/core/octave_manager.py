@@ -54,7 +54,10 @@ def _cached(key):
 
 
 def _remember(key, value):
-    _probe_cache[key] = (time.monotonic(), bool(value))
+    # only a runtime that is there: a user told to start Docker must not be told again for
+    # two minutes after starting it (a failed probe is quick)
+    if value:
+        _probe_cache[key] = (time.monotonic(), True)
     return value
 
 
