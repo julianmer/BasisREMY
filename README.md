@@ -26,7 +26,8 @@ A tool for generating study-specific basis sets directly from raw MRS data, inte
 - **[`git`](https://git-scm.com/)** — fetches the simulation toolboxes the first time you
   simulate (and clones the repository if you develop).
 - **Docker or Octave** *(only for simulating)* — [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-  (recommended) or a local [Octave](https://octave.org/) 4.0+; see
+  (recommended) or a local [Octave](https://octave.org/), for the FID-A, MRSCloud, Spinach and
+  jbss engines; see
   [Docker / Octave Requirements](#docker--octave-requirements).
 
 ---
@@ -127,7 +128,7 @@ chips show which engines run the design as is, with differences, or not at all.
 
 ## Examples (No GUI)
 
-Want to use BasisREMY programmatically? Check out the **[examples/](examples/)** folder!
+Want to use BasisREMY programmatically? Check out the **[examples/](https://github.com/julianmer/BasisREMY/tree/main/examples)** folder!
 
 **Quick start:**
 ```bash
@@ -155,7 +156,7 @@ uv sync            # creates .venv and installs all dependencies
 uv run basisremy   # launches the GUI
 ```
 
-`uv sync` reads [`pyproject.toml`](pyproject.toml), provisions a matching Python,
+`uv sync` reads [`pyproject.toml`](https://github.com/julianmer/BasisREMY/blob/main/pyproject.toml), provisions a matching Python,
 and installs everything into `.venv`. You do **not** need to activate the
 environment — `uv run` handles that automatically. To include development tools
 (pytest, coverage), run `uv sync --extra dev`.
@@ -166,19 +167,19 @@ Prefer pip? `pip install basisremy` for the Python API, or `pip install -e .` in
 
 ## Docker / Octave Requirements
 
-Simulation backends execute MATLAB/Octave code and therefore need an Octave
-runtime. BasisREMY supports **two interchangeable options** and selects one
-automatically:
+The FID-A, MRSCloud, Spinach and jbss engines run MATLAB code and need an Octave
+runtime (FSL-MRS, Vespa and spant do not). BasisREMY supports **two interchangeable
+options** and selects one automatically:
 
 1. **Docker** (recommended) — install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
    (macOS/Windows) or Docker Engine (Linux), and make sure it is **running**.
-   BasisREMY pulls/builds an Octave container on demand.
-2. **Local Octave** — install [Octave](https://octave.org/) 4.0+ directly; it is
+   BasisREMY builds its Octave image on first use (about 1 GB).
+2. **Local Octave** — install [Octave](https://octave.org/) directly; it is
    used as a fallback when Docker is unavailable.
 
 Whether an Octave runtime is needed is **backend-dependent**: data extraction and
 parameter configuration work without it; only the simulation step requires it.
-See the [Octave Setup Guide](basisremy/assets/OCTAVE_SETUP.md) for detailed instructions.
+See the [Octave Setup Guide](https://github.com/julianmer/BasisREMY/blob/main/basisremy/assets/OCTAVE_SETUP.md) for detailed instructions.
 
 The **Spant** backend needs **R** in the same way: Docker (BasisREMY builds an R
 image with the `spant` package on first use) or an R installation of your own,
@@ -212,7 +213,7 @@ These environment variables tune the runtimes and folders:
   your own machine run `ssh -L 8080:localhost:8080 user@server` and open
   `http://localhost:8080` in a browser. Use `--port` if 8080 is taken.
 - **Simulation fails / "Octave not found"** — start Docker Desktop/Engine, or
-  install local Octave. See the [Octave Setup Guide](basisremy/assets/OCTAVE_SETUP.md).
+  install local Octave. See the [Octave Setup Guide](https://github.com/julianmer/BasisREMY/blob/main/basisremy/assets/OCTAVE_SETUP.md).
 - **`uv: command not found`** — re-open your terminal after installing `uv`, or
   add its install location to your `PATH`.
 - **Backends can't find `externals/...`** — the simulation toolboxes are fetched
@@ -238,7 +239,7 @@ The project builds upon the methodologies used in existing tools. Some reference
 
 The example scans under `example_data/` come from public datasets and keep the terms of their
 sources: the Big GABA files are CC BY-NC 4.0 (non-commercial use, with the citations their source
-asks for) and the Pulseq tutorial files are CC0. See [example_data/README.md](example_data/README.md).
+asks for) and the Pulseq tutorial files are CC0. See [example_data/README.md](https://github.com/julianmer/BasisREMY/blob/main/example_data/README.md).
 
 ---
 
