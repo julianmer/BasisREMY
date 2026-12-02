@@ -258,14 +258,16 @@ def dual_lobe(pulse: Pulse, split_hz: float, tp_ms: float | None = None) -> Puls
 # to the published targets of the universal MEGA-PRESS sequence (Saleh et al. 2019: 7.2 ms /
 # 2.247 kHz and 7.0 ms / 1.342 kHz, both asymmetric, peak B1 13.5 uT at 180 degrees) by
 # tests/validation/design_universal_pulses.py: a real waveform, scaled as the engines scale a
-# vendor file, optimised within that B1 for the excitation profile / the refocusing pulse's spin
-# echo summed over its slab (phase included: inverting well is not enough for PRESS).
+# vendor file, optimised within that B1 for the signal each pulse leaves summed over its slab,
+# phase included: the excitation's after the slice rephaser (from its amplitude peak, where the
+# engines put it), the refocusing pulse's spin echo. Profiles alone are not enough: the first
+# designs excited / inverted well but twisted the phase across the slab (0.58 / 0.2 of the signal).
 _UNIVERSAL = {
     'exc': (7.2, 2247.0, np.array([
-        0.137942, -0.185832, 0.123373, 0.006309, -0.128948, 0.190328,
-        -0.164238, 0.053613, 0.112487, -0.222077, 0.050317, 0.193188,
-        0.043537, -0.144473, -0.073019, 0.051694, 0.015598, -0.005856,
-        0.000778, 0.000160, -0.000277, 0.000440, -0.000387, 0.000191])),
+        0.070032, -0.112757, 0.117714, -0.081632, 0.018113, 0.051298,
+        -0.104855, 0.124621, -0.106409, 0.052805, 0.017314, -0.086840,
+        0.130044, -0.124517, -0.021374, 0.097906, -0.017588, -0.002693,
+        -0.004908, 0.000347, 0.002047, -0.003494, 0.003299, -0.002226])),
     'ref': (7.0, 1342.0, np.array([
         -0.225275, -0.082358, 0.207629, 0.090270, -0.219312, -0.023033,
         0.257547, 0.419898, -0.367971, 0.105219, -0.052589, -0.298993,

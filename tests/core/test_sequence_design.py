@@ -364,7 +364,10 @@ def test_asymmetric_excitation_keeps_its_timing(tmp_path):
     d.pulses['edit'] = {'source': 'standard:sincgauss-edit', 'dur': 15.0}
     assert d.timing == {'TE1': 13.1, 'TE2': 54.9} and sd.problems(d) == []
     ev = sd.events(d)
-    assert ev[0]['lead'] == pytest.approx(0.752 * 7.2, abs=0.02) and ev[1]['lead'] == 3.5
+    env = make_standard('universal-exc').waveform[:, 1]
+    peak_ms = pulseq.rf_centre_s(env, 7.2 / env.size, 'exc')            # its amplitude peak
+    assert peak_ms > 3.6 + 1.0                                           # well after the middle
+    assert ev[0]['lead'] == pytest.approx(peak_ms, abs=0.02) and ev[1]['lead'] == 3.5
     path = sd.write_seq(d, str(tmp_path / 'u.seq'))
     info = pulseq.read_seq(path)
     exc = next(r for r in info.rf if r.role == 'exc')
@@ -374,7 +377,7 @@ def test_asymmetric_excitation_keeps_its_timing(tmp_path):
     assert back.timing['TE1'] == pytest.approx(13.1, abs=0.002)
     out = sd.fsl_sequences(path, {'TE': 68, 'Bandwidth': 2000, 'Samples': 2048, 'Bfield': 3.0})
     assert min(out['ON']['delays']) > 0
-    d.timing = {'TE1': 10.0, 'TE2': 58.0}                     # too short even for the peak
+    d.timing = {'TE1': 9.0, 'TE2': 59.0}       # too short even for the peak (TE1/2 < 1.4 + 3.5 ms)
     assert any('overlap' in p for p in sd.problems(d))
 
 

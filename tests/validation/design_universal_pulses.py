@@ -12,6 +12,13 @@ a constraint, first to beta^2 = -1 point by point over the pass band (0.42 bw) f
 sinc centred at 0.45 of the pulse, then to the slab-summed echo below. The SLSQP path depends on
 round-off, so a run from scratch lands elsewhere; 'ref' therefore re-tunes from the stored pulse.
 
+The stored excitation came from a multi-start search (2 Dec 2026): L-BFGS-B on the profile loss
+plus the slab signal after the slice rephaser (from the amplitude peak to the end, as the engines
+rephase), from apodised sincs peaked at 0.6-0.85 of the pulse with weight 2/4/8, then the five
+best again with weight 16/32. Kept: peak start 0.85, weight 32 (slab signal 0.912, rephase
+1.42 ms; a start at 0.6 reached 0.916 but nearly symmetric, rephase 3.15 ms, which defeats the
+short TE1 an asymmetric excitation is for). 'exc' also re-tunes from the stored pulse.
+
     python tests/validation/design_universal_pulses.py ref
     python tests/validation/design_universal_pulses.py exc
 """
@@ -20,9 +27,12 @@ import numpy as np
 from scipy.optimize import minimize
 
 from basisremy.core import pulse_library as pl
+from basisremy.core.pulseq import rf_centre_s
 
 N = 200                      # waveform samples (as the published pulses)
 K = 24                       # sine-series terms
+EXC_PHASE_WEIGHT = 32.0      # excitation: weight of the rephased slab signal in the loss
+SOFT_PEAK = 30.0             # excitation: smoothing of the amplitude-peak position in the loss
 SPAN_HZ = 4000.0
 # published targets: duration ms, bandwidth Hz, peak B1 uT, kind
 TARGETS = {'ref': (7.0, 1342.0, 13.5, 'ref'), 'exc': (7.2, 2247.0, 13.5, 'exc')}
@@ -56,6 +66,27 @@ def beta(p, off):
     return b
 
 
+def rephase_s(p, soft=None):
+    """Excitation: the slice rephaser runs from the pulse's reference point to its end, and the
+    engines and the designer take that point at the amplitude peak (core.pulseq.rf_centre_s,
+    FID-A's rfCentre). ``soft`` (> 0) smooths the peak position for the optimiser."""
+    env = np.abs(p.waveform[:, 1])
+    tp = p.tp_ms * 1e-3
+    if soft is None:
+        return tp - rf_centre_s(env, tp / env.size, 'exc')
+    w = np.exp(soft * (env / env.max() - 1.0))
+    return tp - float(np.sum(w * (np.arange(env.size) + 0.5)) / np.sum(w)) * tp / env.size
+
+
+def slab_signal(p, bw_hz, soft=None, edge=0.5):
+    """Excitation: Mxy summed over the slab (to ``edge`` bw) after the rephaser, in units of a
+    perfect slab: a phase the rephaser cannot undo twists across the slab and cancels in the
+    sum (the first design kept 0.58 of it at a 673 degree twist; a sinc keeps 0.92)."""
+    off = np.linspace(-edge * bw_hz, edge * bw_hz, 301)
+    m = pl.bloch_profile(p, off)
+    return float(abs(np.mean((m[0] + 1j * m[1]) * np.exp(-2j * np.pi * off * rephase_s(p, soft)))))
+
+
 def figures(p, bw_hz):
     off = np.linspace(-SPAN_HZ, SPAN_HZ, 801)
     m = pl.bloch_profile(p, off)
@@ -66,6 +97,7 @@ def figures(p, bw_hz):
     peak_ut = float(np.max(np.abs(w1))) / GAMMA_HZ_PER_UT
     if p.kind == 'exc':
         return dict(inside=float(np.mean(mxy[inside])), outside=float(np.mean(mxy[outside])),
+                    slab_signal=slab_signal(p, bw_hz), rephase_ms=rephase_s(p) * 1e3,
                     peak_ut=peak_ut, bw=pl.bandwidth_hz(p, span_hz=SPAN_HZ, points=8001))
     off_s = np.linspace(-1500, 1500, 3001)
     return dict(inside=float(np.mean(-m[2][inside])), outside=float(np.mean(mxy[outside])),
@@ -90,6 +122,8 @@ def loss(c, tp_ms, bw_hz, b1_ut, kind):
     outside = np.abs(off) >= 0.58 * bw_hz
     mxy2 = m[0] ** 2 + m[1] ** 2
     err = np.mean((1.0 - mxy2[inside]) ** 2) + 3.0 * np.mean(mxy2[outside]) + np.mean((1.0 - m[2][outside]) ** 2)
+    if kind == 'exc':      # what is left after the rephaser must be flat across the slab
+        err += EXC_PHASE_WEIGHT * (1.0 - slab_signal(p, bw_hz, soft=SOFT_PEAK, edge=0.42)) ** 2
     peak = np.max(np.abs(p.to_array()[0])) / GAMMA_HZ_PER_UT
     return err + 10.0 * max(0.0, peak - b1_ut) ** 2
 
@@ -115,14 +149,8 @@ def ref_constraints(tp_ms, bw_hz, b1_ut):
 
 
 def start(kind):
-    """Excitation: asymmetric apodised sinc, peak after the middle. Refocusing: the stored pulse."""
-    if kind == 'ref':
-        return pl._UNIVERSAL['ref'][2].copy()
-    t = (np.arange(N) + 0.5) / N
-    x = (t - 0.8) * 2 * 4.0                                # ~ duration x bandwidth / 2 lobes
-    env = np.sinc(x) * np.cos(np.pi * (t - 0.5)) ** 2
-    basis = np.sin(np.pi * np.outer(np.arange(1, K + 1), t)).T
-    return np.linalg.lstsq(basis, env, rcond=None)[0]
+    """The stored pulse (the searches that found them are described above)."""
+    return pl._UNIVERSAL[kind][2].copy()
 
 
 def main(kind):
@@ -138,8 +166,8 @@ def main(kind):
     c = res.x / np.max(np.abs(waveform(res.x)))
     f = figures(pulse(c, tp, k), bw)
     print('result', f, 'iterations', res.nit)
-    if kind == 'ref' and not (loss_slab(c, tp, bw) < loss_slab(c0, tp, bw) and f['peak_ut'] <= b1 + 0.05
-                              and abs(f['bw'] - bw) <= 0.10 * bw):
+    lossf = (lambda x: loss_slab(x, tp, bw)) if kind == 'ref' else (lambda x: loss(x, tp, bw, b1, k))
+    if not (lossf(c) < lossf(c0) and f['peak_ut'] <= b1 + 0.05 and abs(f['bw'] - bw) <= 0.10 * bw):
         print('no better pulse within the targets: the stored one is kept')      # SLSQP can jump far
         c = c0
     print(f"{kind.upper()}_COEF = np.array([")

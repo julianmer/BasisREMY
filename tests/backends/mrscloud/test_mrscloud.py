@@ -285,7 +285,8 @@ class TestMRSCloudLive:
     def test_hermes_design_plays_its_editing_duration(self, tmp_path):
         """MRSCloud's loader fixes HERMES / HERCULES editing pulses at 20 ms: a design's own
         duration was ignored and its waveform stretched to 20 ms. Sub-spectrum A (single-lobe,
-        the same waveform file at either duration) must change with the duration."""
+        the same waveform file at either duration) must change with the duration: Lac's 4.10 ppm
+        protons sit ~59 Hz from the 4.56 ppm target, where 15 and 20 ms pulses differ."""
         from basisremy.core import sequence_design as sd
         sheet = {'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0}
         out = {}
@@ -299,7 +300,7 @@ class TestMRSCloudLive:
             out[tp] = b.run_simulation({**b.optional_params, **b.mandatory_params,
                                         'System': 'Siemens', 'Bfield': 3.0, 'Samples': 2048,
                                         'Bandwidth': 2000, 'TE': 80, 'Spatial Points': 5,
-                                        'Metabolites': ['GABA']})
+                                        'Metabolites': ['Lac']})
         a = [k for k in out[15.0] if k.endswith('(A)')]
         assert a, list(out[15.0])
         assert not np.allclose(out[15.0][a[0]], out[20.0][a[0]], rtol=1e-3, atol=1e-6)

@@ -92,10 +92,13 @@ def test_universal_pulses_meet_the_published_targets(kind, tp, bw, peak_ut):
     mxy = np.abs(m[0] + 1j * m[1])
     assert np.mean(mxy[inside] if kind == 'exc' else -m[2][inside]) > 0.8
     assert np.mean(mxy[outside]) < 0.02
+    from tests.validation.design_universal_pulses import figures
+    f = figures(p, bw)
     if kind == 'ref':
-        from tests.validation.design_universal_pulses import figures
-        f = figures(p, bw)
         assert f['slab_echo'] >= 0.85 and abs(f['echo_slope_ms']) < 0.05
+    else:   # after the slice rephaser (from its peak, as the engines rephase): the first design
+        # kept 0.58 of the slab signal; a short peak-to-end time is what asymmetry is for
+        assert f['slab_signal'] >= 0.9 and f['rephase_ms'] < 2.0
     with pytest.raises(ValueError):
         pl.universal('edit')
 
