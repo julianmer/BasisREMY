@@ -168,3 +168,14 @@ def test_a_new_file_resets_every_engine():
     br.set_backend('Vespa')
     assert br.backend.mandatory_params['Sequence'] is None
     assert 'Sequence' not in br.from_file['Vespa']
+
+
+def test_grid_extent_follows_the_header_slab():
+    """CustomSLaser took a 4 cm slab from the header but kept a 3 cm grid: the slab's edges
+    and transition bands were never simulated."""
+    br = BasisREMY('CustomSLaser')
+    br.apply_remy({'TE': 35, 'B0': 2.89, 'NumberOfDatapoints': 2048, 'SpectralWidth': 4000,
+                   'Protocol': 'sLASER', 'LeftRightSize': 40.0, 'AnteriorPosteriorSize': 25.0})
+    rec = ss.recommended(br.backend, 'sLASER')
+    assert rec['fovX'][0] == 5.0 and rec['fovY'][0] == 3.5
+    br._last_mrsinmrs = None

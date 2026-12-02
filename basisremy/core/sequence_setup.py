@@ -360,6 +360,10 @@ def recommended(backend, sequence: str | None) -> dict:
             put(k, te * frac, "Symmetric spacing (TE/4, TE/2, TE/4): the scan's own is not in "
                               "the data header")
     put('TM', 10.0, "Short mixing time commonly used; this data header holds no TM")
+    for ax in ('X', 'Y'):      # a header slab of 3-4 cm against a fixed 3 cm grid left the
+        thk = _num(p.get(f'thk{ax}'))       # transition bands (or the slab) off the grid
+        if thk:
+            put(f'fov{ax}', round(thk + 1.0, 4), "Slab + 1 cm: the grid covers its transition bands")
     if sequence and sequence.startswith(('MEGA', 'HERMES', 'HERCULES')):
         put('Edit On', 1.9, f"GABA editing at 1.9 ppm ({_SALEH})")
         put('Edit Off', 7.5, f"OFF at 7.5 ppm ({_SALEH})")
