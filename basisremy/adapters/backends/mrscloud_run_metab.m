@@ -305,6 +305,17 @@ function MRS_opt = apply_design(MRS_opt, design, te)
             end
             MRS_opt.(sprintf('editRF%d', k)) = rf;
         end
+        if isfield(design, 'edit_tp') && design.edit_tp > 0
+            % load_parameters fixes 20 ms for HERMES / HERCULES; the design's pulses last
+            % edit_tp, and sim_signals*.m times and plays them with MRS_opt.editTp
+            MRS_opt.editTp = design.edit_tp;
+            for k = 1:4
+                f = sprintf('editTp%d', k);
+                if isfield(MRS_opt, f)
+                    MRS_opt.(f) = design.edit_tp;
+                end
+            end
+        end
     end
     if ~isfield(design, 'ref_file') || isempty(design.ref_file)
         return
