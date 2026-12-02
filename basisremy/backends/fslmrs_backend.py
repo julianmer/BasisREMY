@@ -766,6 +766,15 @@ class FSLMRSBackend(Backend):
         using_custom = (self.current_mode == 'Custom'
                         and params.get('Custom Sequence')
                         and os.path.exists(params['Custom Sequence']))
+        # Custom / Template without their file fell through to the Simple-mode ideal sequence
+        # (built from a Sequence those modes do not show): stop instead
+        if self.current_mode == 'Custom' and not using_custom:
+            raise ValueError(
+                f"FSL-MRS Custom mode: the sequence file "
+                f"'{params.get('Custom Sequence') or ''}' was not found. Pick it again, or use "
+                f"Simple mode.")
+        if self.current_mode == 'Template' and not using_template:
+            raise ValueError("FSL-MRS Template mode: no template chosen. Pick one, or use Simple mode.")
         if not (using_template or using_custom):
             required += ['Bfield', 'TE']
         missing = [k for k in required

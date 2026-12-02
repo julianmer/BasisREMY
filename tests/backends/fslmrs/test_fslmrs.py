@@ -507,3 +507,13 @@ class TestFSLMRSModeErrors:
         p['Custom Sequence'] = str(pta)
         with pytest.raises(ValueError, match='JSON'):
             b.run_simulation(p)
+
+    @pytest.mark.parametrize('mode, key, value', [('Custom', 'Custom Sequence', '/no/such/file.seq'),
+                                                  ('Template', 'Template File', None)])
+    def test_a_mode_without_its_file_stops(self, mode, key, value):
+        """Custom / Template without their file ran the Simple-mode ideal sequence instead."""
+        b, p = self._backend()
+        b.current_mode = mode
+        p[key] = value
+        with pytest.raises(ValueError, match=f'{mode} mode'):
+            b.run_simulation(p)
