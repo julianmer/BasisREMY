@@ -21,6 +21,12 @@ import itertools
 import numpy as np
 import os
 import scipy.io
+import time
+
+# One counter per process, not per instance: every backend has its own DockerOctave, and two
+# of them in one process (two engines from two threads) wrote the same run_<pid>_0.m.
+_CALLS = itertools.count()
+_KILL_AT_EXIT: set = set()      # (container, script prefix) pairs with an exit hook
 
 
 #**************************************************************************************************#
@@ -71,7 +77,7 @@ class DockerOctave:
         # share the prefix `run_<pid>_`, which is what the own-process checks
         # and kills match on.
         self._scratch_prefix = f'{os.getpid()}_'
-        self._call_counter = itertools.count()
+        self._call_counter = _CALLS
         self.script_path = os.path.join(self.shared_dir, f'run_{self._scratch_prefix}0.m')
         self.result_path = os.path.join(self.shared_dir, f'result_{self._scratch_prefix}0.mat')
         import atexit
@@ -89,6 +95,11 @@ class DockerOctave:
             digest = hashlib.sha256(self.project_root.encode()).hexdigest()[:8]
             container_name = f'octave_runner_{digest}'
         self.container_name = container_name
+        # a process that ends (window closed, Ctrl-C) mid-run must not leave its Octave jobs
+        # running in the container until the time limit (two hours by default)
+        if (container_name, self._scratch_prefix) not in _KILL_AT_EXIT:
+            _KILL_AT_EXIT.add((container_name, self._scratch_prefix))
+            atexit.register(self._kill_at_exit, container_name, self._own_script())
 
         # Try to connect to Docker - handle different socket locations
         try:
@@ -289,7 +300,13 @@ class DockerOctave:
 
     def eval(self, cmd):
         """Execute an Octave command (persistent - stays for all feval calls)."""
-        self.persistent_commands.append(cmd)
+        self._persist(cmd)
+
+    def _persist(self, cmd):
+        # backends set their paths on every run: once is enough (each copy of a genpath
+        # addpath walked the mounted tree again in every later script)
+        if cmd not in self.persistent_commands:
+            self.persistent_commands.append(cmd)
 
     def genpath(self, path):
         """
@@ -315,14 +332,13 @@ class DockerOctave:
         if isinstance(path_or_genpath_result, str):
             if 'genpath(' in path_or_genpath_result:
                 # This is a genpath result, use it directly
-                self.persistent_commands.append(f"addpath({path_or_genpath_result});")
+                self._persist(f"addpath({path_or_genpath_result});")
             else:
                 # This is a regular path - normalize it
                 normalized_path = path_or_genpath_result.replace('\\', '/')
                 if normalized_path.startswith('./'):
                     normalized_path = normalized_path[2:]
-                self.persistent_commands.append(
-                    f"addpath('{self._q(normalized_path)}');")
+                self._persist(f"addpath('{self._q(normalized_path)}');")
 
     def set_verbose(self, verbose):
         """Enable or disable verbose output."""
@@ -510,12 +526,20 @@ class DockerOctave:
         # A hung Octave (an input prompt in upstream code, a wedged BLAS) must not hang the
         # caller for ever: coreutils' timeout ends the run (exit code 124).
         limit = self.call_timeout_s()
+        started = time.monotonic()
         exit_code, output = self.container.exec_run(
             f"timeout -s KILL {limit} octave-cli {script_rel}")   # KILL: no octave-workspace dump
         if exit_code in (124, 137):
+            # 137 is any SIGKILL: the time limit, a cancel, or the kernel out of memory
+            took = time.monotonic() - started
+            if took >= limit - 1:
+                raise RuntimeError(
+                    f"Octave did not finish within {limit / 60:g} min and was stopped "
+                    f"(BASISREMY_OCTAVE_TIMEOUT sets the limit in seconds).")
             raise RuntimeError(
-                f"Octave did not finish within {limit / 60:g} min and was stopped "
-                f"(BASISREMY_OCTAVE_TIMEOUT sets the limit in seconds).")
+                f"Octave was killed after {took / 60:.1f} min, before the {limit / 60:g} min limit: "
+                f"stopped, or out of memory (fewer parallel runs, BASISREMY_OCTAVE_WORKERS, or "
+                f"more memory for Docker).")
 
         if show_output or exit_code != 0:
             output_text = output.decode()
@@ -569,6 +593,17 @@ class DockerOctave:
             return mat[result_vars[0]]
         else:
             return tuple(mat[v] for v in result_vars)
+
+    @staticmethod
+    def _kill_at_exit(container_name, own_script):
+        try:
+            client = docker.from_env()
+            try:
+                client.containers.get(container_name).exec_run(f"pkill -9 -f {own_script}")
+            finally:
+                client.close()
+        except Exception:                                    # noqa: BLE001 - best effort at exit
+            pass
 
     @staticmethod
     def _remove_scratch_files(shared_dir, scratch_prefix):

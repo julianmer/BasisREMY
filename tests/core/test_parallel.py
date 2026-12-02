@@ -159,3 +159,70 @@ class TestParallelLive:
             # same numbers up to BLAS rounding (multithreaded OpenBLAS reductions
             # are not bitwise reproducible: ~1e-11 relative on CI, 0 on a Mac)
             np.testing.assert_allclose(par[m], seq[m], rtol=1e-8, atol=1e-10)
+
+    def test_two_runners_in_one_process_never_share_a_script(self):
+        """Every backend has its own DockerOctave: a per-instance counter gave both
+        run_<pid>_0.m, so one engine could run or read the other's script."""
+        from basisremy.docker.docker_octave import DockerOctave
+        a, b = DockerOctave(), DockerOctave()
+        assert next(a._call_counter) != next(b._call_counter)
+
+    def test_own_jobs_are_killed_at_exit(self):
+        """Closing the app mid-run left its Octave jobs running in the container."""
+        from basisremy.docker.docker_octave import DockerOctave, _KILL_AT_EXIT
+        from basisremy.core.octave_manager import OctaveManager
+        octave = OctaveManager().initialize_octave(prefer_docker=True)
+        assert (octave.container_name, octave._scratch_prefix) in _KILL_AT_EXIT
+        name = f'run_{octave._scratch_prefix}exit.m'
+        with open(os.path.join(octave.shared_dir, name), 'w') as f:
+            f.write('pause(120);\n')
+        octave.container.exec_run(f'octave-cli .octave_shared/{name}', detach=True)
+        for _ in range(50):
+            if name in octave.container.exec_run('pgrep -af octave-cli').output.decode():
+                break
+            time.sleep(0.1)
+        DockerOctave._kill_at_exit(octave.container_name, octave._own_script())
+        time.sleep(0.5)
+        running = octave.container.exec_run('pgrep -af octave-cli').output.decode()
+        assert name not in running
+        os.remove(os.path.join(octave.shared_dir, name))
+
+
+class _FakeContainer:
+    """exec_run as Docker's: (exit code, output); the Octave run ends with ``code``."""
+
+    def __init__(self, code):
+        self.code = code
+
+    def exec_run(self, cmd, **kw):
+        return (self.code, b'Killed') if 'octave-cli' in cmd and 'timeout' in cmd else (1, b'')
+
+
+def _bare_runner(tmp_path, code=0):
+    from basisremy.docker.docker_octave import DockerOctave
+    r = DockerOctave.__new__(DockerOctave)            # no Docker needed for what is tested
+    r.verbose, r.project_root = False, str(tmp_path)
+    r.shared_dir = str(tmp_path / '.octave_shared')
+    os.makedirs(r.shared_dir, exist_ok=True)
+    r._scratch_prefix, r._call_counter = 'test_', iter(range(100))
+    r.persistent_commands, r.commands = [], []
+    r.container = _FakeContainer(code)
+    return r
+
+
+def test_paths_are_added_once(tmp_path):
+    """Backends set their paths on every run: each run added another genpath addpath."""
+    r = _bare_runner(tmp_path)
+    for _ in range(3):
+        r.addpath(r.genpath('./externals/fidA'))
+        r.addpath('./adapters/backends')
+        r.eval("pkg load signal;")
+    assert len(r.persistent_commands) == 3
+
+
+def test_a_kill_before_the_limit_is_not_called_a_timeout(tmp_path, monkeypatch):
+    """Exit 137 is any SIGKILL (out of memory, a cancel), not only the time limit."""
+    monkeypatch.setenv('BASISREMY_OCTAVE_TIMEOUT', '7200')
+    r = _bare_runner(tmp_path, code=137)
+    with pytest.raises(RuntimeError, match='killed after'):
+        r.feval('sum', 1.0)
