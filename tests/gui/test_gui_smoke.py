@@ -255,6 +255,19 @@ def test_export_name_rounds_the_field() -> None:
     assert _default_basename({'Sequence': 'STEAM', 'TE': 3, 'Bfield': 14.0918}) == 'STEAM_TE3_14.1T'
 
 
+async def test_a_deleted_picker_does_not_block_the_others(user: User) -> None:
+    """A picker deleted while open (page rebuilt or reloaded) stayed 'active' for good, and
+    every later file dialog returned at once."""
+    from basisremy.gui.local_file_picker import LocalFilePicker
+    await _open(user)
+    with user.client.layout:
+        picker = LocalFilePicker('~', title='t')
+        picker.open()
+    assert LocalFilePicker.active() is picker
+    picker.delete()
+    assert LocalFilePicker.active() is None
+
+
 def test_format_switch_keeps_the_name() -> None:
     """Switching format replaced '.9T' of 'PRESS_TE30_2.9T' as if it were an extension."""
     from basisremy.gui.export_dialog import _with_extension
@@ -333,6 +346,20 @@ async def test_a_closed_page_stops_its_simulation(user: User, apps) -> None:
     user.client.delete()
     app._sim_thread.join(2.0)
     assert app._sim_stop_event.is_set() and not app._sim_thread.is_alive()
+
+
+async def test_a_file_that_does_not_read_leaves_no_old_values(user: User, apps, tmp_path) -> None:
+    """After 'Could not read file' the previous scan's values stayed on the sheet as this file's
+    and Parameters stayed open."""
+    app = await _fill_press(user, apps)
+    app.BasisREMY.from_file['FSL-MRS'] = {'TE': 30}          # as a read file leaves it
+    junk = tmp_path / 'junk.dat'
+    junk.write_bytes(b'not a spectroscopy file')
+    app.selected_file = str(junk)
+    with user.client.layout:                                  # notify() needs the page
+        await app._process_file()
+    assert not app._step_unlocked['params'] and app.BasisREMY.from_file == {}
+    assert app.BasisREMY.backend.mandatory_params.get('TE') in (None, '')
 
 
 async def test_results_stay_until_a_parameter_changes(user: User, apps, monkeypatch) -> None:

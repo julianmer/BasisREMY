@@ -781,6 +781,12 @@ class BasisREMYApp:
         except Exception as exc:  # noqa: BLE001
             ui.notify(f"Could not read file: {exc}", type="negative")
             print(f"REMY error: {exc}")
+            # the previous scan's values must not stand on as this file's: start clean and
+            # make Parameters be entered again (Skip, or a file that reads)
+            self.BasisREMY._last_mrsinmrs = None
+            self.BasisREMY.reset_backend_params()
+            self._lock("params")
+            self._lock("sim")
             return
         finally:
             self._processing = False

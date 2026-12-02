@@ -119,7 +119,10 @@ class LocalFilePicker(ui.dialog):
 
     @classmethod
     def active(cls) -> 'LocalFilePicker | None':
-        """The currently open picker, if any."""
+        """The currently open picker, if any. A picker deleted while open (its page rebuilt or
+        reloaded) never runs close(): it must not count, or every picker stays blocked."""
+        if cls._active is not None and cls._active.is_deleted:
+            cls._active = None
         return cls._active
 
     def show_dropped_path(self, path: str) -> None:
