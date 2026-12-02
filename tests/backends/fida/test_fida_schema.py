@@ -163,3 +163,15 @@ def test_parse_remy_only_returns_known_keys():
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])
 
+
+
+@pytest.mark.parametrize('cls, key', [('FidaSteamShaped', 'TM'), ('FidaSteamShaped', 'RefTp'),
+                                      ('FidaPressShaped', 'RefTp')])
+def test_a_cleared_timing_stops_the_run(cls, key):
+    """A cleared TM / pulse duration ran on a stand-in (TM 10 ms, a 5 ms pulse)."""
+    import basisremy.backends.fida_backends as fb
+    b = getattr(fb, cls)()
+    params = {**b.optional_params, **b.mandatory_params, 'Samples': 2048, 'Bandwidth': 2000,
+              'Bfield': 3.0, 'TE': 30.0, 'Metabolites': ['NAA'], key: None}
+    with pytest.raises(ValueError, match=key):
+        b._build_args(params, 'NAA')

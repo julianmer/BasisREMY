@@ -374,7 +374,7 @@ class FidaIdeal(FidaBackend):
         seq = params['Sequence']
         te = float(params['TE'])
         if seq == 'STEAM':
-            tau1, tau2 = te, float(params.get('TM') or 10.0)   # sim_steam: (TE, TM)
+            tau1, tau2 = te, self._required(params, 'TM')   # sim_steam: (TE, TM)
         elif seq == 'PRESS':
             # sim_press evolves tau1/2 - 180 - (tau1+tau2)/2 - 180 - tau2/2 with
             # TE = tau1 + tau2. 'TE2' is the second echo; blank or 0 means a
@@ -443,7 +443,7 @@ class FidaPressShaped(FidaBackend):
             float(params.get('Linewidth') or 1.0),
             float(tau1), float(tau2),
             pulse_path,
-            float(params.get('RefTp') or 5.0),
+            self._required(params, 'RefTp'),
             float(params.get('thkX') or 2.0),
             float(params.get('thkY') or 2.0),
             float(params.get('fovX') or 3.0),
@@ -518,7 +518,7 @@ class FidaSemiLaserShaped(FidaBackend):
             float(params.get('Linewidth') or 1.0),
             float(params['TE']),
             self._stage_pulse(params),
-            float(params.get('RefTp') or 5.0),
+            self._required(params, 'RefTp'),
             float(params.get('thkX') or 2.0),
             float(params.get('thkY') or 2.0),
             float(params.get('fovX') or 3.0),
@@ -563,9 +563,9 @@ class FidaSteamShaped(FidaBackend):
             float(params['Bfield']),
             float(params.get('Linewidth') or 1.0),
             float(params['TE']),
-            float(params.get('TM') or 10.0),
+            self._required(params, 'TM'),
             pulse_path,
-            float(params.get('RefTp') or 5.0),
+            self._required(params, 'RefTp'),
             float(params.get('thkX') or 2.0),
             float(params.get('thkY') or 2.0),
             float(params.get('fovX') or 3.0),
@@ -605,7 +605,7 @@ class FidaSpinEchoShaped(FidaBackend):
             float(params.get('Linewidth') or 1.0),
             float(params['TE']),
             pulse_path,
-            float(params.get('RefTp') or 5.0),
+            self._required(params, 'RefTp'),
             float(params.get('thkX') or 2.0),
             float(params.get('fovX') or 3.0),
             int(float(params.get('nX') or 8)),
@@ -694,7 +694,7 @@ class FidaMegaPressShaped(FidaBackend):
     def _grid_args(self, params):
         return [
             self._staged(params, 'Path to Pulse', 'refocusing waveform'),
-            float(params.get('RefTp') or 5.0),
+            self._required(params, 'RefTp'),
             float(params.get('thkX') or 2.0),
             float(params.get('thkY') or 2.0),
             float(params.get('fovX') or 3.0),
@@ -724,7 +724,7 @@ class FidaMegaPressShaped(FidaBackend):
         if mode == 'Edit-only shaped (ideal refoc)':
             base_args = head + [
                 self._staged(params, 'Edit Pulse Path', 'editing waveform'),
-                float(params.get('Edit Tp') or 20.0),
+                self._required(params, 'Edit Tp'),
                 float(params.get('Edit On') or 1.9),
                 float(params.get('Edit Off') or 7.5),
                 float(params.get('Sim Centre (ppm)') or 4.65),
@@ -732,7 +732,7 @@ class FidaMegaPressShaped(FidaBackend):
         elif mode == 'Full shaped (refoc + edit)':
             base_args = head + [
                 self._staged(params, 'Edit Pulse Path', 'editing waveform'),
-                float(params.get('Edit Tp') or 20.0),
+                self._required(params, 'Edit Tp'),
                 float(params.get('Edit On') or 1.9),
                 float(params.get('Edit Off') or 7.5),
                 *self._grid_args(params),
@@ -809,11 +809,11 @@ class FidaMegaSpecialShaped(FidaBackend):
             float(params.get('Linewidth') or 1.0),
             *taus,
             edit_path,
-            float(params.get('Edit Tp') or 14.0),
+            self._required(params, 'Edit Tp'),
             float(params.get('Edit On') or 1.9),
             float(params.get('Edit Off') or 7.5),
             refoc_path,
-            float(params.get('RefTp') or 5.0),
+            self._required(params, 'RefTp'),
             float(params.get('thkX') or 2.0),
             float(params.get('fovX') or 3.0),
             int(float(params.get('nX') or 8)),
@@ -1006,7 +1006,7 @@ class FidaOnePulse(FidaBackend):
                 f"{self.name}: 'Path to Pulse' is required (excitation waveform).")
         return head + [
             self._make_relative(self._stage_into_workdir(pulse_src)),
-            float(params.get('RefTp') or 5.0),
+            self._required(params, 'RefTp'),
             float(params.get('Flip Angle') or 90.0),
         ]
 

@@ -332,6 +332,17 @@ class Backend:
     def run_simulation(self, params, progress_callback=None, stop_event=None):
         raise NotImplementedError("This method should be overridden by subclasses.")
 
+    def _required(self, params, key) -> float:
+        """A positive number the run needs: a blank one stops it with the field's name (it used
+        to run on a stand-in: TM 10, a 5 ms pulse, a 14 / 20 ms editing pulse)."""
+        try:
+            value = float(params.get(key))
+        except (TypeError, ValueError):
+            value = None
+        if value is None or not value > 0:
+            raise ValueError(f"{self.name}: '{key}' is missing or not a positive number.")
+        return value
+
     # ------------------------------------------------------------ parallel runs
     @staticmethod
     def octave_workers() -> int:
