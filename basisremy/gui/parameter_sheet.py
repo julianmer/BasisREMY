@@ -585,7 +585,7 @@ def _drop_file(app) -> None:
             m, o = b.parseREMY(header)
             hdr = {**o, **m}
         for k in set(pl.values) & ss.SCAN_KEYS:
-            if k in app._user_set:
+            if k in getattr(app, "_user_set", ()):
                 continue
             if hdr.get(k) not in (None, ''):
                 (b.mandatory_params if k in b.mandatory_params else b.optional_params)[k] = hdr[k]
