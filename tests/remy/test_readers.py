@@ -164,3 +164,31 @@ def test_a_file_without_a_header_is_not_read(br, tmp_path):
     junk.write_bytes(b'not a spectroscopy file\r\n')
     with pytest.raises(ValueError, match='No header could be read'):
         br.runREMY(import_fpath=str(junk))
+
+
+def _write_bruker_method(path, nucleus=True):
+    """A made-up ParaVision method file with the fields REMY's Bruker reader takes."""
+    lines = ['##TITLE=Parameter List, ParaVision 6.0.1', '##$Method=<Bruker:PRESS>',
+             '##$PVM_FrqRef=( 8 )', '400.13 0 0 0 0 0 0 0', '##$PVM_SpecSWH=( 1 )', '4000',
+             '##$PVM_RepetitionTime=2000', '##$PVM_EchoTime=20', '##$PVM_NAverages=64',
+             '##$PVM_NRepetitions=1', '##$PVM_SpecMatrix=( 1 )', '2048',
+             '##$PVM_VoxArrSize=( 1, 3 )', '2 2 2']
+    if nucleus:
+        lines.append('##$PVM_Nucleus1Enum=1H')
+    path.write_text('\n'.join(lines) + '\n##END=\n')
+    return str(path)
+
+
+@pytest.mark.parametrize('nucleus', [True, False])
+def test_bruker_field_is_never_a_frequency(br, tmp_path, nucleus):
+    """REMY turns the header frequency into tesla only when it knows the nucleus: without one
+    the 400.13 MHz of a 9.4 T scan stayed in the field slot as 400 T. It must be blank then."""
+    got = br.runREMY(import_fpath=_write_bruker_method(tmp_path / 'method', nucleus))
+    try:
+        b0 = float(got.get('B0'))
+    except (TypeError, ValueError):
+        b0 = None
+    if nucleus:
+        assert b0 == pytest.approx(9.4, abs=0.01)
+    else:
+        assert b0 is None or b0 < 30

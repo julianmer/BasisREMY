@@ -401,10 +401,17 @@ class BasisREMY:
         MRSinMRS.pop('_ascconv', None)
 
         # check for missing MRSinMRS Values that might have different names across versions
+        field_done = False
         try:
             MRSinMRS = self.Table.table_clean(vendor_selection, dtype_selection, MRSinMRS)
+            field_done = bool(MRSinMRS.get('Nucleus'))
         except Exception as e:
             print(f"Warning: table_clean failed: {e}")
+        if not field_done:
+            # REMY turns the header frequency into tesla only for a nucleus it knows: otherwise
+            # 'FieldStrength' still holds a frequency (400 'T' for a 9.4 T Bruker scan). Blank;
+            # a header frequency (Center Freq) gives the field below where there is one.
+            MRSinMRS.pop('FieldStrength', None)
 
         # populate MRS Table
         try:
