@@ -68,10 +68,9 @@ def run_design(kind, d, path, category, metabs, dry):
     print(f"  {category}: {plan.status}" + (f" - {' '.join(plan.notes)}" if plan.notes else ''), flush=True)
     if plan.status == 'no' or dry:
         return None, 0.0
-    # spatial grids fine enough for an asymmetric pulse's slab (8 x 8 / 10 points were not
-    # converged for the first universal-ref); MRSCloud's own default is 41
-    extra = {'MRSCloud': {'System': 'Siemens'}, 'FSL-MRS': {'Spatial Points': 20},
-             'FID-A': {'nX': 20, 'nY': 20}, 'Spinach': {'nX': 20, 'nY': 20}}.get(category, {})
+    # spatial grids: sized to the pulses by sequence_design.grid_points (FSL-MRS when no Spatial
+    # Points is set, FID-A / Spinach through apply()'s nX / nY); MRSCloud's own default is 41
+    extra = {'MRSCloud': {'System': 'Siemens'}}.get(category, {})
     return _run(br.backend, metabs, extra)
 
 
