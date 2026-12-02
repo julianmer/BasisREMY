@@ -517,3 +517,16 @@ class TestFSLMRSModeErrors:
         p[key] = value
         with pytest.raises(ValueError, match=f'{mode} mode'):
             b.run_simulation(p)
+
+    def test_template_peaks_sit_on_the_ppm_axis(self):
+        """The template JSON is referenced to 0 ppm: its NAA came out at 6.66 ppm on the 4.65 ppm
+        axis every plot and export uses (Simple mode: 2.01)."""
+        b, p = self._backend()
+        b.current_mode = 'Template'
+        p.update({'Template File': '11ms STEAM at 7T with real pulse shapes', 'Sequence': 'STEAM',
+                  'TE': 11.0, 'TM': 10.0, 'Bfield': 7.0, 'Center Freq': 7.0 * 42.577,
+                  'Samples': 4096, 'Bandwidth': 6000, 'Linewidth': 2.0, 'Metabolites': ['NAA']})
+        fid = b.run_simulation(p)['NAA']
+        spec = np.abs(np.fft.fftshift(np.fft.fft(fid)))
+        ppm = np.fft.fftshift(np.fft.fftfreq(fid.size, 1 / 6000)) / (7.0 * 42.577) + 4.65
+        assert ppm[np.argmax(spec)] == pytest.approx(2.01, abs=0.03)

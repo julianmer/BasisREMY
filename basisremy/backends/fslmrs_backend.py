@@ -940,6 +940,12 @@ class FSLMRSBackend(Backend):
                 sub_fid, _ax, _pmat = simseq.simseq(sub_sys, seq_params, verbose=False)
                 sub_fid = sub_fid * sub_sys.get('scaleFactor', 1.0)
                 fid = sub_fid if fid is None else fid + sub_fid
+            # the FID is referenced to the sequence's centralShift; plots and exports take 4.65
+            # ppm (a template / custom JSON at 0.0 put NAA at 6.66 ppm): relabel, the pulses stay
+            shift = 4.65 - float(seq_params.get('centralShift', 4.65))
+            if fid is not None and shift:
+                t = np.arange(fid.size) / float(seq_params['Rx_SW'])
+                fid = fid * np.exp(-2j * np.pi * shift * float(seq_params['B0']) * 42.577 * t)
             return fid
 
         for idx, metab in enumerate(params['Metabolites'], 1):
