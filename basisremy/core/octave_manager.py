@@ -281,8 +281,6 @@ class OctaveManager:
                 "  • Windows: Download from https://www.docker.com/products/docker-desktop",
                 "",
                 "After installation, make sure Docker is running and try again.",
-                "You also need to install the Python docker package:",
-                "  pip install docker",
                 "",
             ])
         else:
@@ -302,9 +300,6 @@ class OctaveManager:
                 "  • Linux: sudo apt-get install octave (Ubuntu/Debian)",
                 "           sudo yum install octave (RedHat/CentOS)",
                 "  • Windows: Download from https://www.gnu.org/software/octave/",
-                "",
-                "You also need to install the Python oct2py package:",
-                "  pip install oct2py",
                 "",
             ])
         else:

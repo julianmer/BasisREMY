@@ -1,6 +1,6 @@
 # Octave Runtime Setup Guide
 
-BasisREMY uses Octave to run MRS basis set simulations. The system automatically tries to use the best available option, but you need at least one of the following installed.
+The FID-A, MRSCloud, Spinach and jbss (CustomSLaser) engines run MATLAB code through GNU Octave; FSL-MRS, Vespa and spant do not need it. BasisREMY picks the runtime itself, but for those engines you need one of the following. The Python packages it uses for both (`docker`, `oct2py`) come with BasisREMY.
 
 ## Quick Start
 
@@ -24,10 +24,6 @@ Docker is the easiest option and works the same across all platforms.
 #### macOS
 1. Download [Docker Desktop for Mac](https://www.docker.com/products/docker-desktop)
 2. Install and start Docker Desktop
-3. Install the Python Docker package:
-   ```bash
-   pip install docker
-   ```
 
 #### Linux (Ubuntu/Debian)
 ```bash
@@ -42,9 +38,6 @@ sudo systemctl enable docker
 # Add your user to docker group (optional, to run without sudo)
 sudo usermod -aG docker $USER
 # Log out and back in for this to take effect
-
-# Install Python Docker package
-pip install docker
 ```
 
 #### Linux (RedHat/CentOS/Fedora)
@@ -59,18 +52,11 @@ sudo systemctl enable docker
 # Add your user to docker group (optional)
 sudo usermod -aG docker $USER
 # Log out and back in for this to take effect
-
-# Install Python Docker package
-pip install docker
 ```
 
 #### Windows
 1. Download [Docker Desktop for Windows](https://www.docker.com/products/docker-desktop)
 2. Install and start Docker Desktop
-3. Install the Python Docker package:
-   ```bash
-   pip install docker
-   ```
 
 ### Verifying Docker Installation
 
@@ -90,9 +76,6 @@ If you prefer not to use Docker, you can install Octave locally.
 ```bash
 # Using Homebrew (recommended)
 brew install octave
-
-# Install Python interface
-pip install oct2py
 ```
 
 #### Linux (Ubuntu/Debian)
@@ -100,27 +83,17 @@ pip install oct2py
 # Install Octave
 sudo apt-get update
 sudo apt-get install octave
-
-# Install Python interface
-pip install oct2py
 ```
 
 #### Linux (RedHat/CentOS/Fedora)
 ```bash
 # Install Octave
 sudo yum install octave
-
-# Install Python interface
-pip install oct2py
 ```
 
 #### Windows
 1. Download Octave from [GNU Octave website](https://www.gnu.org/software/octave/)
 2. Install Octave and make sure it's in your PATH
-3. Install Python interface:
-   ```bash
-   pip install oct2py
-   ```
 
 ### Verifying Octave Installation
 
@@ -137,9 +110,11 @@ octave-cli --version
 When you run a simulation, BasisREMY:
 
 1. **Checks for existing Octave instance** - If you've already run a simulation in this session, it reuses the existing instance
-2. **Tries Docker first** - Looks for Docker daemon and pulls the Octave image if needed
+2. **Tries Docker first** - Looks for the Docker daemon and, on first use, builds BasisREMY's Octave image from its own Dockerfile (Debian with Octave); the container stays running between simulations
 3. **Falls back to local Octave** - If Docker is not available, tries to use local installation
 4. **Shows instructions** - If neither is available, displays a helpful dialog with installation instructions
+
+The engines' MATLAB toolboxes (FID-A, MRSCloud, Spinach, jbss) are fetched with `git` on first use, at the commit this BasisREMY version is pinned to, into `~/.basisremy` (or `$BASISREMY_HOME`); an upgrade moves them to the new pin. The environment variables that tune the runtimes (worker count, time limit, Docker off) are listed in the README.
 
 ### Preference Control
 
@@ -168,9 +143,9 @@ backend.initialize_octave(prefer_docker=False)
   ```
   Then log out and back in.
 
-**Problem**: Docker image download fails
-- **Solution**: Check your internet connection
-- The Octave Docker image is downloaded automatically on first use
+**Problem**: Docker image build fails
+- **Solution**: Check your internet connection: the first build downloads the Debian base image and the Octave packages
+- `BASISREMY_NO_DOCKER=1` makes BasisREMY use a local Octave instead
 
 ### Local Octave Issues
 
@@ -179,16 +154,7 @@ backend.initialize_octave(prefer_docker=False)
 - Try: `which octave` or `which octave-cli`
 
 **Problem**: "Failed to initialize local Octave"
-- **Solution**: Make sure oct2py is installed:
-  ```bash
-  pip install oct2py
-  ```
-
-**Problem**: oct2py import errors
-- **Solution**: Some systems may need additional packages:
-  ```bash
-  pip install pyzmq
-  ```
+- **Solution**: Check that `octave-cli --eval 'disp(1)'` runs in a terminal; BasisREMY needs it on your PATH
 
 ## For Developers
 
@@ -210,11 +176,11 @@ class MyBackend(Backend):
         self.requires_octave = True  # Mark as requiring Octave
         # Don't initialize self.octave here
     
-    def setup_octave_paths(self):
-        """Configure Octave paths for this backend"""
-        self.octave.addpath('./my/toolbox/path/')
+    def setup_octave_paths(self, octave=None):
+        """Configure Octave paths (on ``octave``: parallel runs open extra sessions)"""
+        (octave or self.octave).addpath('./my/toolbox/path/')
     
-    def run_simulation(self, params, progress_callback=None):
+    def run_simulation(self, params, progress_callback=None, stop_event=None):
         # Initialize Octave on first use
         if self.octave is None:
             print("Initializing Octave runtime...")
@@ -240,14 +206,14 @@ A: Docker is recommended for most users as it's easier to set up and more consis
 **Q: Can I switch between Docker and local Octave?**
 A: Yes! BasisREMY will automatically use whichever is available. If both are available, it prefers Docker by default.
 
-**Q: Do I need to download the Octave Docker image manually?**
-A: No, BasisREMY automatically downloads it on first use if Docker is available.
+**Q: Do I need to build the Octave Docker image myself?**
+A: No, BasisREMY builds it on first use if Docker is available.
 
 **Q: How much disk space does the Docker option need?**
-A: The Octave Docker image is approximately 1-2 GB.
+A: The Octave image is about 1 GB (992 MB on a Linux build, December 2026).
 
 **Q: Will this work offline?**
-A: Yes, once the Docker image is downloaded or Octave is installed locally, you can work offline.
+A: Yes, once the Docker image is built (or Octave is installed locally) and each engine's toolbox has been fetched once.
 
 **Q: What if I already have Octave installed?**
 A: BasisREMY will detect and use it! You can choose to use Docker instead if you prefer.
