@@ -110,8 +110,8 @@ function METABS = sLASER_makebasisset_function(curfolder, pathtofida, system, se
         % Apply frequency shift
         out.fids = out.fids .* exp(-(1i * 2 * pi * freqShift_hz) .* ref.t).';
 
-        % Add reference scan
-        out = op_addScans(out, ref);
+        % No 0 ppm reference singlet added (jbss's LCModel workflow adds one): a basis function
+        % holds the metabolite only, as on every other engine (Julian, 2 Dec 2026)
 
         % Create folder for figures
         if display == 1

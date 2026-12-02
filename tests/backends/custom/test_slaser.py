@@ -87,3 +87,21 @@ class TestSLaserSLASER:
         print("\n✅ SUCCESS!")
         print(f"   Output: test_slaser.basis ({file_size} bytes)")
         print(f"{'='*80}\n")
+
+    def test_no_reference_peak_in_the_basis(self, basisremy, pulse_file, cleanup_docker_processes):
+        """jbss adds a 0 ppm reference singlet for its LCModel workflow; a BasisREMY basis
+        function holds the metabolite only (Julian, 2 Dec 2026)."""
+        import numpy as np
+        if not os.path.exists(pulse_file):
+            pytest.skip(f"Pulse file not found: {pulse_file}")
+        basisremy.backend.initialize_octave(prefer_docker=True, verbose=False)
+        out = basisremy.backend.run_simulation({
+            'System': 'Philips', 'Sequence': 'sLASER', 'Basis Name': 'ref_check.basis',
+            'B1max': 22.0, 'Flip Angle': 180.0, 'RefTp': 4.5008, 'Samples': 2048,
+            'Bandwidth': 2000, 'Linewidth': 1, 'Bfield': 3.0, 'thkX': 2.0, 'thkY': 2.0,
+            'fovX': 3.0, 'fovY': 3.0, 'nX': 4.0, 'nY': 4.0, 'TE': 35, 'Sim Centre (ppm)': 4.65,
+            'Metabolites': ['NAA'], 'Tau 1': 15.0, 'Tau 2': 13.0, 'Path to Pulse': pulse_file})
+        spec = np.abs(np.fft.fftshift(np.fft.fft(np.asarray(out['NAA']).ravel())))
+        ppm = np.fft.fftshift(np.fft.fftfreq(spec.size, 1 / 2000)) / (3.0 * 42.577) + 4.65
+        assert ppm[np.argmax(spec)] == pytest.approx(2.01, abs=0.05)        # the axis is right
+        assert spec[np.abs(ppm) < 0.1].max() < 0.05 * spec.max()             # nothing at 0 ppm
