@@ -758,9 +758,11 @@ class BasisREMYApp:
                 # A new file starts from clean defaults — values from the
                 # previous file must not masquerade as this file's metadata.
                 self.BasisREMY.apply_remy(MRSinMRS)
+                from basisremy.core.sequence_setup import best_engine, keep_engine
                 if not self._engine_chosen:
-                    from basisremy.core.sequence_setup import best_engine
                     best_engine(self.BasisREMY, MRSinMRS)
+                else:
+                    keep_engine(self.BasisREMY, MRSinMRS)
                 self._user_set, self._want = set(), {}
             if self.seq_file and not self._apply_sequence_file():
                 if picked:

@@ -238,6 +238,15 @@ def best_engine(br, MRSinMRS) -> str | None:
     return None
 
 
+def keep_engine(br, MRSinMRS) -> None:
+    """A new file on the engine the user chose: a backend that implies its sequence (FID-A
+    sLASER, no Sequence field) would carry the previous scan's, so the engine's first backend
+    reads the new file's sequence instead (blank when it names none)."""
+    if 'Sequence' not in br.backend.mandatory_params:
+        br.set_category(br.backend.category)
+        br.apply_remy(MRSinMRS)
+
+
 def current(br) -> tuple[str | None, Route | None]:
     """(sequence, route) of the active backend, (None, None) when its sheet names no sequence."""
     b = br.backend

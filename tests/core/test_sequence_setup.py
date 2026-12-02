@@ -140,6 +140,22 @@ def test_best_engine_is_the_fastest_that_runs_the_file(protocol, engine, sequenc
     br._last_mrsinmrs = None
 
 
+@pytest.mark.parametrize('protocol, sequence', [('PRESS_TE35', 'PRESS'), ('TE74_corALF', None)])
+def test_a_new_file_on_a_chosen_engine_reads_its_own_sequence(protocol, sequence):
+    """FID-A sLASER implies its sequence (no Sequence field): a PRESS file loaded next showed
+    sLASER as set by the user, and an unrecognised one did not leave the sequence blank."""
+    br = BasisREMY('FidaIdeal')
+    a = {'TE': 30, 'B0': 2.89, 'NumberOfDatapoints': 2048, 'SpectralWidth': 4000}
+    br.apply_remy({**a, 'Protocol': 'sLASER_TE30'})
+    ss.apply(br, 'FID-A', 'sLASER', {})
+    assert ss.current(br)[0] == 'sLASER'
+    m = {**a, 'Protocol': protocol}
+    br.apply_remy(m)
+    ss.keep_engine(br, m)
+    assert br.backend.category == 'FID-A' and ss.current(br)[0] == sequence
+    br._last_mrsinmrs = None
+
+
 def test_a_new_file_resets_every_engine():
     """What the new header lacks stays blank on the engines the old file was seen on."""
     br = BasisREMY('FSL-MRS')
