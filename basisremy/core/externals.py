@@ -19,6 +19,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from basisremy.core.paths import externals_root
 
@@ -116,6 +117,7 @@ def ensure(name: str) -> str:
     env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
 
     if is_present(name):
+        _repin(name, dest, env)
         # Self-heal fetches made before nested-submodule support: an
         # external's own submodules are left as empty directories by a plain
         # clone. A no-op (~ms) when already complete.
@@ -125,6 +127,10 @@ def ensure(name: str) -> str:
 
     url, commit = REGISTRY[name]
     dest.parent.mkdir(parents=True, exist_ok=True)
+    # Built aside and moved into place when complete: a fetch interrupted half way (the
+    # window closed during the first download) must not pass is_present() next time.
+    work = dest.parent / f"{name}.partial-{os.getpid()}"
+    shutil.rmtree(work, ignore_errors=True)
 
     print(
         f"Fetching '{name}' (one-time download from {url}). This may take a while...",
@@ -136,18 +142,18 @@ def ensure(name: str) -> str:
             # materialised, and only their blobs are downloaded
             subprocess.run(
                 ["git", "clone", "--quiet", "--filter=blob:none", "--sparse",
-                 url, str(dest)],
+                 url, str(work)],
                 check=True,
                 env=env,
             )
             subprocess.run(
-                ["git", "-C", str(dest), "sparse-checkout", "set", *SPARSE[name]],
+                ["git", "-C", str(work), "sparse-checkout", "set", *SPARSE[name]],
                 check=True,
                 env=env,
             )
         else:
             subprocess.run(
-                ["git", "clone", "--quiet", url, str(dest)],
+                ["git", "clone", "--quiet", url, str(work)],
                 check=True,
                 env=env,
             )
@@ -155,36 +161,31 @@ def ensure(name: str) -> str:
         # drop the pinned commit (it may also live on a branch the default clone
         # didn't materialise). Try a direct fetch of the commit, and if it is
         # genuinely gone, fail: the default branch is code nobody here has checked.
-        if subprocess.run(
-            ["git", "-C", str(dest), "checkout", "--quiet", commit], env=env
-        ).returncode != 0:
-            subprocess.run(
-                ["git", "-C", str(dest), "fetch", "--quiet", "origin", commit],
-                env=env,
-            )
-            if subprocess.run(
-                ["git", "-C", str(dest), "checkout", "--quiet", commit], env=env
-            ).returncode != 0:
-                shutil.rmtree(dest, ignore_errors=True)
-                raise ExternalFetchError(
-                    f"The pinned commit {commit[:10]} of '{name}' could not be fetched from "
-                    f"{url} (network down, or the commit is gone upstream).")
+        if not _checkout_pin(work, commit, env):
+            raise ExternalFetchError(
+                f"The pinned commit {commit[:10]} of '{name}' could not be fetched from "
+                f"{url} (network down, or the commit is gone upstream).")
+        # Externals may nest submodules of their own; without this their
+        # directories stay empty after the clone.
+        _init_nested_submodules(work, env)
+        _apply_patch(name, work, env)
+        if dest.is_dir() and not any(dest.iterdir()):
+            dest.rmdir()
+        try:
+            os.replace(work, dest)
+        except OSError:
+            if not is_present(name):           # else another BasisREMY finished it first
+                raise
     except FileNotFoundError as exc:  # git not installed
         raise ExternalFetchError(
             "git is required to fetch simulation backends but was not found on PATH."
         ) from exc
     except subprocess.CalledProcessError as exc:
-        # Remove the partial checkout so the next attempt starts clean instead
-        # of tripping the is_present() short-circuit on a half-fetched dir.
-        shutil.rmtree(dest, ignore_errors=True)
         raise ExternalFetchError(
             f"Failed to fetch '{name}' from {url} (commit {commit[:10]}): {exc}"
         ) from exc
-
-    # Externals may nest submodules of their own; without this their
-    # directories stay empty after the clone.
-    _init_nested_submodules(dest, env)
-    _apply_patch(name, dest, env)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
     # A sys.path entry that pointed at this (then-missing) directory has been
     # negatively cached by the import system (sys.path_importer_cache), so
@@ -193,6 +194,39 @@ def ensure(name: str) -> str:
     importlib.invalidate_caches()
 
     return str(dest)
+
+
+def _checkout_pin(repo, commit, env, force=False) -> bool:
+    """Check out ``commit`` in ``repo``, fetching it first when the clone lacks it."""
+    git = ["git", "-C", str(repo)]
+    co = [*git, "checkout", "--quiet", *(["--force"] if force else []), commit]
+    if subprocess.run(co, env=env, capture_output=True).returncode == 0:
+        return True
+    subprocess.run([*git, "fetch", "--quiet", "origin", commit], env=env, capture_output=True)
+    return subprocess.run(co, env=env, capture_output=True).returncode == 0
+
+
+def _repin(name: str, dest, env) -> None:
+    """Move a copy BasisREMY fetched to the pinned commit when the pin has moved on (an
+    upgrade): it used to keep the old toolbox for good. The copies in a source checkout are the
+    developer's submodules (their working trees may hold work) and a copy without git cannot be
+    checked: both are left alone. The patch is applied again by the caller."""
+    if (externals_root().parent / ".git").exists() or not (Path(dest) / ".git").exists():
+        return
+    url, commit = REGISTRY[name]
+    head = subprocess.run(["git", "-C", str(dest), "rev-parse", "HEAD"], env=env,
+                          capture_output=True, text=True).stdout.strip()
+    if head == commit:
+        return
+    print(f"Updating '{name}' to the commit this BasisREMY is pinned to ({commit[:10]})...",
+          file=sys.stderr)
+    if not _checkout_pin(dest, commit, env, force=True):      # --force: drops the old patch
+        raise ExternalFetchError(
+            f"'{name}' at {dest} is at {head[:10]}, but this BasisREMY needs {commit[:10]}, "
+            f"which could not be fetched from {url} (network down?).")
+    if name in SPARSE:
+        subprocess.run(["git", "-C", str(dest), "sparse-checkout", "set", *SPARSE[name]],
+                       env=env, check=True)
 
 
 def _init_nested_submodules(dest, env) -> None:

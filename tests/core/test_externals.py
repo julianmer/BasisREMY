@@ -5,6 +5,8 @@
 # Purpose: Tests for core/externals.py's Octave patch step: a patch is applied once, is a no-op    #
 #          on a patched tree, completes a tree that carries an older version of it file by file    #
 #          (cached CI checkouts, upgrading users), and refuses a tree it does not fit.             #
+#          Fetching: a copy BasisREMY fetched follows a new pin, the submodules of a source        #
+#          checkout are left alone, and a fetch appears in place only when it is complete.         #
 #                                                                                                  #
 ####################################################################################################
 
@@ -96,3 +98,60 @@ def test_every_patch_is_packaged():
         rel = Path(os.path.abspath(patch)).relative_to(pkg).as_posix()
         assert os.path.isfile(patch), name
         assert any(fnmatch.fnmatch(rel, pat) for pat in patterns), f'{rel} is not in package-data'
+
+
+@pytest.fixture
+def upstream(tmp_path, monkeypatch):
+    """An 'upstream' repo with two commits and a runtime folder (~/.basisremy-like: no .git
+    above its externals) holding a copy fetched at the first commit."""
+    up = tmp_path / 'up'
+    up.mkdir()
+    _git(up, 'init', '-q')
+    (up / 'a.m').write_text('v1\n')
+    _git(up, 'add', '.')
+    _git(up, 'commit', '-q', '-m', 'one')
+    first = _git(up, 'rev-parse', 'HEAD').strip()
+    (up / 'a.m').write_text('v2\n')
+    _git(up, 'commit', '-q', '-am', 'two')
+    second = _git(up, 'rev-parse', 'HEAD').strip()
+    root = tmp_path / 'home' / 'externals'
+    root.mkdir(parents=True)
+    _git(tmp_path, 'clone', '-q', str(up), str(root / 'toy'))
+    _git(root / 'toy', 'checkout', '-q', first)
+    monkeypatch.setattr(externals, 'externals_root', lambda: root)
+    monkeypatch.setitem(externals.REGISTRY, 'toy', (str(up), second))
+    return root, first, second
+
+
+def test_a_fetched_copy_follows_a_new_pin(upstream):
+    """Upgrading BasisREMY moves its own copy to the new pin (it kept the old toolbox: on
+    2 Dec 2026 a user's conversion toolbox was still the one before the .basis fix)."""
+    root, _first, second = upstream
+    externals.ensure('toy')
+    assert _git(root / 'toy', 'rev-parse', 'HEAD').strip() == second
+    assert (root / 'toy' / 'a.m').read_text() == 'v2\n'
+
+
+def test_a_source_checkout_is_left_alone(upstream):
+    """In a source checkout the externals are the developer's submodules: never moved."""
+    root, first, _second = upstream
+    (root.parent / '.git').mkdir()
+    externals.ensure('toy')
+    assert _git(root / 'toy', 'rev-parse', 'HEAD').strip() == first
+
+
+def test_a_fetch_appears_only_when_complete(upstream, monkeypatch):
+    """A fetch is built aside and moved into place at the end: an interrupted one (window
+    closed during the first download) was taken as complete the next time."""
+    root, _first, second = upstream
+    import shutil
+    shutil.rmtree(root / 'toy')
+    seen = []
+
+    def patch_step(name, dest, env):
+        seen.append((str(dest), externals.is_present(name)))
+    monkeypatch.setattr(externals, '_apply_patch', patch_step)
+    externals.ensure('toy')
+    assert seen and seen[0][0] != str(root / 'toy') and seen[0][1] is False
+    assert _git(root / 'toy', 'rev-parse', 'HEAD').strip() == second
+    assert sorted(p.name for p in root.iterdir()) == ['toy']        # nothing left aside
