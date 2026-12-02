@@ -546,3 +546,10 @@ class TestFSLMRSModeErrors:
                   'Samples': 1024, 'Bandwidth': 2000, 'Metabolites': ['Cr']})
         out = b.run_simulation(p)
         assert set(out) == {'Cr (ON)', 'Cr (ON1)'}
+
+    def test_zero_linewidth_is_refused(self):
+        """Linewidth 0: every metabolite failed on 'float division by zero', one by one."""
+        b, p = self._backend()
+        p['Linewidth'] = 0
+        with pytest.raises(ValueError, match='Linewidth'):
+            b.run_simulation(p)

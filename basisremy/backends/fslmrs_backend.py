@@ -783,6 +783,9 @@ class FSLMRSBackend(Backend):
         if missing:
             raise ValueError(
                 f"FSL-MRS: missing or non-numeric parameter(s): {', '.join(missing)}")
+        lw = params.get('Linewidth')
+        if isinstance(lw, (int, float)) and lw <= 0:      # every metabolite failed on 1 / (pi lw)
+            raise ValueError("FSL-MRS: Linewidth must be above 0 Hz (its simulator divides by it).")
 
         print("✓ denmatsim imported successfully")
 
