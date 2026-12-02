@@ -454,7 +454,7 @@ class MRSCloudBackend(Backend):
             return 'HERCULES'
         if 'hermes' in p:
             return 'HERMES'
-        if 'mega' in p:
+        if 'mega' in p or 'svs_edit' in p:            # svs_edit: Siemens product MEGA-PRESS
             return 'MEGA'
         return 'UnEdited' if self._names_sequence(p) else None   # a name with no sequence: blank
 
