@@ -170,6 +170,31 @@ class TestFidaPhase1Kinds:
         # the shaped editing pulse must actually edit GABA
         assert np.max(np.abs(diff)) > 1e-6 * np.max(np.abs(off))
 
+    def test_megapress_shaped_matches_full_grid(self, cleanup_docker_processes, project_root_dir):
+        # the regrouped (fast) sum must equal the nX x nY x 32 full sim_megapress_shaped runs;
+        # unequal grid sizes and slabs catch an x / y mix-up
+        rfdir = os.path.join(project_root_dir, 'externals', 'fidA', 'rfPulseTools', 'rfPulses')
+        refoc = os.path.relpath(os.path.join(rfdir, 'sampleRefocPulse.pta'))
+        edit = os.path.relpath(os.path.join(rfdir, 'sampleEditPulse.pta'))
+        if not (os.path.exists(refoc) and os.path.exists(edit)):
+            pytest.skip("sample pulses not available")
+        br = BasisREMY()
+        br.set_backend('FidaMegaPressShaped')
+        b = br.backend
+        b.initialize_octave(prefer_docker=True)
+        b.setup_octave_paths()
+        b.octave.addpath(os.path.relpath(os.path.dirname(__file__)))
+        n, sw, B0, lw, taus = 512, 2000.0, 3.0, 1.0, [5.0, 17.0, 17.0, 17.0, 12.0]
+        grid = [2.0, 3.0, 3.0, 4.0, 3, 2]          # thkX, thkY, fovX, fovY, nX, nY
+        re, im, *_ = b.octave.feval('fida_run', 'GABA', 'megapress_shaped', n, sw, B0, lw, *taus,
+                                    edit, 14.0, 1.9, 7.5, refoc, 5.0, *grid, 4.65, 1, nout=5)
+        ref_re, ref_im = b.octave.feval('megapress_shaped_full', 'GABA', n, sw, B0, lw, taus,
+                                        edit, 14.0, 1.9, refoc, 5.0, *grid, nout=2)
+        fast = np.ravel(re) + 1j * np.ravel(im)
+        full = np.ravel(ref_re) + 1j * np.ravel(ref_im)
+        assert np.linalg.norm(full) > 0
+        assert np.linalg.norm(fast - full) / np.linalg.norm(full) < 1e-9
+
     def test_megaspecial_shaped(self, cleanup_docker_processes, project_root_dir):
         rfdir = os.path.join(project_root_dir, 'externals', 'fidA',
                              'rfPulseTools', 'rfPulses')
