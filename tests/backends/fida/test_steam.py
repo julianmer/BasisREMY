@@ -42,6 +42,7 @@ class TestLCModelSTEAM:
             'Bfield': 3.0,
             'Linewidth': 1,
             'TE': 20,
+            'TM': 10,
             'TE2': 0,
             'Metabolites': ['NAA'],
             'Center Freq': 127.736713,
