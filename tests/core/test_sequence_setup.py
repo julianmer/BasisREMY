@@ -179,3 +179,26 @@ def test_grid_extent_follows_the_header_slab():
     rec = ss.recommended(br.backend, 'sLASER')
     assert rec['fovX'][0] == 5.0 and rec['fovY'][0] == 3.5
     br._last_mrsinmrs = None
+
+
+def test_grid_extent_follows_the_header_slab_without_the_sheet(monkeypatch):
+    """Only the sheet wrote the recommended extent: a script (apply_remy or run, no sheet)
+    simulated a 4 cm header slab on the default 3 cm grid."""
+    header = {'TE': 35, 'B0': 2.89, 'NumberOfDatapoints': 2048, 'SpectralWidth': 4000,
+              'Protocol': 'sLASER', 'LeftRightSize': 40.0, 'AnteriorPosteriorSize': 25.0}
+    br = BasisREMY('CustomSLaser')
+    br.apply_remy(header)
+    p = br.backend.mandatory_params
+    assert p['fovX'] == 5.0 and p['fovY'] == 3.5
+    assert 'fovX' not in br.from_file['CustomSLaser']           # not a value of the file
+    p['fovX'] = 6.0                                             # an extent that was set stays
+    br.apply_remy(header, reset=False)
+    assert br.backend.mandatory_params['fovX'] == 6.0
+
+    ran = {}
+    monkeypatch.setattr(br, 'runREMY', lambda *a, **k: header)
+    monkeypatch.setattr(br.backend, 'run_simulation', lambda params: ran.update(params) or {})
+    br.run('scan.rda', userParams={'fovY': 4.0})
+    assert ran['fovX'] == 5.0 and ran['fovY'] == 4.0
+    br._last_mrsinmrs = None
+

@@ -212,7 +212,19 @@ class BasisREMY:
         self.backend.optional_params.update(
             {k: v for k, v in opt.items() if v is not None})
         self.from_file[self.backend.name] = given
+        self._cover_slab()
         self._last_mrsinmrs = MRSinMRS
+
+    def _cover_slab(self, keep=()):
+        """Set the simulated extent to slab + 1 cm where it still is the engine's default, as
+        the sheet recommends: without the sheet a 4 cm header slab ran on the 3 cm grid."""
+        from basisremy.core.sequence_setup import grid_extent
+        p = self.backend.mandatory_params
+        defaults = getattr(self.backend, '_defaults', None) or ({}, {})
+        for ax in 'XY':
+            key, extent = f'fov{ax}', grid_extent(p.get(f'thk{ax}'))
+            if extent and key in p and key not in keep and p[key] == defaults[0].get(key):
+                p[key] = extent
 
     def _design_values(self, MRSinMRS, params, opt):
         """The header's design values (design_fields.SHEET_KEYS) for the keys the backend has and
@@ -256,6 +268,7 @@ class BasisREMY:
         self.backend.mandatory_params.update({k: v for k, v in params.items()
                                               if v is not None})
         self.backend.mandatory_params.update(userParams)
+        self._cover_slab(keep=userParams)
 
         # update the optional parameters
         self.backend.optional_params.update({k: v for k, v in opt.items()
