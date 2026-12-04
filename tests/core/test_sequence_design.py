@@ -275,8 +275,8 @@ def test_plans(br):
     pl = sd.plan(shaped_ref, 'Vespa', br)
     assert pl.status == 'approx' and 'excitation' in pl.notes[0]
     assert sd.plan(sd.recommend('sLASER', 35.0, _SHEET), 'Vespa', br).status == 'no'
-    # FID-A's MEGA-PRESS places the pulses its own way
-    assert sd.plan(sd.recommend('MEGA-PRESS', 68.0, _SHEET), 'FID-A', br).status == 'approx'
+    # FID-A's MEGA-PRESS takes the design's first echo (it placed the pulses its own way)
+    assert sd.plan(sd.recommend('MEGA-PRESS', 68.0, _SHEET), 'FID-A', br).status == 'ok'
 
 
 def test_apply_fills_the_engine_sheet(br, tmp_path):
@@ -474,3 +474,23 @@ def test_engines_get_the_grid_the_pulses_need(br, tmp_path):
     n = b.mandatory_params.get('nX', b.optional_params.get('nX'))
     assert n in (16, 20, 24) and pl.rec.get('nX')                        # recommended ...
     assert 'nX' not in br.from_file.get(b.name, {})                      # ... not the file's
+
+
+def test_fida_mega_follows_the_design_timing(br, tmp_path):
+    """FID-A's shaped MEGA-PRESS played its own spacing (first echo 10 ms at TE 68) whatever
+    the design said; it has the first echo on the sheet now."""
+    d = sd.recommend('MEGA-PRESS', 68.0, {**_SHEET, 'Bfield': 3.0})
+    d.pulses['ref'] = {'source': 'standard:sinc-ref', 'dur': 5.0}
+    path = sd.write_seq(d, str(tmp_path / 'm.seq'))
+    back = sd.read_design(path, 3.0)
+    pl = sd.apply(br, back, path, 'FID-A')
+    b = br.backend
+    assert b.name == 'FidaMegaPressShaped' and not any('spacing' in n for n in pl.notes)
+    te1 = float(b.mandatory_params['Tau 1'])
+    assert te1 == pytest.approx(13.1, abs=1e-3)
+    centres = np.cumsum(b.mega_taus(68.0, te1))
+    assert centres[:4] == pytest.approx([e['centre'] for e in sd.events(back)][1:], abs=1e-3)
+    assert centres[4] == pytest.approx(68.0)
+    assert b.mega_taus(68.0) == pytest.approx([5.0, 17.0, 17.0, 17.0, 12.0])   # blank: FID-A's own
+    with pytest.raises(ValueError, match='Tau 1'):
+        b.mega_taus(68.0, 40.0)

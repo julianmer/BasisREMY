@@ -190,7 +190,9 @@ REGISTRY: dict[str, ParamInfo] = {
         description=(
             "Echo time of the first PRESS spin echo (FID-A sim_press "
             "convention: excitation → first refocusing → first echo); "
-            "TE = Tau 1 + Tau 2. PRESS shaped: leave blank for TE/2. "
+            "TE = Tau 1 + Tau 2. PRESS shaped: leave blank for TE/2. FID-A MEGA-PRESS "
+            "shaped: the first echo, blank for FID-A's own (10 ms at TE 68); the editing "
+            "pulses sit TE/4 either side of the second refocusing pulse. "
             "CustomSLaser: only used for the short reference PRESS run that "
             "sets the ppm range (jbss); the sLASER timings themselves follow "
             "from TE and RefTp."

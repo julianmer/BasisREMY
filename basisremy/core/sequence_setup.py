@@ -144,7 +144,6 @@ ENGINE_SCOPE = {
 # Timings an engine sets itself (no field for them in the sheet)
 FIXED_TIMING = {
     ('FidaSemiLaserShaped', None): "Pulse spacing: FID-A's own semi-LASER timing for this TE.",
-    ('FidaMegaPressShaped', None): "Pulse spacing: FID-A's MEGA-PRESS timing, scaled to TE.",
     ('FidaMegaSpecialShaped', None): "Pulse spacing: FID-A's MEGA-SPECIAL timing, scaled to TE.",
     ('FSL-MRS', 'PRESS'): "Echo split: symmetric (TE/2 each) in FSL-MRS.",
     ('FSL-MRS', 'MEGA-PRESS'): "Pulse spacing: FID-A's Siemens MEGA-PRESS timing, scaled to TE.",
@@ -361,6 +360,8 @@ def recommended(backend, sequence: str | None) -> dict:
         put('Tau 1', te / 2, sym)
         put('Tau 2', te / 2, sym)
         put('TE2', te / 2, sym)
+    if te is not None and sequence == 'MEGA-PRESS':
+        put('Tau 1', round(13.1 * te / 68.0, 3), f"{_SALEH}: TE1 13.1 ms at TE 68, scaled to TE")
     if te is not None:
         for k, frac in (('sLASER TE1', 0.25), ('sLASER TE2', 0.5), ('sLASER TE3', 0.25)):
             put(k, te * frac, "Symmetric spacing (TE/4, TE/2, TE/4): the scan's own is not in "

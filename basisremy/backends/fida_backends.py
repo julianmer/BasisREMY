@@ -626,6 +626,17 @@ class FidaMegaPressShaped(FidaBackend):
     # excite – t1 – 180 – t2 – edit – t3 – 180 – t4 – edit – t5 – ADC
     _TE68_TAUS = (5.0, 17.0, 17.0, 17.0, 12.0)
 
+    def mega_taus(self, te, tau1=None):
+        """The five spacings [ms] for echo time ``te``: first echo ``tau1`` (blank: FID-A's
+        own, 10 ms at TE 68), editing pulses TE/4 either side of the second refocusing pulse."""
+        te = float(te)
+        te1 = te * 10.0 / 68.0 if tau1 in (None, '') else float(tau1)
+        if not 0 < te1 < te / 2:
+            raise ValueError(f"{self.name}: 'Tau 1' (first echo, {te1:g} ms) must be below TE/2 "
+                             f"({te / 2:g} ms): the second editing pulse comes TE/4 after the "
+                             f"second refocusing pulse.")
+        return [te1 / 2, te / 4, te / 4, te / 4, te / 4 - te1 / 2]
+
     def __init__(self):
         super().__init__()
         self.name, self.display_name = 'FidaMegaPressShaped', 'MEGA-PRESS shaped'
@@ -637,6 +648,7 @@ class FidaMegaPressShaped(FidaBackend):
         self.mandatory_params = {
             'Samples':   None, 'Bandwidth': None, 'Bfield': None,
             'Linewidth': 1.0,  'TE':        None,   # 68 ms is the standard
+            'Tau 1':     None,                      # ms, first echo; blank: 10 ms at TE 68
             'Edit Pulse Path': 'standard:sincgauss-edit-20ms',   # open pulses until vendor
             'Edit Tp':         20.0,                         # files are picked
             'Edit On':         1.9,                 # ppm (GABA); 4.56 for GSH
@@ -710,9 +722,7 @@ class FidaMegaPressShaped(FidaBackend):
         self.setup_octave_paths()
         self.ensure_workdir()
 
-        te = float(params['TE'])
-        scale = te / 68.0
-        taus = [t * scale for t in self._TE68_TAUS]
+        taus = self.mega_taus(params['TE'], params.get('Tau 1'))
         head = [
             float(params['Samples']),
             float(params['Bandwidth']),

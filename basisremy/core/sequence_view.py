@@ -209,8 +209,14 @@ def timeline(backend, seq_file: str | None = None) -> dict:
     if taus and kind in ('MEGA-PRESS', 'MEGA-SPECIAL'):
         t = 0.0
         order = ['ref', 'edit', 'ref', 'edit'] if kind == 'MEGA-PRESS' else ['edit', 'ref', 'edit']
-        for role, tau in zip(order, taus):
-            t += tau * te / 68.0
+        steps = [tau * te / 68.0 for tau in taus]
+        if hasattr(backend, 'mega_taus'):
+            try:
+                steps = backend.mega_taus(te, p.get('Tau 1'))
+            except ValueError:                              # a first echo that cannot be played
+                pass
+        for role, tau in zip(order, steps):
+            t += tau
             ev.append((role, t, ref_tp if role == 'ref' else edit_tp))
     elif kind in ('PRESS', 'MEGA-PRESS', 'MEGA-SPECIAL', 'HERMES', 'HERCULES'):
         t1 = _num(p.get('Tau 1'), te / 2)

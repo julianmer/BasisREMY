@@ -202,3 +202,11 @@ def test_grid_extent_follows_the_header_slab_without_the_sheet(monkeypatch):
     assert ran['fovX'] == 5.0 and ran['fovY'] == 4.0
     br._last_mrsinmrs = None
 
+
+def test_fida_mega_first_echo_is_recommended():
+    """FID-A's shaped MEGA-PRESS shows the first echo: the sheet recommends the design's."""
+    br = BasisREMY('FidaMegaPressShaped')
+    br.backend.mandatory_params['TE'] = 68
+    rec = ss.recommended(br.backend, 'MEGA-PRESS')
+    assert rec['Tau 1'][0] == pytest.approx(13.1)
+
