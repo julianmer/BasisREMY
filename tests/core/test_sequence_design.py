@@ -180,7 +180,8 @@ def test_fsl_translation_mega_on_off(tmp_path):
     path = sd.write_seq(sd.recommend('MEGA-PRESS', 68.0, _SHEET), str(tmp_path / 'm.seq'))
     out = sd.fsl_sequences(path, params)
     assert set(out) == {'ON', 'OFF'}
-    assert out['ON']['CoherenceFilter'] == [-1, 1, None, -1, None]
+    # an editing pulse keeps the order it found (None let its own refocusing through)
+    assert out['ON']['CoherenceFilter'] == [-1, 1, 1, -1, -1]
 
 
 def test_mega_special(br, tmp_path):
@@ -191,7 +192,7 @@ def test_mega_special(br, tmp_path):
     path = sd.write_seq(d, str(tmp_path / 's.seq'))
     out = sd.fsl_sequences(path, params)
     assert set(out) == {'ON', 'OFF'}
-    assert out['ON']['CoherenceFilter'] == [1, None, -1, None]
+    assert out['ON']['CoherenceFilter'] == [1, 1, -1, -1]
     # FID-A's MEGA-SPECIAL takes a refocusing waveform; with one it runs the design as it is
     assert sd.plan(d, 'FID-A', br).status == 'no'
     d.pulses['ref'] = {'source': 'standard:sinc-ref', 'dur': 5.0}
@@ -341,7 +342,7 @@ def test_dual_lobe_edits_both_targets(tmp_path):
     path = sd.write_seq(d, str(tmp_path / 'h.seq'))
     out = sd.fsl_sequences(path, {'TE': 80, 'Bandwidth': 4000, 'Samples': 2048, 'Bfield': 2.89})
     edit = out['C']['RF'][2]                         # 90 - 180 - edit - 180 - edit
-    assert out['C']['CoherenceFilter'][2] is None
+    assert out['C']['CoherenceFilter'][2] == out['C']['CoherenceFilter'][1]
     wave = np.asarray(edit['amp']) * np.exp(1j * np.asarray(edit['phase']))
     n = len(wave)
     spec = np.abs(np.fft.fftshift(np.fft.fft(wave, 64 * n)))

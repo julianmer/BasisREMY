@@ -65,7 +65,9 @@ def test_roles_from_coherence_filter():
             'CoherenceFilter': [-1, None, 1]}
     steam = {'RF': [_block(2.0)] * 3, 'delays': [0, 0, 0], 'CoherenceFilter': [1, 0, -1]}
     offset = {'RF': [_block(2.5, -505), _block(11.8, -817), _block(8.5, -505)], 'delays': [0, 0, 0]}
+    kept = {'RF': [_block(2.5)] * 5, 'delays': [0] * 5, 'CoherenceFilter': [-1, 1, 1, -1, -1]}
     assert sv._fsl_roles(mega) == ['exc', 'edit', 'ref']
+    assert sv._fsl_roles(kept) == ['exc', 'ref', 'edit', 'ref', 'edit']
     assert sv._fsl_roles(steam) == ['exc', 'exc', 'exc']
     assert sv._fsl_roles(offset) == ['exc', 'edit', 'ref']
 

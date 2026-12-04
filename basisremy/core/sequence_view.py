@@ -135,16 +135,19 @@ def _fsl_sequence(path: str) -> dict:
 
 
 def _fsl_roles(seq: dict) -> list[str]:
-    """FSL-MRS RF blocks carry no role; the coherence filter tells: None after an editing pulse
-    (selective, so no filter), a 0 only in STEAM (all three pulses excite), and a pulse off the
-    excitation's frequency by more than 100 Hz edits too. The first pulse excites, the rest refocus."""
+    """FSL-MRS RF blocks carry no role; the coherence filter tells: after an editing pulse it is
+    None or the order of the pulse before (selective: the order stays), a 0 only in STEAM (all
+    three pulses excite), and a pulse off the excitation's frequency by more than 100 Hz edits
+    too. The first pulse excites, the rest refocus."""
     cf = list(seq.get('CoherenceFilter') or [])
+    given = len(cf)
     cf += [1] * (len(seq['RF']) - len(cf))
     f0 = float(seq['RF'][0].get('frequencyOffset', 0))
     steam = 0 in cf
     roles = []
     for i, b in enumerate(seq['RF']):
-        if cf[i] is None or abs(float(b.get('frequencyOffset', 0)) - f0) > 100:
+        kept = 0 < i < given and cf[i] == cf[i - 1]
+        if cf[i] is None or kept or abs(float(b.get('frequencyOffset', 0)) - f0) > 100:
             roles.append('edit')
         else:
             roles.append('exc' if i == 0 or steam else 'ref')

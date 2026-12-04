@@ -712,15 +712,16 @@ class FSLMRSBackend(Backend):
                 # eighths of TE, editing pulses at TE/4 and 3TE/4 (a TE/2 apart).
                 rf = [exc, ref, edit, ref, ref, edit, ref]
                 taus = [te_s / 8, te_s / 8, te_s / 8, te_s / 4, te_s / 8, te_s / 8, te_s / 8]
-                cfilter = [-1, 1, None, -1, 1, None, -1]
+                cfilter = [-1, 1, 1, -1, 1, 1, -1]
             else:
                 # PRESS localisation with the MEGA-PRESS timing (MEGA-PRESS,
                 # HERMES, HERCULES): 90 - 180 - edit - 180 - edit - ADC.
                 rf = [exc, ref, edit, ref, edit]
                 taus = [f * te_s for f in self._MEGA_TAU_FRACTIONS]
-                cfilter = [-1, 1, None, -1, None]
-            # No coherence filter after an editing pulse: it is selective, so
-            # the coherence order of the untouched spins must survive.
+                cfilter = [-1, 1, 1, -1, -1]
+            # After an editing pulse the filter keeps the order the pulse found: the
+            # untouched spins pass, what the pulse itself tips or refocuses does not
+            # (the crusher gradients of the scanner's sequence).
             seq_def.update({
                 'RF': rf,
                 'delays': self._delays_from_taus(taus, rf),

@@ -1003,7 +1003,10 @@ def fsl_sequences(path: str, params: dict) -> dict:
                            'amp': np.abs(wave).tolist(), 'phase': np.angle(wave).tolist(),
                            'grad': g})
             if r.role == 'edit':
-                cfilter.append(None)
+                # the order the pulse found: untouched spins pass, and nothing it tips or
+                # refocuses does (crushed on the scanner). Without a filter that part came
+                # through wherever the next refocusing pulse did not act (slab edges and beyond)
+                cfilter.append(cfilter[-1])
             elif r.role == 'exc':
                 cfilter.append([1, 0, -1][i] if steam else (1 if left % 2 else -1))
             else:

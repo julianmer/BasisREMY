@@ -229,15 +229,15 @@ class TestFSLMRSBackend:
             f = (ppm - 4.65) * 3.0 * 42.577
             assert np.min(np.abs(peaks - f)) < 5.0
 
-    def test_edited_json_leaves_no_filter_after_editing_pulses(self, basisremy):
+    def test_edited_json_keeps_the_order_across_editing_pulses(self, basisremy):
         params = {'Sequence': 'MEGA-PRESS', 'TE': 68, 'Bandwidth': 2000,
                   'Samples': 2048, 'Bfield': 3.0}
         seq = basisremy.backend._generate_sequence_json(params, (1.9,))
-        assert seq['CoherenceFilter'] == [-1, 1, None, -1, None]
+        assert seq['CoherenceFilter'] == [-1, 1, 1, -1, -1]
         assert len(seq['RF'][2]['amp']) == 400 and len(seq['RF'][4]['amp']) == 400
         params['Sequence'] = 'MEGA-sLASER'
         seq = basisremy.backend._generate_sequence_json(params, (1.9,))
-        assert seq['CoherenceFilter'] == [-1, 1, None, -1, 1, None, -1]
+        assert seq['CoherenceFilter'] == [-1, 1, 1, -1, 1, 1, -1]
 
     def test_edit_pulse_too_long_for_te_is_refused(self, basisremy):
         params = {'Sequence': 'MEGA-PRESS', 'TE': 20, 'Bandwidth': 2000,
