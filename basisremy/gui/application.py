@@ -652,7 +652,19 @@ class BasisREMYApp:
             ).props("flat round dense").classes("br-muted shrink-0")
 
     def _clear_file(self) -> None:
+        if self._sim_thread is not None and self._sim_thread.is_alive():
+            ui.notify("A simulation is still running — open Parameters to "
+                      "cancel it first.", type="warning")
+            return
         self.selected_file = None
+        if self.BasisREMY._last_mrsinmrs is not None:
+            # the removed scan's values must not stay on the sheet as if they were entered
+            self.BasisREMY._last_mrsinmrs = None
+            self.BasisREMY.reset_backend_params()
+            self._user_set, self._want = set(), {}
+            if self.seq_file:
+                self._apply_sequence_file()        # the sequence file stays
+            self._build_tab2()
         if not self.seq_file:
             self.process_button.disable()
         self._render_data_body()
