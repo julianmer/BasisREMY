@@ -280,6 +280,21 @@ class SpantBackend(Backend):
         return job
 
     # ------------------------------------------------------------ simulation
+    # spant's seq_press_2d_shaped plays each refocusing pulse at 10 carrier positions over
+    # 14 ppm (xy_pulse_ppm = seq(-4, 10, length.out = 10)) and returns the plain mean
+    _SHAPED_PPM, _SHAPED_POINTS = 14.0, 10
+
+    def _slab_norm(self, job):
+        """Factor from spant's mean over its carrier positions to the mean over the slab."""
+        from basisremy.core.pulse_library import bandwidth_hz
+        from basisremy.core.sequence_view import read_pulse
+        bw = bandwidth_hz(read_pulse(job['pulse_file'], 'ref'), job['pulse_dur_s'] * 1e3)
+        span = self._SHAPED_PPM * job['ft_hz'] / 1e6
+        if not 0 < bw < span:
+            return 1.0
+        n = self._SHAPED_POINTS
+        return (span / bw * n / (n - 1)) ** 2      # two refocusing pulses
+
     @staticmethod
     def _fid(entry):
         # spant's signals rotate in the opposite sense to FID-A's (and to the
@@ -315,6 +330,8 @@ class SpantBackend(Backend):
                     basis[f'{metab} (ON)'] = on
                     basis[f'{metab} (OFF)'] = off
                     basis[f'{metab} (DIFF)'] = on - off
+                elif job['sequence'] == 'press_shaped':
+                    basis[metab] = self._fid(entry) * self._slab_norm(job)
                 else:
                     basis[metab] = self._fid(entry)
                 print(f"  ✓ {metab} simulated (spant {result.get('spant_version', '')})")

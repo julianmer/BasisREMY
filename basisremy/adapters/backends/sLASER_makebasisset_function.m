@@ -110,6 +110,11 @@ function METABS = sLASER_makebasisset_function(curfolder, pathtofida, system, se
         % Apply frequency shift
         out.fids = out.fids .* exp(-(1i * 2 * pi * freqShift_hz) .* ref.t).';
 
+        % run_mysLASERShaped_fast scales the grid mean by fov / thk (FID-A's voxRatio): with
+        % the grid step fov/(n-1) that is the mean over the slab, as on the other engines
+        if fovX > thkX; out.fids = out.fids * nX / (nX - 1); end
+        if fovY > thkY; out.fids = out.fids * nY / (nY - 1); end
+
         % No 0 ppm reference singlet added (jbss's LCModel workflow adds one): a basis function
         % holds the metabolite only, as on every other engine (Julian, 2 Dec 2026)
 

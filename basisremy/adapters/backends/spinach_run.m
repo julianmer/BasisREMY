@@ -73,6 +73,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
             opt.RF = load_pulse(pulse_path, opt.kind);
             [opt.RF, opt.Gx, opt.Gy] = pulse_gradients(opt.RF, opt.tp, thkX, thkY, false);
             [opt.x, opt.y] = spatial_grid(fovX, fovY, nX, nY);
+            opt.norm = slab_norm(fovX, thkX, numel(opt.x)) * slab_norm(fovY, thkY, numel(opt.y));
             opt.phase = 90;
         case 'semilaser_shaped'
             [n, sw, Bfield, lw, opt.te, pulse_path, opt.tp, thkX, thkY, ...
@@ -80,6 +81,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
             opt.RF = load_pulse(pulse_path, opt.kind);
             [opt.RF, opt.Gx, opt.Gy, opt.RFy] = pulse_gradients(opt.RF, opt.tp, thkX, thkY, true);
             [opt.x, opt.y] = spatial_grid(fovX, fovY, nX, nY);
+            opt.norm = slab_norm(fovX, thkX, numel(opt.x)) * slab_norm(fovY, thkY, numel(opt.y));
             opt.phase = 0;
         otherwise
             error('spinach_run: unknown kind "%s"', kind);
@@ -209,7 +211,7 @@ function fid = simulate_part(part, opt, n, sw, Bfield)
                 rho = delay(rho, op.H, d2 / 2000);
                 fid = fid + readout(rho, op, n, sw, nsp);
             end
-            fid = fid / (numel(opt.x) * numel(opt.y));
+            fid = fid / (numel(opt.x) * numel(opt.y)) * opt.norm;
             cleanup_scratch(scratch);
             return
         case 'semilaser_shaped'
@@ -242,7 +244,7 @@ function fid = simulate_part(part, opt, n, sw, Bfield)
                 rho = delay(rho, op.H, tau1);
                 fid = fid + readout(rho, op, n, sw, nsp);
             end
-            fid = fid / (numel(opt.x) * numel(opt.y));
+            fid = fid / (numel(opt.x) * numel(opt.y)) * opt.norm;
             cleanup_scratch(scratch);
             return
     end
@@ -339,6 +341,16 @@ function [x, y] = spatial_grid(fovX, fovY, nX, nY)
     y = linspace(-fovY/2, fovY/2, nY);
 end
 
+
+function s = slab_norm(fov, thk, npts)
+    % the mean over linspace(-fov/2, fov/2, npts) as the mean over the slab (as fida_run.m):
+    % the plain mean made the amplitude follow the simulated extent
+    if fov <= thk || npts < 2
+        s = 1;
+    else
+        s = (fov / thk) * npts / (npts - 1);
+    end
+end
 
 function rho = pulse(rho, L, angle)
     P = expm(-1i * angle * L);

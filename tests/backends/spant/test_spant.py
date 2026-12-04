@@ -156,6 +156,27 @@ class TestJob:
                                   'Flip Angle': 180}, 'naa')
         assert job['pulse_format'] == 'pta' and job['pulse_dur_s'] == pytest.approx(0.005)
 
+    def test_press_shaped_is_normalised_to_the_slab(self, backend, tmp_path, monkeypatch):
+        """spant returns the mean over 10 carrier positions across 14 ppm; the result is taken
+        to the mean over the slab of each of the two pulses (measured 4 Dec 2026: shaped PRESS
+        was 0.29 x the ideal-pulse level)."""
+        from basisremy.core.pulse_library import bandwidth_hz, make_standard, resolve_pulse
+        monkeypatch.setattr(spant_manager, 'preferred_runtime', lambda: 'local')
+        monkeypatch.setattr(spant_manager, 'ensure_runtime', lambda runtime: 'stub')
+        monkeypatch.setattr(spant_manager, 'run_worker', lambda job, runtime=None: {
+            'basis': {m: {'re': [1.0, 0.0], 'im': [0.0, 0.0]} for m in job['metabolites']}})
+        params = {**_BASE, 'Sequence': 'PRESS shaped', 'RefTp': 5.0, 'Flip Angle': 180,
+                  'Path to Pulse': resolve_pulse('standard:sinc-ref', str(tmp_path))}
+        bw = bandwidth_hz(make_standard('sinc-ref'), 5.0)
+        span = 14 * 42.577 * 3.0
+        fid = backend.run_simulation(params)['naa']
+        assert fid[0].real == pytest.approx((span / bw * 10 / 9) ** 2, rel=1e-3)
+        assert 2.0 < fid[0].real < 4.0
+        # a pulse wider than the 14 ppm spant covers: nothing to normalise by
+        assert backend.run_simulation({**params, 'RefTp': 0.5})['naa'][0].real == 1.0
+        # ideal pulses are untouched
+        assert backend.run_simulation({**_BASE, 'Sequence': 'PRESS'})['naa'][0].real == 1.0
+
     def test_pulse_acquire_needs_no_te(self, backend):
         job = backend._build_job({**_BASE, 'Sequence': 'Pulse-acquire', 'TE': None}, 'naa')
         assert job['sequence'] == 'pulse_acquire' and 'te_s' not in job

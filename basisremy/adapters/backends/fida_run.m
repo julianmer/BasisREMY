@@ -117,7 +117,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     accumFid = accumFid + out.fids(:);
                 end
             end
-            accumFid = accumFid / (nX * nY);
+            accumFid = accumFid / (nX * nY) * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -202,7 +202,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     accumFid = accumFid + out.fids(:);
                 end
             end
-            accumFid = accumFid / (nX * nY);
+            accumFid = accumFid / (nX * nY) * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -249,7 +249,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (nX * nY);
+            accumFid = accumFid / (nX * nY) * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -287,7 +287,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     accumFid = accumFid + posFid;
                 end
             end
-            accumFid = accumFid / npos;
+            accumFid = accumFid / npos * slab_norm(fov, thk, npos);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -455,7 +455,8 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (nX * nY * 4);
+            accumFid = accumFid / (nX * nY * 4) ...
+                       * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -519,7 +520,8 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (nX * nY * 4);
+            accumFid = accumFid / (nX * nY * 4) ...
+                       * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -570,6 +572,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
             y = linspace(-fovY/2, fovY/2, nY);
             accumFid = megapress_shaped_fast(n, sw, Bfield, lw, taus, sys, ...
                            editRFshift, editTp, refRF, refTp, Gx, Gy, x, y);
+            accumFid = accumFid * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -637,7 +640,8 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (npos * numel(editPhCyc1) * numel(editPhCyc2));
+            accumFid = accumFid / (npos * numel(editPhCyc1) * numel(editPhCyc2)) ...
+                       * slab_norm(fov, thk, npos);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -816,4 +820,16 @@ function fid = megapress_shaped_fast(n, sw, Bfield, lw, taus, sys, editRF, editT
     d = sim_evolve(d, H, delays(5) / 1000);
     out = sim_readout(d, H, n, sw, lw, 90);
     fid = out.fids(:) / (numel(x) * numel(y));
+end
+
+function s = slab_norm(fov, thk, npts)
+% Turns the mean over linspace(-fov/2, fov/2, npts) into the mean over the slab:
+% the sum times the grid step fov/(npts-1), over thk. The plain mean made every
+% amplitude follow the simulated extent (slab / extent of the ideal-pulse level).
+% A grid inside the slab is the slab's mean already.
+    if fov <= thk || npts < 2
+        s = 1;
+    else
+        s = (fov / thk) * npts / (npts - 1);
+    end
 end

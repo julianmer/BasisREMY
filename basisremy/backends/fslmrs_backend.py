@@ -946,6 +946,9 @@ class FSLMRSBackend(Backend):
                 fid = sub_fid if fid is None else fid + sub_fid
             # the FID is referenced to the sequence's centralShift; plots and exports take 4.65
             # ppm (a template / custom JSON at 0.0 put NAA at 6.66 ppm): relabel, the pulses stay
+            if fid is not None:
+                # a .seq design: the mean over the slabs, not over the simulated extent
+                fid = fid * float(seq_params.get('slabNorm', 1.0))
             shift = 4.65 - float(seq_params.get('centralShift', 4.65))
             if fid is not None and shift:
                 t = np.arange(fid.size) / float(seq_params['Rx_SW'])

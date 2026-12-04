@@ -4,7 +4,7 @@ function [fid_re, fid_im] = megapress_shaped_full(metab, n, sw, Bfield, lw, taus
 % Reference for fida_run.m's 'megapress_shaped' kind: FID-A's sim_megapress_shaped chain run
 % at every grid point, one after the other, with the coherence-order filters fida_run.m uses
 % (order -1 after the excitation, inverted by a refocusing pulse, kept by an editing pulse),
-% averaged over the grid and referenced to 4.65 ppm as fida_run.m does. editPh [deg] is added
+% averaged over the slab and referenced to 4.65 ppm as fida_run.m does. editPh [deg] is added
 % to both editing pulses: the result must not depend on it. Conventional (not
 % gradient-modulated) pulses only.
     S = load('metabolites/spinSystems.mat');
@@ -44,7 +44,7 @@ function [fid_re, fid_im] = megapress_shaped_full(metab, n, sw, Bfield, lw, taus
             accumFid = accumFid + out.fids(:);
         end
     end
-    accumFid = accumFid / (nX * nY);
+    accumFid = accumFid / (nX * nY) * (fovX / thkX) * nX / (nX - 1) * (fovY / thkY) * nY / (nY - 1);
     t = (0:numel(accumFid)-1)' / sw;
     fid = accumFid .* exp(-1i * 2 * pi * (4.65 - 3) * Bfield * 42.577 * t);
     fid_re = real(fid); fid_im = imag(fid);

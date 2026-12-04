@@ -494,3 +494,19 @@ def test_fida_mega_follows_the_design_timing(br, tmp_path):
     assert b.mega_taus(68.0) == pytest.approx([5.0, 17.0, 17.0, 17.0, 12.0])   # blank: FID-A's own
     with pytest.raises(ValueError, match='Tau 1'):
         b.mega_taus(68.0, 40.0)
+
+
+def test_fsl_translation_normalises_to_the_slab(tmp_path):
+    """denmatsim returns the mean over each simulated axis, twice the slab wide: a shaped
+    excitation alone halved the basis against the engines that take it ideal."""
+    params = {'TE': 35, 'Bandwidth': 2000, 'Samples': 2048, 'Bfield': 3.0, 'Spatial Points': 20}
+    d = sd.recommend('PRESS', 35.0, {**_SHEET, 'Bfield': 3.0})
+    ideal = sd.fsl_sequences(sd.write_seq(d, str(tmp_path / 'i.seq')), params)[None]
+    assert 'slabNorm' not in ideal
+    d.pulses['ref'] = {'source': 'standard:sinc-ref', 'dur': 5.0}
+    two = sd.fsl_sequences(sd.write_seq(d, str(tmp_path / 'r.seq')), params)[None]
+    assert two['slabNorm'] == pytest.approx((2 * 20 / 19) ** 2)
+    d.pulses['exc'] = {'source': 'standard:sinc-exc', 'dur': 2.0}
+    three = sd.fsl_sequences(sd.write_seq(d, str(tmp_path / 'e.seq')), params)[None]
+    assert three['slabNorm'] == pytest.approx((2 * 20 / 19) ** 3)
+
