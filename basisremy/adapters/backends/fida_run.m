@@ -526,10 +526,9 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
             cf_mhz = Bfield * 42.577;
 
         % ----- MEGA-PRESS, fully shaped (refocusing + editing) -------------
-        %   sim_megapress_shaped's chain: edit phase cycle [0,90]x[0,90,180,270]
-        %   summed, refoc cycle [0,90]x[0,90] combined with signs, averaged
-        %   over the spatial grid; computed by megapress_shaped_fast (below),
-        %   which gives the same sum as the 32 x nX x nY full runs.
+        %   sim_megapress_shaped's chain with coherence-order filters in place of
+        %   its phase cycle, averaged over the spatial grid: megapress_shaped_fast
+        %   (below).
         %   args: n, sw, Bfield, lw, t1..t5 [ms], edit_path, editTp,
         %         editOnFreq, editOffFreq, refoc_path, refTp,
         %         thkX, thkY, fovX, fovY, nX, nY, centreFreq, edit_on_flag
@@ -774,12 +773,17 @@ end
 function fid = megapress_shaped_fast(n, sw, Bfield, lw, taus, sys, editRF, editTp, ...
                                      refRF, refTp, Gx, Gy, x, y)
 % FID-A's sim_megapress_shaped chain (excite, refocus at x, edit, refocus at y,
-% edit, readout; 3 ppm frame) with run_simMegaPressShaped.m's phase cycle, averaged
-% over the x-y grid. Every step is linear in the density matrix, so the matrices
-% are summed over x after the first refocusing pulse and over y after the second,
-% and the position-independent steps run once on each sum (Zhang et al. 2017, as in
-% FID-A's run_simMegaPressShaped_fast.m, Near, McGill 2018; BSD 3-Clause). Same sum
-% as the 32 x nX x nY full runs: 2nX + 8nY refocusing and 36 editing pulses.
+% edit, readout; 3 ppm frame) averaged over the x-y grid, with coherence-order
+% filters in place of run_simMegaPressShaped.m's phase cycle: order -1 after the
+% excitation, inverted by each refocusing pulse, kept by each editing pulse (what
+% the scanner's crusher gradients select). The phase cycle ([0,90] on the first
+% editing pulse and on each refocusing pulse) passed orders +-1 as well, and with
+% them a signal that follows the editing pulse's phase (15-19 % of the wanted ON
+% signal with a 15 ms sinc-Gaussian, 4 Dec 2026). Every step is linear in the
+% density matrix, so the matrices are summed over x after the first refocusing
+% pulse and over y after the second (Zhang et al. 2017, as in FID-A's
+% run_simMegaPressShaped_fast.m, Near, McGill 2018; BSD 3-Clause): nX + nY
+% refocusing and 2 editing pulses.
     for k = 1:length(sys); sys(k).shifts = sys(k).shifts - 3; end
     [H, d0] = sim_Hamiltonian(sys, Bfield);
     delays = [taus(1) - refTp/2, taus(2) - (refTp + editTp)/2, ...
@@ -789,34 +793,27 @@ function fid = megapress_shaped_fast(n, sw, Bfield, lw, taus, sys, editRF, editT
         error('fida_run/megapress_shaped: these taus are too short: %s', ...
               num2str(find(delays < 0)));
     end
-    editPh1 = [0 90]; editPh2 = [0 90 180 270]; refPh = [0 90];
     d0 = sim_excite(d0, H, 'x');
+    d0 = sim_COF(H, d0, -1);
     d0 = sim_evolve(d0, H, delays(1) / 1000);
-    fid = 0;
-    for RP1 = 1:2
-        dx = [];
-        for ix = 1:numel(x)
-            dx = sim_dAdd(dx, sim_shapedRF(d0, H, refRF, refTp, 180, 90 + refPh(RP1), x(ix), Gx));
-        end
-        dx = sim_evolve(dx, H, delays(2) / 1000);
-        for EP1 = 1:2
-            d1 = sim_shapedRF(dx, H, editRF, editTp, 180, 90 + editPh1(EP1));
-            d1 = sim_evolve(d1, H, delays(3) / 1000);
-            for RP2 = 1:2
-                dy = [];
-                for iy = 1:numel(y)
-                    dy = sim_dAdd(dy, sim_shapedRF(d1, H, refRF, refTp, 180, 90 + refPh(RP2), y(iy), Gy));
-                end
-                dy = sim_evolve(dy, H, delays(4) / 1000);
-                sgn = 1 - 2 * xor(RP1 == 2, RP2 == 2);   % subtract when exactly one refoc is at 90
-                for EP2 = 1:4
-                    d2 = sim_shapedRF(dy, H, editRF, editTp, 180, 90 + editPh2(EP2));
-                    d2 = sim_evolve(d2, H, delays(5) / 1000);
-                    out = sim_readout(d2, H, n, sw, lw, 90);
-                    fid = fid + sgn * out.fids(:);
-                end
-            end
-        end
+    d = [];
+    for ix = 1:numel(x)
+        d = sim_dAdd(d, sim_shapedRF(d0, H, refRF, refTp, 180, 90, x(ix), Gx));
     end
-    fid = fid / (numel(x) * numel(y) * 2 * 4 * 4);
+    d = sim_COF(H, d, 1);
+    d = sim_evolve(d, H, delays(2) / 1000);
+    d = sim_shapedRF(d, H, editRF, editTp, 180, 90);
+    d = sim_COF(H, d, 1);
+    d1 = sim_evolve(d, H, delays(3) / 1000);
+    d = [];
+    for iy = 1:numel(y)
+        d = sim_dAdd(d, sim_shapedRF(d1, H, refRF, refTp, 180, 90, y(iy), Gy));
+    end
+    d = sim_COF(H, d, -1);
+    d = sim_evolve(d, H, delays(4) / 1000);
+    d = sim_shapedRF(d, H, editRF, editTp, 180, 90);
+    d = sim_COF(H, d, -1);
+    d = sim_evolve(d, H, delays(5) / 1000);
+    out = sim_readout(d, H, n, sw, lw, 90);
+    fid = out.fids(:) / (numel(x) * numel(y));
 end
