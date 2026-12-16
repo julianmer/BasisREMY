@@ -270,18 +270,44 @@ async def test_a_deleted_picker_does_not_block_the_others(user: User) -> None:
 
 def test_replacing_a_folder_export_touches_only_its_files(tmp_path) -> None:
     """Export into a folder with an earlier export left the old metabolite files there (FSL-MRS
-    reads every .json in it); replacing removes those and the sidecar, nothing else."""
+    reads every .json in it); replacing removes the files its sidecar names and the sidecar,
+    nothing else (every file of the format's extension used to go: notes.txt, a MATLAB .mat)."""
+    import json
     from basisremy.gui.export_dialog import _old_basis_files
-    for name in ('NAA.json', 'GABA.json', 'basis_sidecar.json', 'notes.docx', 'README'):
-        (tmp_path / name).write_text('x')
-    (tmp_path / 'sub').mkdir()
-    (tmp_path / 'sub' / 'Cr.json').write_text('x')
-    got = {os.path.basename(p) for p in _old_basis_files(str(tmp_path), 'fsl_json')}
-    assert got == {'NAA.json', 'GABA.json', 'basis_sidecar.json'}
-    (tmp_path / 'NAA').write_text('0.5 0.1\n0.4 0.2\n')      # SpinWizard: extension-less FIDs
-    got = {os.path.basename(p) for p in _old_basis_files(str(tmp_path), 'spinwizard')}
-    assert got == {'NAA', 'basis_sidecar.json'}              # not the README
-    assert _old_basis_files(str(tmp_path / 'none'), 'fsl_json') == []
+
+    def sidecar(path, fmt, names):
+        path.write_text(json.dumps({'export_format': fmt, 'metabolites': names}))
+
+    old = tmp_path / 'jmrui'
+    (old / 'sub').mkdir(parents=True)
+    for name in ('NAA.txt', 'GABA (DIFF).txt', 'notes.txt', 'README', 'sub/Cr.txt'):
+        (old / name).write_text('x')
+    (tmp_path / 'secret.txt').write_text('x')
+    sidecar(old / 'basis_sidecar.json', 'jmrui_txt', ['NAA', 'GABA (DIFF)', 'Cr', '../secret'])
+    got = _old_basis_files(str(old) + os.sep)
+    assert [os.path.relpath(p, tmp_path) for p in got] == [
+        os.path.join('jmrui', n) for n in ('GABA (DIFF).txt', 'NAA.txt', 'basis_sidecar.json')]
+
+    fsl = tmp_path / 'fsl'                                   # FSL-MRS: the sidecar is beside
+    fsl.mkdir()
+    for name in ('NAA.json', 'mine.json'):
+        (fsl / name).write_text('{}')
+    sidecar(tmp_path / 'fsl_sidecar.json', 'fsl_json', ['NAA'])
+    assert {os.path.basename(p) for p in _old_basis_files(str(fsl))} == {'NAA.json', 'fsl_sidecar.json'}
+
+    spin = tmp_path / 'spin'                                 # SpinWizard: extension-less FIDs
+    spin.mkdir()
+    for name in ('NAA', 'README'):
+        (spin / name).write_text('0.5 0.1\n')
+    sidecar(spin / 'basis_sidecar.json', 'spinwizard', ['NAA'])
+    assert {os.path.basename(p) for p in _old_basis_files(str(spin))} == {'NAA', 'basis_sidecar.json'}
+
+    plain = tmp_path / 'plain'                               # no sidecar: not an export's folder
+    plain.mkdir()
+    (plain / 'data.mat').write_text('x')
+    sidecar(tmp_path / 'plain_sidecar.json', 'lcmodel_basis', ['data'])   # of plain.basis
+    assert _old_basis_files(str(plain)) == []
+    assert _old_basis_files(str(tmp_path / 'none')) == []
 
 
 def test_removing_a_design_clears_it_from_every_engine(tmp_path) -> None:

@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import os
+import json
 import re
 import traceback
 
@@ -38,43 +39,36 @@ from basisremy.gui.ui_state import get_state, set_state
 _ACCENT = "var(--br-primary)"
 
 
-# the files each folder format writes ('' = no extension: SpinWizard), so that replacing an
-# earlier export removes only those (a folder picked by mistake keeps everything else)
-_FOLDER_FILES = {'lcmodel_raw': ('.raw',), 'jmrui_txt': ('.txt',), 'fsl_json': ('.json',),
-                 'fida_mat': ('.mat',), 'marss_mat': ('.mat',), 'mrscloud_mat': ('.mat',),
-                 'spinwizard': ('',)}
+# the extension of the files each folder format writes ('' = none: SpinWizard)
+_FOLDER_FILES = {'lcmodel_raw': '.raw', 'jmrui_txt': '.txt', 'fsl_json': '.json',
+                 'fida_mat': '.mat', 'marss_mat': '.mat', 'mrscloud_mat': '.mat',
+                 'spinwizard': ''}
 
 
-def _old_basis_files(folder: str, fmt: str) -> list[str]:
-    """Files in ``folder`` that an export of ``fmt`` writes, and its sidecar: what is left of an
-    earlier export there (FSL-MRS reads every .json in the folder as a basis function)."""
-    exts = _FOLDER_FILES.get(fmt, ())
-    if not os.path.isdir(folder):
-        return []
-
-    def written(path, name):
-        ext = os.path.splitext(name)[1].lower()
-        if name == 'basis_sidecar.json' or (ext and ext in exts):
-            return True
-        if ext or '' not in exts:
-            return False
-        try:                    # extension-less: only SpinWizard's two-column FIDs, not a README
-            with open(path, errors='strict') as f:
-                first = f.readline().split()
-            return len(first) == 2 and all(_is_number(v) for v in first)
-        except (OSError, UnicodeDecodeError):
-            return False
-
-    return [os.path.join(folder, n) for n in sorted(os.listdir(folder))
-            if os.path.isfile(os.path.join(folder, n)) and written(os.path.join(folder, n), n)]
-
-
-def _is_number(text: str) -> bool:
-    try:
-        float(text)
-        return True
-    except ValueError:
-        return False
+def _old_basis_files(folder: str) -> list[str]:
+    """What an earlier export left in ``folder``: the files its sidecar names, then the sidecar
+    (FSL-MRS reads every .json in the folder as a basis function). Only those: the folder's other
+    files of that extension (notes.txt, a MATLAB .mat) are not an export's (they used to be
+    removed with it). A folder without a sidecar is left as it is."""
+    folder = os.path.normpath(folder)
+    beside = folder + '_sidecar.json'                          # FSL-MRS: beside its folder
+    files, sidecars = [], []
+    for side in (os.path.join(folder, 'basis_sidecar.json'), beside):
+        try:
+            with open(side) as f:
+                info = json.load(f)
+            fmt, names = info.get('export_format'), info.get('metabolites') or []
+        except (OSError, ValueError, AttributeError):
+            continue
+        if fmt not in _FOLDER_FILES or (side == beside and fmt != 'fsl_json'):
+            continue                                           # beside: a single file's sidecar
+        found = [os.path.join(folder, str(n) + _FOLDER_FILES[fmt]) for n in names
+                 if os.path.basename(str(n)) == str(n)]        # a name, never a path
+        found = [f for f in found if os.path.isfile(f)]
+        if found:
+            files += found
+            sidecars.append(side)
+    return sorted(set(files)) + sidecars
 
 
 def _with_extension(path: str, ext: str) -> str:
@@ -253,13 +247,12 @@ def open_export_dialog(basis: dict, params: dict) -> None:
             if existing and not await confirm_overwrite(existing[0]):
                 return
             # a folder that holds an earlier export: its files would mix with the new ones
-            old = [f for p in targets if not ext for f in _old_basis_files(p, fmt)]
+            old = [f for p in targets if not ext for f in _old_basis_files(p)]
             if old:
                 where = os.path.basename(os.path.dirname(old[0]))
                 if not await confirm_overwrite(
                         old[0], f"“{where}” already holds {len(old)} file(s) of an earlier "
-                                f"{FORMAT_LABELS[fmt]} export. Replace them? Other files in "
-                                f"it are kept.", "Replace"):
+                                f"export. Replace them? Other files in it are kept.", "Replace"):
                     return
                 for f in old:
                     os.remove(f)
