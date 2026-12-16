@@ -210,3 +210,14 @@ def test_fida_mega_first_echo_is_recommended():
     rec = ss.recommended(br.backend, 'MEGA-PRESS')
     assert rec['Tau 1'][0] == pytest.approx(13.1)
 
+
+@pytest.mark.parametrize('te', [68.0, 80.0])
+def test_fida_mega_blank_first_echo_is_the_recommended_one(te):
+    """A run without the sheet (blank 'Tau 1') played FID-A's 10 ms at TE 68 while the sheet
+    fills in 13.1 ms: one file, two basis sets."""
+    br = BasisREMY('FidaMegaPressShaped')
+    br.backend.mandatory_params['TE'] = te
+    rec = ss.recommended(br.backend, 'MEGA-PRESS')['Tau 1'][0]
+    assert br.backend.mega_taus(te) == br.backend.mega_taus(te, rec)
+    assert br.backend.mega_taus(te, '') == br.backend.mega_taus(te, rec)
+

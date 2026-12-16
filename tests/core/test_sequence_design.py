@@ -491,7 +491,7 @@ def test_fida_mega_follows_the_design_timing(br, tmp_path):
     centres = np.cumsum(b.mega_taus(68.0, te1))
     assert centres[:4] == pytest.approx([e['centre'] for e in sd.events(back)][1:], abs=1e-3)
     assert centres[4] == pytest.approx(68.0)
-    assert b.mega_taus(68.0) == pytest.approx([5.0, 17.0, 17.0, 17.0, 12.0])   # blank: FID-A's own
+    assert b.mega_taus(68.0, 10.0) == pytest.approx([5.0, 17.0, 17.0, 17.0, 12.0])   # FID-A's own
     with pytest.raises(ValueError, match='Tau 1'):
         b.mega_taus(68.0, 40.0)
 

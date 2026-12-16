@@ -627,10 +627,11 @@ class FidaMegaPressShaped(FidaBackend):
     _TE68_TAUS = (5.0, 17.0, 17.0, 17.0, 12.0)
 
     def mega_taus(self, te, tau1=None):
-        """The five spacings [ms] for echo time ``te``: first echo ``tau1`` (blank: FID-A's
-        own, 10 ms at TE 68), editing pulses TE/4 either side of the second refocusing pulse."""
+        """The five spacings [ms] for echo time ``te``: first echo ``tau1`` (blank: 13.1 ms at
+        TE 68, Saleh et al. 2019, what the sheet recommends: a run without the sheet took FID-A's
+        10 ms), editing pulses TE/4 either side of the second refocusing pulse."""
         te = float(te)
-        te1 = te * 10.0 / 68.0 if tau1 in (None, '') else float(tau1)
+        te1 = round(13.1 * te / 68.0, 3) if tau1 in (None, '') else float(tau1)
         if not 0 < te1 < te / 2:
             raise ValueError(f"{self.name}: 'Tau 1' (first echo, {te1:g} ms) must be below TE/2 "
                              f"({te / 2:g} ms): the second editing pulse comes TE/4 after the "
@@ -648,7 +649,7 @@ class FidaMegaPressShaped(FidaBackend):
         self.mandatory_params = {
             'Samples':   None, 'Bandwidth': None, 'Bfield': None,
             'Linewidth': 1.0,  'TE':        None,   # 68 ms is the standard
-            'Tau 1':     None,                      # ms, first echo; blank: 10 ms at TE 68
+            'Tau 1':     None,                      # ms, first echo; blank: 13.1 ms at TE 68
             'Edit Pulse Path': 'standard:sincgauss-edit-20ms',   # open pulses until vendor
             'Edit Tp':         20.0,                         # files are picked
             'Edit On':         1.9,                 # ppm (GABA); 4.56 for GSH
