@@ -249,7 +249,9 @@ class SpantBackend(Backend):
             fmt = 'pta' if ext == '.pta' else 'bruker' if ext in ('.exc', '.inv', '.rfc') else 'ascii'
             job.update(pulse_file=os.path.abspath(str(pulse)), pulse_format=fmt,
                        pulse_dur_s=self._num(params, 'RefTp', 'pulse duration in ms') / 1e3,
-                       refoc_flip_deg=float(params.get('Flip Angle') or 180.0))
+                       refoc_flip_deg=float(params.get('Flip Angle') or 180.0),
+                       xy_pulse_ppm=np.linspace(*self._SHAPED_RANGE,
+                                                self._SHAPED_POINTS).tolist())
         elif key == 'steam':
             job.update(te_s=te / 1e3,
                        tm_s=self._num(params, 'TM', 'mixing time in ms') / 1e3,
@@ -280,20 +282,31 @@ class SpantBackend(Backend):
         return job
 
     # ------------------------------------------------------------ simulation
-    # spant's seq_press_2d_shaped plays each refocusing pulse at 10 carrier positions over
-    # 14 ppm (xy_pulse_ppm = seq(-4, 10, length.out = 10)) and returns the plain mean
-    _SHAPED_PPM, _SHAPED_POINTS = 14.0, 10
+    # spant's seq_press_2d_shaped plays each refocusing pulse at carrier positions xy_pulse_ppm
+    # (its own: 10 from -4 to 10 ppm) and returns the plain mean. 40 here: 10 are 199 Hz apart
+    # at 3 T, and the level followed where each metabolite's slab (1.1-1.3 kHz) fell between
+    # them (+-2 % per pulse, 9 % between metabolites; 40: within 0.5 %; 19 Dec 2026)
+    _SHAPED_RANGE, _SHAPED_POINTS = (-4.0, 10.0), 40
 
     def _slab_norm(self, job):
         """Factor from spant's mean over its carrier positions to the mean over the slab."""
         from basisremy.core.pulse_library import bandwidth_hz
         from basisremy.core.sequence_view import read_pulse
         bw = bandwidth_hz(read_pulse(job['pulse_file'], 'ref'), job['pulse_dur_s'] * 1e3)
-        span = self._SHAPED_PPM * job['ft_hz'] / 1e6
+        xy = job['xy_pulse_ppm']
+        span = (xy[-1] - xy[0]) * job['ft_hz'] / 1e6
         if not 0 < bw < span:
             return 1.0
-        n = self._SHAPED_POINTS
+        n = len(xy)
         return (span / bw * n / (n - 1)) ** 2      # two refocusing pulses
+
+    @staticmethod
+    def _level(job):
+        """Factor to the other engines' amplitude: spant's signals are half of theirs (Cr peak,
+        ideal PRESS: 842 against 1691 on FID-A and FSL-MRS, 1687 on Vespa; the same on spin
+        echo, sLASER, MEGA-PRESS and pulse-acquire; 19 Dec 2026). Not STEAM: spant doubles its
+        stimulated echo (amp_scale = 2), which is then level with FID-A's and FSL-MRS's."""
+        return 1.0 if job['sequence'] == 'steam' else 2.0
 
     @staticmethod
     def _fid(entry):
@@ -325,15 +338,16 @@ class SpantBackend(Backend):
                 job = self._build_job(params, metab)
                 result = spant_manager.run_worker(job, runtime=runtime)
                 entry = result['basis'][metab]
+                level = self._level(job)
                 if job['sequence'] == 'mega_press':
-                    on, off = self._fid(entry['on']), self._fid(entry['off'])
+                    on, off = level * self._fid(entry['on']), level * self._fid(entry['off'])
                     basis[f'{metab} (ON)'] = on
                     basis[f'{metab} (OFF)'] = off
                     basis[f'{metab} (DIFF)'] = on - off
                 elif job['sequence'] == 'press_shaped':
-                    basis[metab] = self._fid(entry) * self._slab_norm(job)
+                    basis[metab] = level * self._fid(entry) * self._slab_norm(job)
                 else:
-                    basis[metab] = self._fid(entry)
+                    basis[metab] = level * self._fid(entry)
                 print(f"  ✓ {metab} simulated (spant {result.get('spant_version', '')})")
             except Exception as exc:  # noqa: BLE001
                 print(f"  ✗ {metab}: {exc}")
