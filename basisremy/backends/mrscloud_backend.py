@@ -241,7 +241,7 @@ class MRSCloudBackend(Backend):
             'Samples':        None,
             'Bandwidth':      None,
             'TE':             None,
-            'Spatial Points': 41,          # 41 acceptable, 101 ideal (slow)
+            'Spatial Points': 101,         # simMRS.json private.spatial_points (41 is faster)
             'Metabolites':    [k for k, v in self.metabs.items() if v],
         }
 
@@ -252,7 +252,7 @@ class MRSCloudBackend(Backend):
         self._edit_params = {
             'Edit On':        1.9,         # ppm
             'Edit Off':       7.5,         # ppm
-            'Edit Tp':        14,          # ms
+            'Edit Tp':        20,          # ms (simMRS.json private.editTp)
         }
 
         # Vendor pulse file the user must supply when not bundled.
@@ -863,10 +863,10 @@ class MRSCloudBackend(Backend):
         edit_target  = ''   # adapter signature only; MRSCloud has no such input
         edit_on      = float(params.get('Edit On',  1.9))
         edit_off     = float(params.get('Edit Off', 7.5))
-        edit_tp      = float(params.get('Edit Tp',  14))
+        edit_tp      = float(params.get('Edit Tp',  20))
         if design and design.get('edit_tp'):
             edit_tp = design['edit_tp']
-        spatial      = int(float(params.get('Spatial Points', 41)))
+        spatial      = int(float(params.get('Spatial Points', 101)))
         try:
             te = float(params.get('TE'))
         except (TypeError, ValueError):

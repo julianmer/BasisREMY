@@ -104,10 +104,12 @@ class TestJob:
     def backend(self):
         return SpantBackend()
 
-    def test_press_defaults_to_symmetric_echoes(self, backend):
+    def test_press_defaults_to_spants_echoes(self, backend):
         job = backend._build_job({**_BASE, 'Sequence': 'PRESS'}, 'naa')
-        assert job['sequence'] == 'press'
-        assert job['te1_s'] == pytest.approx(0.0175) and job['te2_s'] == pytest.approx(0.0175)
+        assert job['sequence'] == 'press'                    # seq_press_ideal: TE1 10 ms
+        assert job['te1_s'] == pytest.approx(0.010) and job['te2_s'] == pytest.approx(0.025)
+        job = backend._build_job({**_BASE, 'Sequence': 'PRESS', 'Tau 2': 17.5}, 'naa')
+        assert job['te1_s'] == pytest.approx(0.0175)         # one given: the other is the rest
         assert job['ft_hz'] == pytest.approx(42.577e6 * 3.0)
         assert job['fs_hz'] == 2000 and job['n'] == 2048 and job['metabolites'] == ['naa']
 
@@ -164,7 +166,7 @@ class TestJob:
                                   'Path to Pulse': str(pulse), 'RefTp': 5.0,
                                   'Flip Angle': 180}, 'naa')
         assert job['pulse_format'] == 'pta' and job['pulse_dur_s'] == pytest.approx(0.005)
-        assert job['fs_resamp_s'] == 1e-5        # spant's own 100 us: singlets 2 % high
+        assert job['fs_resamp_s'] == 1e-4        # spant's own 100 us, as published
 
     def test_press_shaped_sampling_is_the_users(self, backend, tmp_path):
         from basisremy.core.pulse_library import resolve_pulse
@@ -320,7 +322,8 @@ class TestSpantLive:
         if not (om.check_docker_availability() or om.check_local_octave_availability()):
             pytest.skip("no Octave runtime for the FID-A reference")
         spant = SpantBackend().run_simulation(
-            {**_BASE, 'Sequence': 'PRESS', 'Metabolites': ['naa', 'cr', 'lac', 'glu']})
+            {**_BASE, 'Sequence': 'PRESS', 'Tau 1': 17.5, 'Tau 2': 17.5,
+             'Metabolites': ['naa', 'cr', 'lac', 'glu']})
         br = BasisREMY()
         br.set_backend('FidaIdeal')
         br.backend.initialize_octave(prefer_docker=True)
@@ -330,7 +333,7 @@ class TestSpantLive:
         ppm = np.linspace(-1000, 1000, 2048) / (42.577 * 3.0) + 4.65
         win = (ppm > 0.5) & (ppm < 4.2)
         # Glu (strongly coupled) only agrees because FidaIdeal's PRESS is a
-        # symmetric TE/2 + TE/2 like spant's — it guards that echo split
+        # symmetric TE/2 + TE/2 as given to spant here — it guards that echo split
         for a, b in (('naa', 'NAA'), ('cr', 'Cr'), ('lac', 'Lac'), ('glu', 'Glu')):
             s1 = np.abs(np.fft.fftshift(np.fft.fft(spant[a])))
             s2 = np.abs(np.fft.fftshift(np.fft.fft(fida[b])))

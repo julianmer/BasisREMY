@@ -66,6 +66,7 @@ class SpantBackend(Backend):
     # spant's default timing splits, scaled to the requested TE
     _SLASER_SPLIT_MS = (8.0, 11.0, 9.0)    # seq_slaser_ideal TE1 / TE2 / TE3
     _MEGA_SPLIT_MS = (15.0, 53.0)          # seq_mega_press_ideal TE1 / TE2 (TE 68)
+    _PRESS_TE1_MS = 10.0                   # seq_press_ideal TE1 (TE2 = TE - TE1)
 
     def __init__(self):
         super().__init__()
@@ -87,14 +88,14 @@ class SpantBackend(Backend):
             'Bfield':        None,
             'Center Freq':   None,        # MHz (γ·B0 when blank)
             'TE':            None,
-            'Tau 1':         None,        # PRESS: TE1, blank → TE/2
-            'Tau 2':         None,        # PRESS: TE2, blank → TE/2
+            'Tau 1':         None,        # PRESS: TE1, both blank → spant's 10 ms
+            'Tau 2':         None,        # PRESS: TE2, both blank → TE − 10 ms
             'sLASER TE1':    None,        # sLASER: seq_slaser_ideal TE1/TE2/TE3 [ms],
             'sLASER TE2':    None,        #   TE = TE1 + TE2 + TE3; all blank → spant's
             'sLASER TE3':    None,        #   8 : 11 : 9 split scaled to TE
-            'TM':            10.0,        # STEAM only
+            'TM':            20.0,        # STEAM only (seq_steam_ideal)
             'STEAM Variant': 'Standard',  # STEAM only
-            'Edit On':       1.9,         # MEGA-PRESS only (ppm)
+            'Edit On':       1.89,        # MEGA-PRESS only (ppm, seq_mega_press_ideal)
             'Edit Off':      7.5,
             'Edit Bandwidth (Hz)': 110.0,
             'Path to Pulse': 'standard:sinc-ref',  # PRESS shaped only (open pulse)
@@ -236,7 +237,10 @@ class SpantBackend(Backend):
             return job
         te = self._num(params, 'TE', 'echo time in ms')
         if key in ('press', 'press_shaped'):
-            tau1, tau2 = self.press_split(te, params.get('Tau 1'), params.get('Tau 2'), 'spant')
+            tau1, tau2 = params.get('Tau 1'), params.get('Tau 2')
+            if self._blank(tau1) and self._blank(tau2):
+                tau1 = self._PRESS_TE1_MS
+            tau1, tau2 = self.press_split(te, tau1, tau2, 'spant')
             job.update(te1_s=tau1 / 1e3, te2_s=tau2 / 1e3)
         if key == 'press_shaped':
             pulse = params.get('Path to Pulse')
@@ -308,9 +312,9 @@ class SpantBackend(Backend):
     _CARRIERS_PER_BW = 30
     # spant resamples the pulse to fs_resamp (its own 100 us: 70 points for a 7 ms universal-ref,
     # singlets 1.6-2.5 % above FID-A; 10 us within 0.8 % at 2.3 x the time, 1 us exact at 14 x;
-    # full panel 24 / 56 / 329 s; 21 Dec 2026). Both are the sheet's defaults ('Pulse Step' [us],
-    # 'Carriers per Bandwidth'), recommended there; the user may change them
-    _PULSE_STEP_US = 10.0
+    # full panel 24 / 56 / 329 s; 21 Dec 2026). The default is spant's own, as published; the
+    # user may set a finer 'Pulse Step' [us] on the sheet
+    _PULSE_STEP_US = 100.0
 
     @staticmethod
     def _fid(entry):

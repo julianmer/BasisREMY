@@ -216,13 +216,13 @@ class BasisREMY:
         self._last_mrsinmrs = MRSinMRS
 
     def _cover_slab(self, keep=()):
-        """Set the simulated extent to slab + 1 cm where it still is the engine's default, as
-        the sheet recommends: without the sheet a 4 cm header slab ran on the 3 cm grid."""
+        """Set the simulated extent for the slab where it still is the engine's default, as the
+        sheet recommends: without the sheet a 4 cm header slab ran on the 3 cm grid."""
         from basisremy.core.sequence_setup import grid_extent
         p = self.backend.mandatory_params
         defaults = getattr(self.backend, '_defaults', None) or ({}, {})
         for ax in 'XY':
-            key, extent = f'fov{ax}', grid_extent(p.get(f'thk{ax}'))
+            key, extent = f'fov{ax}', grid_extent(self.backend, p.get(f'thk{ax}'))[0]
             if extent and key in p and key not in keep and p[key] == defaults[0].get(key):
                 p[key] = extent
 

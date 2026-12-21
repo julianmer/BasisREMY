@@ -20,13 +20,18 @@ import re
 import numpy as np
 
 from basisremy.backends.base import Backend
-from basisremy.backends.fida_backends import _DEFAULT_FIDA_METABS, _shaped_params
+from basisremy.backends.fida_backends import FIDA_SCRIPTS, _DEFAULT_FIDA_METABS, _shaped_params
 from basisremy.core.pulse_library import siemens_refocusing
 
 
 class _SpinachRuntime(Backend):
     """Shared plumbing of the Spinach backends: Octave paths, argument checks,
     the per-metabolite run loop. Subclasses set the schema and `_build_args`."""
+
+    def _given(self, params, key):
+        """The sheet's value, else this engine's own default (FID-A's run script's)."""
+        v = params.get(key)
+        return self.mandatory_params.get(key) if v in (None, '') else v
 
     def __init__(self):
         super().__init__()
@@ -142,9 +147,9 @@ class SpinachBackend(_SpinachRuntime):
             'Samples':     None,
             'Bandwidth':   None,
             'Bfield':      None,
-            'Linewidth':   1,
+            'Linewidth':   FIDA_SCRIPTS['ideal']['lw'],    # Spinach publishes none: FID-A's
             'TE':          None,
-            'TM':          10,
+            'TM':          FIDA_SCRIPTS['steam']['tm'],
             'Metabolites': [],
         }
         # TM is only shown for STEAM — rebuild the panel on Sequence changes.
@@ -189,7 +194,7 @@ class SpinachBackend(_SpinachRuntime):
             self._num(params, 'Samples'),
             self._num(params, 'Bandwidth'),
             self._num(params, 'Bfield'),
-            float(params.get('Linewidth') or 1),
+            float(self._given(params, 'Linewidth')),
             self._num(params, 'TE'),
             tm,
         ]
@@ -216,14 +221,14 @@ class SpinachPressShaped(_SpinachRuntime):
                                       params.get('Tau 2'), 'Spinach')
         return ['press_shaped',
                 self._num(params, 'Samples'), self._num(params, 'Bandwidth'),
-                self._num(params, 'Bfield'), float(params.get('Linewidth') or 1.0),
+                self._num(params, 'Bfield'), float(self._given(params, 'Linewidth')),
                 float(tau1), float(tau2), self._stage_pulse(params),
                 self._required(params, 'RefTp'),
-                float(params.get('thkX') or 2.0), float(params.get('thkY') or 2.0),
-                float(params.get('fovX') or 3.0), float(params.get('fovY') or 3.0),
-                int(float(params.get('nX') or 8)), int(float(params.get('nY') or 8)),
+                float(self._given(params, 'thkX')), float(self._given(params, 'thkY')),
+                float(self._given(params, 'fovX')), float(self._given(params, 'fovY')),
+                int(float(self._given(params, 'nX'))), int(float(self._given(params, 'nY'))),
                 float(params.get('Flip Angle') or 180.0),
-                float(params.get('Sim Centre (ppm)') or 4.65)]
+                float(self._given(params, 'Sim Centre (ppm)'))]
 
 
 class SpinachSemiLaserShaped(_SpinachRuntime):
@@ -236,7 +241,8 @@ class SpinachSemiLaserShaped(_SpinachRuntime):
         self.display_name = 'semi-LASER shaped'
         self.file_selection = ['Path to Pulse']
         # open GOIA-WURST (4.5 ms, 10 kHz) until a vendor file is picked
-        self.mandatory_params = _shaped_params({'Path to Pulse': 'standard:goia-wurst', 'RefTp': 4.5})
+        self.mandatory_params = _shaped_params({'Path to Pulse': 'standard:goia-wurst', 'RefTp': 4.5},
+                                               'slaser')
         self._refresh_metab_list()
 
     def parseProtocol(self, protocol):
@@ -252,14 +258,14 @@ class SpinachSemiLaserShaped(_SpinachRuntime):
     def _build_args(self, params):
         return ['semilaser_shaped',
                 self._num(params, 'Samples'), self._num(params, 'Bandwidth'),
-                self._num(params, 'Bfield'), float(params.get('Linewidth') or 1.0),
+                self._num(params, 'Bfield'), float(self._given(params, 'Linewidth')),
                 self._num(params, 'TE'), self._stage_pulse(params),
                 self._required(params, 'RefTp'),
-                float(params.get('thkX') or 2.0), float(params.get('thkY') or 2.0),
-                float(params.get('fovX') or 3.0), float(params.get('fovY') or 3.0),
-                int(float(params.get('nX') or 8)), int(float(params.get('nY') or 8)),
+                float(self._given(params, 'thkX')), float(self._given(params, 'thkY')),
+                float(self._given(params, 'fovX')), float(self._given(params, 'fovY')),
+                int(float(self._given(params, 'nX'))), int(float(self._given(params, 'nY'))),
                 float(params.get('Flip Angle') or 180.0),
-                float(params.get('Sim Centre (ppm)') or 4.65)]
+                float(self._given(params, 'Sim Centre (ppm)'))]
 
 
 SPINACH_BACKENDS = [SpinachBackend, SpinachPressShaped, SpinachSemiLaserShaped]

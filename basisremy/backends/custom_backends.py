@@ -103,7 +103,7 @@ class CustomSLaser(Backend):
             "RefTp": 4.5008,   # duration of the refocusing pulse
             "Samples": None,
             "Bandwidth": None,
-            "Linewidth": 1.,
+            "Linewidth": 2.,   # jbss's own script
             "Bfield": None,
 
             # TODO: see that REMY gets the right values
@@ -116,7 +116,7 @@ class CustomSLaser(Backend):
             "nY": 64.,
 
             "TE": None,
-            "Sim Centre (ppm)": 4.65,   # rotating-frame centre of the FID-A sim
+            "Sim Centre (ppm)": 2.67,   # rotating-frame centre (jbss's own script)
             "Metabolites": [key for key, value in self.metabs.items() if value],
 
             "Tau 1": 15.,   # fake timing

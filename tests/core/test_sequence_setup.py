@@ -86,7 +86,9 @@ def test_recommended_values(br):
     br.backend.mandatory_params['TE'] = 32
     ss.apply_recommended(br.backend, 'sLASER', keep=set())
     p = br.backend.mandatory_params
-    assert (p['sLASER TE1'], p['sLASER TE2'], p['sLASER TE3']) == (8, 16, 8)
+    # spant's own 8 : 11 : 9 split (seq_slaser_ideal), scaled to TE
+    assert (p['sLASER TE1'], p['sLASER TE2'], p['sLASER TE3']) == pytest.approx(
+        (32 * 8 / 28, 32 * 11 / 28, 32 * 9 / 28), abs=1e-3)
 
     ss.apply(br, 'FSL-MRS', 'MEGA-PRESS')
     rec = ss.recommended(br.backend, 'MEGA-PRESS')
@@ -100,15 +102,17 @@ def test_recommended_values(br):
     assert ss.recommended(br.backend, 'MEGA-sLASER')['Edit Tp'][0] == pytest.approx(9.98)
     ss.apply(br, 'MRSCloud', 'MEGA-PRESS')
     br.backend.get_params_for_mode()
-    assert 'Edit Tp' not in ss.recommended(br.backend, 'MEGA-PRESS')   # MRSCloud's own pulses
-    ss.apply(br, 'Spant', 'MEGA-PRESS')
-    assert ss.recommended(br.backend, 'MEGA-PRESS')['Edit Bandwidth (Hz)'][0] == pytest.approx(151.6)
+    rec = ss.recommended(br.backend, 'MEGA-PRESS')                   # MRSCloud's own pulses
+    assert (rec['Edit Tp'][0], rec['Edit On'][0], rec['Edit Off'][0]) == (20.0, 1.9, 7.5)
+    ss.apply(br, 'Spant', 'MEGA-PRESS')                              # seq_mega_press_ideal's
+    rec = ss.recommended(br.backend, 'MEGA-PRESS')
+    assert rec['Edit Bandwidth (Hz)'][0] == 110.0 and rec['Edit On'][0] == 1.89
 
 
 def test_engine_sampling_is_recommended_where_it_applies(br, tmp_path):
     ss.apply(br, 'Spant', 'PRESS', {'ref': ss.SHAPED})              # PRESS shaped
     rec = ss.recommended(br.backend, 'PRESS')
-    assert rec['Pulse Step'][0] == 10.0 and rec['Carriers per Bandwidth'][0] == 30
+    assert rec['Pulse Step'][0] == 100.0 and rec['Carriers per Bandwidth'][0] == 30
     ss.apply(br, 'Spant', 'PRESS')                                  # ideal: no pulse to sample
     assert 'Pulse Step' not in ss.recommended(br.backend, 'PRESS')
     ss.apply(br, 'FSL-MRS', 'PRESS')
@@ -117,7 +121,7 @@ def test_engine_sampling_is_recommended_where_it_applies(br, tmp_path):
     b.set_mode('Custom')
     b.optional_params['Custom Sequence'] = str(tmp_path / 'design.seq')   # a .seq: shown
     try:
-        assert ss.recommended(b, 'PRESS')['Points per Pulse'][0] == 500
+        assert ss.recommended(b, 'PRESS')['Points per Pulse'][0] == 'all'
     finally:
         b.optional_params['Custom Sequence'] = None
         b.set_mode('Simple')
@@ -222,20 +226,40 @@ def test_grid_extent_follows_the_header_slab_without_the_sheet(monkeypatch):
 
 
 def test_fida_mega_first_echo_is_recommended():
-    """FID-A's shaped MEGA-PRESS shows the first echo: the sheet recommends the design's."""
+    """FID-A's shaped MEGA-PRESS shows the first echo: the sheet recommends its run scripts'."""
     br = BasisREMY('FidaMegaPressShaped')
     br.backend.mandatory_params['TE'] = 68
     rec = ss.recommended(br.backend, 'MEGA-PRESS')
-    assert rec['Tau 1'][0] == pytest.approx(13.1)
+    assert rec['Tau 1'][0] == pytest.approx(10.0)
 
 
 @pytest.mark.parametrize('te', [68.0, 80.0])
 def test_fida_mega_blank_first_echo_is_the_recommended_one(te):
     """A run without the sheet (blank 'Tau 1') played FID-A's 10 ms at TE 68 while the sheet
-    fills in 13.1 ms: one file, two basis sets."""
+    filled in 13.1 ms: one file, two basis sets."""
     br = BasisREMY('FidaMegaPressShaped')
     br.backend.mandatory_params['TE'] = te
     rec = ss.recommended(br.backend, 'MEGA-PRESS')['Tau 1'][0]
     assert br.backend.mega_taus(te) == br.backend.mega_taus(te, rec)
     assert br.backend.mega_taus(te, '') == br.backend.mega_taus(te, rec)
 
+
+
+def test_each_engine_recommends_its_own_defaults():
+    """FID-A (and Spinach) recommend the values of FID-A's run scripts, spant those of its own
+    functions: a sheet filled in as recommended runs each engine as its authors publish it."""
+    br = BasisREMY('FidaPressShaped')
+    p = br.backend.mandatory_params
+    assert (p['nX'], p['Sim Centre (ppm)'], p['Linewidth']) == (32, 2.3, 2.0)
+    p['thkX'] = 3.0
+    assert ss.recommended(br.backend, 'PRESS')['fovX'][0] == pytest.approx(3.0 * 4 / 1.66, abs=1e-3)
+    br.set_backend('FidaMegaPressShaped')
+    rec = ss.recommended(br.backend, 'MEGA-PRESS')                   # edit-only script
+    assert (rec['Edit Tp'][0], rec['Edit Off'][0], rec['Edit On'][0]) == (20.0, 7.4, 1.88)
+    br.backend.set_mode('Full shaped (refoc + edit)')
+    rec = ss.recommended(br.backend, 'MEGA-PRESS')
+    assert (rec['Edit Tp'][0], rec['Edit Off'][0]) == (14.0, 7.5)
+    for name, sequence, tm in (('FidaIdeal', 'STEAM', 32.0), ('Spant', 'STEAM', 20.0)):
+        br.set_backend(name)
+        br.backend.mandatory_params['Sequence'] = sequence
+        assert ss.recommended(br.backend, sequence)['TM'][0] == tm

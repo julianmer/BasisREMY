@@ -143,12 +143,12 @@ class TestFidaShapedPpmCentre:
         params.update({'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0,
                        'TE': 30, 'Path to Pulse': str(pulse)})
         args = b._build_args(params, 'NAA')
-        assert args[-1] == pytest.approx(4.65)
+        assert args[-1] == pytest.approx(2.3)               # run_simPressShaped_fast.m's centre
 
     def test_no_center_freq_key_in_shaped_schema(self):
         b = FidaPressShaped()
         assert 'Center Freq' not in b.mandatory_params
-        assert b.mandatory_params['Sim Centre (ppm)'] == pytest.approx(4.65)
+        assert b.mandatory_params['Sim Centre (ppm)'] == pytest.approx(2.3)
 
 
 class TestParamReset:

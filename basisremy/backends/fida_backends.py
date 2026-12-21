@@ -45,23 +45,56 @@ _DEFAULT_FIDA_METABS = {
 }
 
 
-def _shaped_params(extra: dict | None = None) -> dict:
-    """Common parameter sheet for shaped 2-D-localised FID-A sims."""
+# FID-A has no built-in defaults: its run scripts (externals/fidA/exampleRunScripts) set them per
+# sequence. A scan's slab keeps the script's fov / slab ratio (Julian, 21 Dec 2026); Spinach,
+# which publishes no MRS sequence, takes the same.
+FIDA_SCRIPTS = {
+    'press':       {'src': 'run_simPressShaped_fast.m', 'centre': 2.3, 'n': 32,
+                    'ratio': 4 / 1.66, 'lw': 2.0},
+    'slaser':      {'src': 'run_simSemiLASERShaped_fast.m', 'centre': 2.3, 'n': 32,
+                    'ratio': 3 / 2, 'lw': 2.0},
+    'steam':       {'src': 'run_simSteamShaped.m', 'centre': 2.7, 'n': 9, 'ratio': 5 / 2.5,
+                    'lw': 1.0, 'tm': 32.0},
+    'spinecho':    {'src': 'run_simSpinEchoShaped.m', 'centre': 4.65, 'n': 32,
+                    'ratio': 4 / 1.66, 'lw': 2.0},          # sim_spinecho_shaped: 4.65 fixed
+    'mega':        {'src': 'run_simMegaPressShaped_fast.m', 'centre': 3.0, 'n': 8,
+                    'ratio': 5 / 3, 'lw': 2.0, 'on': 1.88, 'off': 7.5, 'tp': 14.0, 'te1': 10.0},
+    'mega_edit':   {'src': 'run_simMegaPressShapedEdit.m', 'centre': 3.0, 'lw': 2.0,
+                    'on': 1.88, 'off': 7.4, 'tp': 20.0, 'te1': 10.0},
+    'megaspecial': {'src': 'run_simMegaSpecialShaped.m', 'centre': 3.0, 'n': 12,
+                    'ratio': 4.4 / 3, 'lw': 2.0, 'on': 1.88, 'off': 7.5, 'tp': 14.0},
+    'ideal':       {'src': 'run_simExampleBasisSet.m', 'lw': 2.0},
+}
+_THK = 2.0      # the sheet's slab until a scan gives one [cm]
+
+
+def script_fov(script: str, thk) -> float | None:
+    """The simulated extent [cm] FID-A's run script for ``script`` gives a slab of ``thk`` cm."""
+    try:
+        return round(FIDA_SCRIPTS[script]['ratio'] * float(thk), 3)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _shaped_params(extra: dict | None = None, script: str = 'press') -> dict:
+    """Common parameter sheet for shaped 2-D-localised FID-A sims, with the defaults of FID-A's
+    run script for ``script``."""
+    sc = FIDA_SCRIPTS[script]
     base = {
         'Samples':       None,
         'Bandwidth':     None,
         'Bfield':        None,
-        'Linewidth':     1.0,
+        'Linewidth':     sc['lw'],
         'TE':            None,
         'Flip Angle':    180.0,
         'RefTp':         5.0,
-        'thkX':          2.0,
-        'thkY':          2.0,
-        'fovX':          3.0,
-        'fovY':          3.0,
-        'nX':            8,
-        'nY':            8,
-        'Sim Centre (ppm)': 4.65,
+        'thkX':          _THK,
+        'thkY':          _THK,
+        'fovX':          script_fov(script, _THK),
+        'fovY':          script_fov(script, _THK),
+        'nX':            sc['n'],
+        'nY':            sc['n'],
+        'Sim Centre (ppm)': sc['centre'],
         'Path to Pulse': None,
         'Metabolites':   [],
     }
@@ -89,6 +122,11 @@ class FidaBackend(Backend):
 
     _kind: str = ''      # dispatch key for fida_run.m
     _is_stub: bool = False
+
+    def _given(self, params, key):
+        """The sheet's value, else this engine's own default (its FID-A run script's)."""
+        v = params.get(key)
+        return self.mandatory_params.get(key) if v in (None, '') else v
 
     def __init__(self):
         super().__init__()
@@ -275,10 +313,10 @@ class FidaIdeal(FidaBackend):
             'Samples':     None,
             'Bandwidth':   None,
             'Bfield':      None,
-            'Linewidth':   1,
+            'Linewidth':   FIDA_SCRIPTS['ideal']['lw'],
             'TE':          None,
             'TE2':         0,
-            'TM':          10,
+            'TM':          FIDA_SCRIPTS['steam']['tm'],
             'Metabolites': [],
         }
         # TM is only shown for STEAM — rebuild the panel on Sequence changes.
@@ -390,7 +428,7 @@ class FidaIdeal(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1),
+            float(self._given(params, 'Linewidth')),
             tau1,
             tau2,
             self._seq_to_fida(seq),
@@ -440,19 +478,19 @@ class FidaPressShaped(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             float(tau1), float(tau2),
             pulse_path,
             self._required(params, 'RefTp'),
-            float(params.get('thkX') or 2.0),
-            float(params.get('thkY') or 2.0),
-            float(params.get('fovX') or 3.0),
-            float(params.get('fovY') or 3.0),
-            int(float(params.get('nX') or 8)),
-            int(float(params.get('nY') or 8)),
+            float(self._given(params, 'thkX')),
+            float(self._given(params, 'thkY')),
+            float(self._given(params, 'fovX')),
+            float(self._given(params, 'fovY')),
+            int(float(self._given(params, 'nX'))),
+            int(float(self._given(params, 'nY'))),
             float(params.get('Flip Angle') or 180.0),
             # rotating-frame centre of the shaped-pulse simulation, in ppm
-            float(params.get('Sim Centre (ppm)') or 4.65),
+            float(self._given(params, 'Sim Centre (ppm)')),
         ]
 
 
@@ -480,7 +518,8 @@ class FidaSemiLaserShaped(FidaBackend):
         self.current_mode = 'Standard'
         self.file_selection = ['Path to Pulse']
         # open GOIA-WURST (4.5 ms, 10 kHz) until a vendor file is picked
-        self.mandatory_params = _shaped_params({'Path to Pulse': 'standard:goia-wurst', 'RefTp': 4.5})
+        self.mandatory_params = _shaped_params({'Path to Pulse': 'standard:goia-wurst', 'RefTp': 4.5},
+                                               'slaser')
         self._refresh_metab_list()
 
     def parseProtocol(self, protocol):
@@ -515,18 +554,18 @@ class FidaSemiLaserShaped(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             float(params['TE']),
             self._stage_pulse(params),
             self._required(params, 'RefTp'),
-            float(params.get('thkX') or 2.0),
-            float(params.get('thkY') or 2.0),
-            float(params.get('fovX') or 3.0),
-            float(params.get('fovY') or 3.0),
-            int(float(params.get('nX') or 8)),
-            int(float(params.get('nY') or 8)),
+            float(self._given(params, 'thkX')),
+            float(self._given(params, 'thkY')),
+            float(self._given(params, 'fovX')),
+            float(self._given(params, 'fovY')),
+            int(float(self._given(params, 'nX'))),
+            int(float(self._given(params, 'nY'))),
             float(params.get('Flip Angle') or 180.0),
-            float(params.get('Sim Centre (ppm)') or 4.65),
+            float(self._given(params, 'Sim Centre (ppm)')),
         ]
 
 
@@ -540,8 +579,9 @@ class FidaSteamShaped(FidaBackend):
         self.name, self.display_name = 'FidaSteamShaped', 'STEAM shaped'
         self.file_selection = ['Path to Pulse']
         # open sinc excitation (2 ms) until a vendor file is picked
-        self.mandatory_params = _shaped_params({'TM': 10.0, 'Path to Pulse': 'standard:sinc-exc',
-                                                'RefTp': 2.0})
+        self.mandatory_params = _shaped_params({'TM': FIDA_SCRIPTS['steam']['tm'],
+                                                'Path to Pulse': 'standard:sinc-exc',
+                                                'RefTp': 2.0}, 'steam')
         # STEAM pulses are 90° excitations, not 180° refocusers
         self.mandatory_params['Flip Angle'] = 90.0
         self._refresh_metab_list()
@@ -561,19 +601,19 @@ class FidaSteamShaped(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             float(params['TE']),
             self._required(params, 'TM'),
             pulse_path,
             self._required(params, 'RefTp'),
-            float(params.get('thkX') or 2.0),
-            float(params.get('thkY') or 2.0),
-            float(params.get('fovX') or 3.0),
-            float(params.get('fovY') or 3.0),
-            int(float(params.get('nX') or 8)),
-            int(float(params.get('nY') or 8)),
+            float(self._given(params, 'thkX')),
+            float(self._given(params, 'thkY')),
+            float(self._given(params, 'fovX')),
+            float(self._given(params, 'fovY')),
+            int(float(self._given(params, 'nX'))),
+            int(float(self._given(params, 'nY'))),
             float(params.get('Flip Angle') or 90.0),
-            float(params.get('Sim Centre (ppm)') or 4.65),
+            float(self._given(params, 'Sim Centre (ppm)')),
         ]
 
 
@@ -587,7 +627,7 @@ class FidaSpinEchoShaped(FidaBackend):
         super().__init__()
         self.name, self.display_name = 'FidaSpinEchoShaped', 'Spin Echo shaped'
         self.file_selection = ['Path to Pulse']
-        self.mandatory_params = _shaped_params({'Path to Pulse': 'standard:sinc-ref'})
+        self.mandatory_params = _shaped_params({'Path to Pulse': 'standard:sinc-ref'}, 'spinecho')
         for k in ('thkY', 'fovY', 'nY', 'Flip Angle'):
             self.mandatory_params.pop(k, None)
         self._refresh_metab_list()
@@ -602,13 +642,13 @@ class FidaSpinEchoShaped(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             float(params['TE']),
             pulse_path,
             self._required(params, 'RefTp'),
-            float(params.get('thkX') or 2.0),
-            float(params.get('fovX') or 3.0),
-            int(float(params.get('nX') or 8)),
+            float(self._given(params, 'thkX')),
+            float(self._given(params, 'fovX')),
+            int(float(self._given(params, 'nX'))),
         ]
 
 
@@ -627,11 +667,12 @@ class FidaMegaPressShaped(FidaBackend):
     _TE68_TAUS = (5.0, 17.0, 17.0, 17.0, 12.0)
 
     def mega_taus(self, te, tau1=None):
-        """The five spacings [ms] for echo time ``te``: first echo ``tau1`` (blank: 13.1 ms at
-        TE 68, Saleh et al. 2019, what the sheet recommends: a run without the sheet took FID-A's
-        10 ms), editing pulses TE/4 either side of the second refocusing pulse."""
+        """The five spacings [ms] for echo time ``te``: first echo ``tau1`` (blank: FID-A's run
+        scripts' 10 ms at TE 68, scaled to TE), editing pulses TE/4 either side of the second
+        refocusing pulse."""
         te = float(te)
-        te1 = round(13.1 * te / 68.0, 3) if tau1 in (None, '') else float(tau1)
+        te1 = (round(FIDA_SCRIPTS['mega']['te1'] * te / 68.0, 3) if tau1 in (None, '')
+               else float(tau1))
         if not 0 < te1 < te / 2:
             raise ValueError(f"{self.name}: 'Tau 1' (first echo, {te1:g} ms) must be below TE/2 "
                              f"({te / 2:g} ms): the second editing pulse comes TE/4 after the "
@@ -648,20 +689,23 @@ class FidaMegaPressShaped(FidaBackend):
         self.file_selection = ['Edit Pulse Path', 'Path to Pulse']
         self.mandatory_params = {
             'Samples':   None, 'Bandwidth': None, 'Bfield': None,
-            'Linewidth': 1.0,  'TE':        None,   # 68 ms is the standard
-            'Tau 1':     None,                      # ms, first echo; blank: 13.1 ms at TE 68
+            # FID-A's run scripts' values (the edit-only one for the default mode; the sheet
+            # recommends the other modes' own, sequence_setup.recommended)
+            'Linewidth': FIDA_SCRIPTS['mega']['lw'],  'TE': None,   # 68 ms is the standard
+            'Tau 1':     None,                      # ms, first echo; blank: 10 ms at TE 68
             'Edit Pulse Path': 'standard:sincgauss-edit-20ms',   # open pulses until vendor
-            'Edit Tp':         20.0,                         # files are picked
-            'Edit On':         1.9,                 # ppm (GABA); 4.56 for GSH
-            'Edit Off':        7.5,
+            'Edit Tp':         FIDA_SCRIPTS['mega_edit']['tp'],  # files are picked
+            'Edit On':         FIDA_SCRIPTS['mega_edit']['on'],  # ppm (GABA); 4.56 for GSH
+            'Edit Off':        FIDA_SCRIPTS['mega_edit']['off'],
             'Edit Bandwidth (ppm)': 1.0,            # ideal-edit modes only
-            'Sim Centre (ppm)': 4.65,
+            'Sim Centre (ppm)': FIDA_SCRIPTS['mega']['centre'],
             # shaped-refocusing modes only (spatial grid kept small: the
             # fully shaped mode runs 32 simulations per grid point)
             'Path to Pulse': 'standard:sinc-ref',
             'RefTp':         5.0,
-            'thkX': 2.0, 'thkY': 2.0, 'fovX': 3.0, 'fovY': 3.0,
-            'nX': 4, 'nY': 4,
+            'thkX': _THK, 'thkY': _THK,
+            'fovX': script_fov('mega', _THK), 'fovY': script_fov('mega', _THK),
+            'nX': FIDA_SCRIPTS['mega']['n'], 'nY': FIDA_SCRIPTS['mega']['n'],
             'Metabolites': [],
         }
         self._refresh_metab_list()
@@ -708,12 +752,12 @@ class FidaMegaPressShaped(FidaBackend):
         return [
             self._staged(params, 'Path to Pulse', 'refocusing waveform'),
             self._required(params, 'RefTp'),
-            float(params.get('thkX') or 2.0),
-            float(params.get('thkY') or 2.0),
-            float(params.get('fovX') or 3.0),
-            float(params.get('fovY') or 3.0),
-            int(float(params.get('nX') or 4)),
-            int(float(params.get('nY') or 4)),
+            float(self._given(params, 'thkX')),
+            float(self._given(params, 'thkY')),
+            float(self._given(params, 'fovX')),
+            float(self._given(params, 'fovY')),
+            int(float(self._given(params, 'nX'))),
+            int(float(self._given(params, 'nY'))),
         ]
 
     def run_simulation(self, params, progress_callback=None, stop_event=None):
@@ -728,7 +772,7 @@ class FidaMegaPressShaped(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             *taus,
         ]
         mode = self.current_mode
@@ -736,23 +780,23 @@ class FidaMegaPressShaped(FidaBackend):
             base_args = head + [
                 self._staged(params, 'Edit Pulse Path', 'editing waveform'),
                 self._required(params, 'Edit Tp'),
-                float(params.get('Edit On') or 1.9),
-                float(params.get('Edit Off') or 7.5),
-                float(params.get('Sim Centre (ppm)') or 4.65),
+                float(self._given(params, 'Edit On')),
+                float(self._given(params, 'Edit Off')),
+                float(self._given(params, 'Sim Centre (ppm)')),
             ]
         elif mode == 'Full shaped (refoc + edit)':
             base_args = head + [
                 self._staged(params, 'Edit Pulse Path', 'editing waveform'),
                 self._required(params, 'Edit Tp'),
-                float(params.get('Edit On') or 1.9),
-                float(params.get('Edit Off') or 7.5),
+                float(self._given(params, 'Edit On')),
+                float(self._given(params, 'Edit Off')),
                 *self._grid_args(params),
                 4.65,   # ignored by fida_run.m: sim_megapress_shaped uses a 3 ppm frame
             ]
         else:  # 'Refoc-only shaped (ideal edit)'
             base_args = head + [
-                float(params.get('Edit On') or 1.9),
-                float(params.get('Edit Bandwidth (ppm)') or 1.0),
+                float(self._given(params, 'Edit On')),
+                float(self._given(params, 'Edit Bandwidth (ppm)')),
                 *self._grid_args(params),
             ]
         return self._run_on_off_subspectra(params, base_args,
@@ -776,14 +820,16 @@ class FidaMegaSpecialShaped(FidaBackend):
         self.file_selection = ['Path to Pulse', 'Edit Pulse Path']
         self.mandatory_params = {
             'Samples':   None, 'Bandwidth': None, 'Bfield': None,
-            'Linewidth': 1.0,  'TE':        None,   # 68 ms is the standard
+            # run_simMegaSpecialShaped.m's values (its grid: 12 positions over 4.4 cm, 3 cm slab)
+            'Linewidth': FIDA_SCRIPTS['megaspecial']['lw'],  'TE': None,   # 68 ms standard
             'Path to Pulse':   'standard:sinc-ref',   # refocusing; open pulses until
             'RefTp':           5.0,                   # vendor files are picked
             'Edit Pulse Path': 'standard:sincgauss-edit',
-            'Edit Tp':         14.0,
-            'Edit On':         1.9,                 # ppm (GABA); 4.56 for GSH
-            'Edit Off':        7.5,
-            'thkX': 2.0, 'fovX': 3.0, 'nX': 8,
+            'Edit Tp':         FIDA_SCRIPTS['megaspecial']['tp'],
+            'Edit On':         FIDA_SCRIPTS['megaspecial']['on'],   # ppm (GABA); 4.56 for GSH
+            'Edit Off':        FIDA_SCRIPTS['megaspecial']['off'],
+            'thkX': _THK, 'fovX': script_fov('megaspecial', _THK),
+            'nX': FIDA_SCRIPTS['megaspecial']['n'],
             'Metabolites': [],
         }
         self._refresh_metab_list()
@@ -817,17 +863,17 @@ class FidaMegaSpecialShaped(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             *taus,
             edit_path,
             self._required(params, 'Edit Tp'),
-            float(params.get('Edit On') or 1.9),
-            float(params.get('Edit Off') or 7.5),
+            float(self._given(params, 'Edit On')),
+            float(self._given(params, 'Edit Off')),
             refoc_path,
             self._required(params, 'RefTp'),
-            float(params.get('thkX') or 2.0),
-            float(params.get('fovX') or 3.0),
-            int(float(params.get('nX') or 8)),
+            float(self._given(params, 'thkX')),
+            float(self._given(params, 'fovX')),
+            int(float(self._given(params, 'nX'))),
             4.65,   # ignored by fida_run.m: sim_megaspecial_shaped uses a 3 ppm frame
         ]
         return self._run_on_off_subspectra(params, base_args,
@@ -844,7 +890,7 @@ class FidaLaser(FidaBackend):
         self.name, self.display_name = 'FidaLaser', 'LASER (ideal AFP)'
         self.mandatory_params = {
             'Samples':   None, 'Bandwidth': None, 'Bfield': None,
-            'Linewidth': 1.0,  'TE':        None,
+            'Linewidth': FIDA_SCRIPTS['ideal']['lw'],  'TE': None,
             'Metabolites': [],
         }
         self._refresh_metab_list()
@@ -859,7 +905,7 @@ class FidaLaser(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             float(params['TE']),
         ]
 
@@ -887,8 +933,8 @@ class FidaMegaPressIdeal(FidaBackend):
         self.name, self.display_name = 'FidaMegaPressIdeal', 'MEGA-PRESS ideal'
         self.mandatory_params = {
             'Samples':   None, 'Bandwidth': None, 'Bfield': None,
-            'Linewidth': 1.0,  'TE':        None,   # 68 ms is the standard
-            'Edit On':   1.9,                       # ppm (GABA); 4.56 for GSH
+            'Linewidth': FIDA_SCRIPTS['mega']['lw'],  'TE': None,   # 68 ms is the standard
+            'Edit On':   FIDA_SCRIPTS['mega']['on'],        # ppm (GABA); 4.56 for GSH
             'Edit Bandwidth (ppm)': 1.0,
             'Metabolites': [],
         }
@@ -913,10 +959,10 @@ class FidaMegaPressIdeal(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             *taus,
-            float(params.get('Edit On') or 1.9),
-            float(params.get('Edit Bandwidth (ppm)') or 1.0),
+            float(self._given(params, 'Edit On')),
+            float(self._given(params, 'Edit Bandwidth (ppm)')),
         ]
         return self._run_on_off_subspectra(params, base_args,
                                            progress_callback, stop_event)
@@ -942,7 +988,7 @@ class FidaSpinEchoXN(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
             float(params.get('Tau') or 15.0),
             int(float(params.get('Nechoes') or 2)),
         ]
@@ -1002,7 +1048,7 @@ class FidaOnePulse(FidaBackend):
             float(params['Samples']),
             float(params['Bandwidth']),
             float(params['Bfield']),
-            float(params.get('Linewidth') or 1.0),
+            float(self._given(params, 'Linewidth')),
         ]
         mode = self.current_mode
         if mode == 'Ideal':

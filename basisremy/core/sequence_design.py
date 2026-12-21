@@ -951,8 +951,9 @@ def _sheet_values(b, d: Design, path: str) -> dict:
 #**************************************************************************************************#
 #                                      FSL-MRS translation                                         #
 #**************************************************************************************************#
-_FSL_POINTS = 500      # the sheet's 'Points per Pulse' default: 0.05 % from the full waveform
-                       # at 1/11 of its time (universal PRESS, 3 T; 21 Dec 2026)
+_FSL_POINTS = 'all'    # the sheet's 'Points per Pulse' default: every sample, as fsl_mrs_sim
+                       # plays it (500 means: 0.05 % from it at 1/11 of the time; universal
+                       # PRESS, 3 T; 21 Dec 2026)
 
 
 def _bin_means(x, n: int):
@@ -974,9 +975,11 @@ def fsl_sequences(path: str, params: dict) -> dict:
     from basisremy.core import pulseq
     bfield = float(params['Bfield'])
     hz_per_ppm = bfield * 42.577
-    points = _num(params.get('Points per Pulse', _FSL_POINTS))
-    if points is None or points < 1:
-        raise ValueError("FSL-MRS: 'Points per Pulse' must be a number of at least 1.")
+    given = params.get('Points per Pulse', _FSL_POINTS)
+    full = str(given).strip().lower() == 'all'
+    points = None if full else _num(given)
+    if not full and (points is None or points < 1):
+        raise ValueError("FSL-MRS: 'Points per Pulse' must be 'all' or a number of at least 1.")
     raw = pp.Sequence()
     raw.read(path)
     labels = [part.partition('=')[0].strip() for part in
@@ -998,7 +1001,7 @@ def fsl_sequences(path: str, params: dict) -> dict:
         for i, r in enumerate(rf):
             # at most points samples (means over equal parts of the pulse): denmatsim's cost
             # grows with every sample
-            n = min(len(r.signal), int(points))
+            n = len(r.signal) if full else min(len(r.signal), int(points))
             signal = _bin_means(r.signal, n)
             t = (np.arange(n) + 0.5) / n * r.dur_ms / 1e3
             off = r.freq_offset_hz + r.freq_ppm * hz_per_ppm

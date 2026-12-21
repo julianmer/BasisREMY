@@ -182,12 +182,12 @@ async def test_engine_sampling_under_advanced(user: User, tmp_path, monkeypatch)
     await user.should_see('Duration [ms]')
     user.find(marker='designer-save').click()
     await user.should_see('Advanced')
-    for key, value in (('Pulse_Step', '10'), ('Carriers_per_Bandwidth', '30')):
+    for key, value in (('Pulse_Step', '100'), ('Carriers_per_Bandwidth', '30')):
         field = user.find(marker=f'param:{key}').elements.pop()
         assert field.value == value and 'br-v-rec' in field.classes
     # the reason, not "spant default": the design's file turns the sheet's other advice off
     tips = [t.text for t in user.find(ui.tooltip).elements]
-    assert any(t.startswith('Recommended: 10 µs') for t in tips), tips
+    assert any(t.startswith("Recommended: spant's own 100 µs") for t in tips), tips
     assert any(t.startswith('Recommended: 30 per pulse bandwidth') for t in tips), tips
 
 

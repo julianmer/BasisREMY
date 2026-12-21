@@ -134,10 +134,12 @@ def test_fsl_translation_averages_pulses_to_the_sheets_points(tmp_path):
     params = {'TE': 35, 'Bandwidth': 4000, 'Samples': 2048, 'Bfield': 2.89}
     lengths = lambda pts: [len(r['amp']) for r in sd.fsl_sequences(      # noqa: E731
         path, {**params, 'Points per Pulse': pts})[None]['RF']][1:]
-    assert lengths(sd._FSL_POINTS) == [500, 500]                # 7000 samples, means of 14
+    assert lengths(sd._FSL_POINTS) == [7000, 7000]              # every sample, as FSL-MRS plays it
+    assert lengths(' All ') == [7000, 7000]
+    assert lengths(500) == [500, 500]                           # 7000 samples, means of 14
     assert lengths('1000') == [1000, 1000]
     assert lengths(10**6) == [7000, 7000]                       # the waveform unchanged
-    for bad in ('', 0):
+    for bad in ('', 0, 'some'):
         with pytest.raises(ValueError, match='Points per Pulse'):
             sd.fsl_sequences(path, {**params, 'Points per Pulse': bad})
     # a count that does not divide the 7000 samples: all of them, over the pulse's own length

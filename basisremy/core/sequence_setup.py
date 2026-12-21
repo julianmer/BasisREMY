@@ -337,56 +337,114 @@ def _num(v):
         return None
 
 
-def grid_extent(thk):
-    """The simulated extent (cm) for a slab of ``thk`` cm: slab + 1 cm; None without a slab."""
+# the FID-A run script whose values each FID-A / Spinach backend takes (Spinach runs FID-A's
+# sequences and publishes none of its own)
+_FIDA_SCRIPT = {'FidaPressShaped': 'press', 'SpinachPressShaped': 'press',
+                'FidaSemiLaserShaped': 'slaser', 'SpinachSemiLaserShaped': 'slaser',
+                'FidaSteamShaped': 'steam', 'FidaSpinEchoShaped': 'spinecho',
+                'FidaMegaPressShaped': 'mega', 'FidaMegaSpecialShaped': 'megaspecial',
+                'FidaMegaPressIdeal': 'mega'}
+
+
+def grid_extent(backend, thk) -> tuple:
+    """(cm, source) of the simulated extent for a slab of ``thk`` cm: the fov / slab ratio of
+    FID-A's run script where the backend follows one, slab + 1 cm otherwise; (None, None)
+    without a slab."""
+    from basisremy.backends.fida_backends import FIDA_SCRIPTS
     thk = _num(thk)
-    return round(thk + 1.0, 4) if thk else None
+    sc = FIDA_SCRIPTS.get(_FIDA_SCRIPT.get(backend.name), {})
+    if not thk:
+        return None, None
+    if 'ratio' in sc:
+        return round(sc['ratio'] * thk, 3), f"FID-A's {sc['src']}: {sc['ratio']:.3g} x the slab"
+    return round(thk + 1.0, 4), "Slab + 1 cm: the grid covers its transition bands"
 
 
 def recommended(backend, sequence: str | None) -> dict:
-    """{key: (value, source)} for the design values the backend shows; empty without a TE where
-    the value follows from it."""
+    """{key: (value, source)} for the design values the backend shows: each engine's own published
+    default where it has one, ours otherwise; empty without a TE where the value follows from it."""
+    from basisremy.backends.fida_backends import FIDA_SCRIPTS
     shown = backend.get_params_for_mode()
     p = {**backend.optional_params, **backend.mandatory_params}
     te = _num(p.get('TE'))
     out = {}
+    fida = backend.category in ('FID-A', 'Spinach')
+    spant = backend.category == 'Spant'
+    script = _FIDA_SCRIPT.get(backend.name)
+    if (backend.name == 'FidaMegaPressShaped'
+            and getattr(backend, 'current_mode', '').startswith('Edit-only')):
+        script = 'mega_edit'
+    sc = FIDA_SCRIPTS.get(script, {})
 
     def put(key, value, source):
         if key in shown and value is not None:
             out[key] = (value, source)
 
     if te is not None and sequence == 'PRESS':
-        sym = "Symmetric: the scan's own split is not in the data header"
-        put('Tau 1', te / 2, sym)
-        put('Tau 2', te / 2, sym)
-        put('TE2', te / 2, sym)
+        if spant:
+            put('Tau 1', 10.0, "spant's seq_press_ideal: TE1 10 ms")
+            put('Tau 2', te - 10.0, "spant's seq_press_ideal: TE2 = TE - 10 ms")
+        else:
+            sym = "Symmetric: the scan's own split is not in the data header"
+            put('Tau 1', te / 2, sym)
+            put('Tau 2', te / 2, sym)
+            put('TE2', te / 2, sym)
     if te is not None and sequence == 'MEGA-PRESS':
-        put('Tau 1', round(13.1 * te / 68.0, 3), f"{_SALEH}: TE1 13.1 ms at TE 68, scaled to TE")
+        if fida:
+            put('Tau 1', round(FIDA_SCRIPTS['mega']['te1'] * te / 68.0, 3),
+                "FID-A's MEGA-PRESS run scripts: TE1 10 ms at TE 68, scaled to TE")
+        else:
+            put('Tau 1', round(13.1 * te / 68.0, 3), f"{_SALEH}: TE1 13.1 ms at TE 68, scaled to TE")
     if te is not None:
-        for k, frac in (('sLASER TE1', 0.25), ('sLASER TE2', 0.5), ('sLASER TE3', 0.25)):
-            put(k, te * frac, "Symmetric spacing (TE/4, TE/2, TE/4): the scan's own is not in "
-                              "the data header")
-    put('TM', 10.0, "Short mixing time commonly used; this data header holds no TM")
+        if spant:
+            for k, part in (('sLASER TE1', 8), ('sLASER TE2', 11), ('sLASER TE3', 9)):
+                put(k, round(te * part / 28, 3), "spant's seq_slaser_ideal: 8 : 11 : 9 ms, "
+                                                 "scaled to TE")
+        else:
+            for k, frac in (('sLASER TE1', 0.25), ('sLASER TE2', 0.5), ('sLASER TE3', 0.25)):
+                put(k, te * frac, "Symmetric spacing (TE/4, TE/2, TE/4): the scan's own is not "
+                                  "in the data header")
+    if fida:
+        put('TM', FIDA_SCRIPTS['steam']['tm'], "FID-A's run_simSteamShaped.m: TM 32 ms")
+    elif spant:
+        put('TM', 20.0, "spant's seq_steam_ideal: TM 20 ms")
+    else:
+        put('TM', 10.0, "Short mixing time commonly used; this data header holds no TM")
     # the engines' numerical settings (measured with universal PRESS at 3 T, 21 Dec 2026)
-    put('Pulse Step', 10.0, "10 µs: within 0.8 % of the full waveform at 2.3 x the time of "
-                            "spant's own 100 µs (1.6-2.5 % high)")
+    put('Pulse Step', 100.0, "spant's own 100 µs (10 µs: within 0.8 % of the full waveform at "
+                             "2.3 x the time; 100 µs: 1.6-2.5 % high)")
     put('Carriers per Bandwidth', 30, "30 per pulse bandwidth over each metabolite's shifts "
                                       "+- the bandwidth (spant's own 10 over -4..10 ppm: +-2 %)")
-    put('Points per Pulse', 500, "500 block means per pulse: 0.05 % from the full waveform at "
-                                 "about 1/11 of its time")
+    put('Points per Pulse', 'all', "Every sample, as FSL-MRS plays it (500: 0.05 % from it at "
+                                   "about 1/11 of the time)")
     for ax in ('X', 'Y'):      # a header slab of 3-4 cm against a fixed 3 cm grid left the
         # transition bands (or the slab) off the grid
-        put(f'fov{ax}', grid_extent(p.get(f'thk{ax}')),
-            "Slab + 1 cm: the grid covers its transition bands")
+        put(f'fov{ax}', *grid_extent(backend, p.get(f'thk{ax}')))
     if sequence and sequence.startswith(('MEGA', 'HERMES', 'HERCULES')):
+        if backend.name == 'MRSCloud':      # its own editing pulses (simMRS.json)
+            put('Edit On', 1.9, "MRSCloud's simMRS.json: ON at 1.9 ppm")
+            put('Edit Off', 7.5, "MRSCloud's simMRS.json: OFF at 7.5 ppm")
+            put('Edit Tp', 20.0, "MRSCloud's simMRS.json: 20 ms editing pulses")
+            return out
+        if fida and 'on' in sc:
+            put('Edit On', sc['on'], f"FID-A's {sc['src']}: ON at {sc['on']:g} ppm")
+            put('Edit Off', sc['off'], f"FID-A's {sc['src']}: OFF at {sc['off']:g} ppm")
+            put('Edit Tp', sc['tp'], f"FID-A's {sc['src']}: {sc['tp']:g} ms editing pulse")
+            if 'Edit Pulse Path' in shown:
+                pulse = 'standard:sincgauss-edit-20ms' if sc['tp'] >= 20 else 'standard:sincgauss-edit'
+                put('Edit Pulse Path', pulse, "Sinc-Gaussian editing pulse, own design")
+            return out
+        if spant:
+            put('Edit On', 1.89, "spant's seq_mega_press_ideal: ON at 1.89 ppm")
+            put('Edit Off', 7.5, f"OFF at 7.5 ppm ({_SALEH})")
+            put('Edit Bandwidth (Hz)', 110.0, "spant's seq_mega_press_ideal: 110 Hz")
+            return out
         put('Edit On', 1.9, f"GABA editing at 1.9 ppm ({_SALEH})")
         put('Edit Off', 7.5, f"OFF at 7.5 ppm ({_SALEH})")
         hermes = sequence.startswith(('HERMES', 'HERCULES'))
         tp = 20.0 if hermes else 15.0
         src = (f"20 ms editing pulses, as in HERMES ({_SALEH})" if hermes
                else f"15 ms editing pulse ({_SALEH})")
-        if backend.name == 'MRSCloud':      # its own editing pulses, their own duration
-            return out
         if sequence == 'MEGA-sLASER' and te is not None and 'Edit Tp' in shown:
             fit = 2 * (te / 8 - 0.01)          # FSL-MRS: two editing pulses inside TE/4 gaps
             if fit < tp:
