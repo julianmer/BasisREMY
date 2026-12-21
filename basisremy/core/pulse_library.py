@@ -405,12 +405,26 @@ def echo_beta(pulse: Pulse, offsets_hz, tp_ms: float | None = None):
 
 def bandwidth_hz(pulse: Pulse, tp_ms: float | None = None, span_hz: float = 20000.0,
                  points: int = 4001) -> float:
-    """Bandwidth as FID-A measures it: Mz < 0 (ref/inv) or |Mxy| > 0.5 (exc) extent."""
+    """Bandwidth as FID-A measures it: Mz < 0 (ref/inv) or |Mxy| > 0.5 (exc) extent. Found on
+    the grid, then each edge to 1/1000 of a grid step (FID-A: 0.1 Hz); the grid's 10 Hz steps
+    alone made universal-ref 1320 Hz instead of 1339 (21 Dec 2026)."""
+    def inside(offsets):
+        m = bloch_profile(pulse, offsets, tp_ms)
+        return (np.abs(m[0] + 1j * m[1]) > 0.5) if pulse.kind == 'exc' else (m[2] < 0)
+
     off = np.linspace(-span_hz, span_hz, points)
-    m = bloch_profile(pulse, off, tp_ms)
-    sel = (np.abs(m[0] + 1j * m[1]) > 0.5) if pulse.kind == 'exc' else (m[2] < 0)
-    idx = np.where(sel)[0]
-    return float(off[idx[-1]] - off[idx[0]]) if idx.size else 0.0
+    idx = np.where(inside(off))[0]
+    if not idx.size:
+        return 0.0
+    lo, hi = off[idx[0]], off[idx[-1]]
+    step = off[1] - off[0]
+    fine = np.linspace(0.0, step, 1001)
+    sel = inside(np.concatenate([lo - step + fine, hi + fine]))
+    if idx[0] > 0:                          # first inside between the last outside and lo
+        lo = lo - step + fine[np.argmax(sel[:fine.size])]
+    if idx[-1] < points - 1:                # last inside between hi and the first outside
+        hi = hi + fine[fine.size - 1 - np.argmax(sel[fine.size:][::-1])]
+    return float(hi - lo)
 
 
 #**************************************************************************************************#

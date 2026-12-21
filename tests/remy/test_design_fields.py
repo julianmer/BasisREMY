@@ -121,7 +121,7 @@ def test_designer_takes_the_header_waveform(tmp_path, monkeypatch):
 @pytest.mark.remy
 def test_designer_uses_the_header_gradient_system(tmp_path, monkeypatch):
     """Dataset_00 (Bruker 14 T STEAM, TE 3 ms) fits only with its own gradients (992 mT/m, 0.27 ms);
-    a clinical 80 mT/m / 0.4 ms system misses by 0.06 ms. The .seq keeps them for a read-back."""
+    a clinical 80 mT/m / 0.4 ms system misses by 0.08 ms. The .seq keeps them for a read-back."""
     from basisremy.core import sequence_design as sd
     path = 'example_data/BasisREMY_testDatasets/Dataset_00_Bruker_14T_STEAM_08/Dataset_00_Bruker_14T_STEAM_08_method'
     if not os.path.exists(path):
@@ -136,5 +136,5 @@ def test_designer_uses_the_header_gradient_system(tmp_path, monkeypatch):
     seq = sd.write_seq(d, str(tmp_path / 'ds00.seq'))
     assert sd.read_design(seq).gradients == {'max_mT_m': 992.371, 'rise_ms': 0.27}
     d.gradients = None
-    with pytest.raises(ValueError, match='0.06 ms'):
+    with pytest.raises(ValueError, match='0.08 ms'):
         sd.write_seq(d, str(tmp_path / 'clinical.seq'))

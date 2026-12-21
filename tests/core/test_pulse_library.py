@@ -27,6 +27,15 @@ def test_sinc_and_hs_bandwidth_follow_the_design():
     assert pl.bandwidth_hz(hs, span_hz=20000) == pytest.approx(hs.bw_hz, rel=0.05)
 
 
+def test_bandwidth_edges_are_exact_not_grid_steps():
+    """The default grid has 10 Hz steps; the edges are refined below them (sinc-ref 5 ms: 1117.3
+    Hz, the grid alone gave 1100): just inside each edge Mz < 0, just outside not."""
+    p = pl.make_standard('sinc-ref')
+    half = pl.bandwidth_hz(p, 5.0) / 2
+    mz = pl.bloch_profile(p, [-half - 0.05, -half + 0.05, half - 0.05, half + 0.05], 5.0)[2]
+    assert mz[1] < 0 and mz[2] < 0 and mz[0] >= 0 and mz[3] >= 0
+
+
 def test_gaussian_is_calibrated_to_its_fwhm():
     g = pl.gauss(14.0, 88.0)
     assert pl.bandwidth_hz(g, span_hz=400, points=4001) == pytest.approx(88.0, rel=0.03)
