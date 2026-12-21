@@ -1069,11 +1069,6 @@ def fsl_sequences(path: str, params: dict) -> dict:
             seq['resolution'] = [res if a in half_mm else 1 for a in _AXES]
             for a, h in half_mm.items():
                 seq[a] = [-h, h]
-            # denmatsim returns the mean over each axis's grid, which spans twice the slab:
-            # the backend multiplies by this to get the mean over the slab (grid step times
-            # the sum, over the slab), the level of the same sequence with ideal pulses
-            if res > 1:
-                seq['slabNorm'] = (2.0 * res / (res - 1)) ** len(half_mm)
         edit = next((r for r in rf if r.role == 'edit'), None)
         label = None
         if acq < len(labels):                     # the design's own sub-experiment names

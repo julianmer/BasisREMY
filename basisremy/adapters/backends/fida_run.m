@@ -117,7 +117,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     accumFid = accumFid + out.fids(:);
                 end
             end
-            accumFid = accumFid / (nX * nY) * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
+            accumFid = accumFid / (nX * nY) / vox_ratio(thkX, thkY, fovX, fovY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -202,7 +202,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     accumFid = accumFid + out.fids(:);
                 end
             end
-            accumFid = accumFid / (nX * nY) * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
+            accumFid = accumFid / (nX * nY) / vox_ratio(thkX, thkY, fovX, fovY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -249,7 +249,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (nX * nY) * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
+            accumFid = accumFid / (nX * nY) / vox_ratio(thkX, thkY, fovX, fovY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -287,7 +287,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     accumFid = accumFid + posFid;
                 end
             end
-            accumFid = accumFid / npos * slab_norm(fov, thk, npos);
+            accumFid = accumFid / npos / (thk / fov);            % run_simSpinEchoShaped.m's voxRatio
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -362,7 +362,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (numel(editPhCyc1) * numel(editPhCyc2));
+            % run_simMegaPressShapedEdit.m sums the edit phase cycle unscaled
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -455,8 +455,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (nX * nY * 4) ...
-                       * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
+            accumFid = accumFid / (nX * nY * 4) / vox_ratio(thkX, thkY, fovX, fovY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -520,8 +519,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (nX * nY * 4) ...
-                       * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
+            accumFid = accumFid / (nX * nY * 4) / vox_ratio_mega(thkX, thkY, fovX, fovY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -572,7 +570,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
             y = linspace(-fovY/2, fovY/2, nY);
             accumFid = megapress_shaped_fast(n, sw, Bfield, lw, taus, sys, ...
                            editRFshift, editTp, refRF, refTp, Gx, Gy, x, y);
-            accumFid = accumFid * slab_norm(fovX, thkX, nX) * slab_norm(fovY, thkY, nY);
+            accumFid = accumFid / vox_ratio_mega(thkX, thkY, fovX, fovY);
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -640,8 +638,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     end
                 end
             end
-            accumFid = accumFid / (npos * numel(editPhCyc1) * numel(editPhCyc2)) ...
-                       * slab_norm(fov, thk, npos);
+            % run_simMegaSpecialShaped.m sums positions and edit phase cycle unscaled
             fid_re = real(accumFid); fid_im = imag(accumFid);
             npts   = numel(accumFid);
             sw_out = sw;
@@ -822,14 +819,18 @@ function fid = megapress_shaped_fast(n, sw, Bfield, lw, taus, sys, editRF, editT
     fid = out.fids(:) / (numel(x) * numel(y));
 end
 
-function s = slab_norm(fov, thk, npts)
-% Turns the mean over linspace(-fov/2, fov/2, npts) into the mean over the slab:
-% the sum times the grid step fov/(npts-1), over thk. The plain mean made every
-% amplitude follow the simulated extent (slab / extent of the ideal-pulse level).
-% A grid inside the slab is the slab's mean already.
-    if fov <= thk || npts < 2
-        s = 1;
+function r = vox_ratio(thkX, thkY, fovX, fovY)
+% FID-A's run scripts (run_simPressShaped_fast.m etc.): the mean over the grid is divided by
+% voxRatio, the slabs' share of the simulated extent
+    r = (thkX * thkY) / (fovX * fovY);
+end
+
+
+function r = vox_ratio_mega(thkX, thkY, fovX, fovY)
+% FID-A's MEGA-PRESS run scripts: voxRatio only when fovX > thkX
+    if fovX > thkX
+        r = (thkX * thkY) / (fovX * fovY);
     else
-        s = (fov / thk) * npts / (npts - 1);
+        r = 1;
     end
 end

@@ -181,37 +181,32 @@ class TestJob:
             with pytest.raises(ValueError, match='above 0'):
                 backend._build_job({**p, key: 0}, 'naa')
 
-    def test_press_shaped_is_normalised_to_the_slab(self, backend, tmp_path, monkeypatch):
-        """spant returns the mean over its carrier positions; the result is taken to the mean over
-        the slab of each of the two pulses (measured 4 Dec 2026: shaped PRESS was 0.29 x the
-        ideal-pulse level). The worker spans the molecule's shifts +- the pulse bandwidth, 30
-        positions per bandwidth: -4..10 ppm cut Lac's slab (1.027 x FID-A; 21 Dec 2026), and 10
-        positions made the level differ by 9 % between metabolites (19 Dec 2026)."""
+    def test_press_shaped_keeps_spants_level(self, backend, tmp_path, monkeypatch):
+        """spant returns the mean over its carrier positions, and that is what BasisREMY gives
+        (engines as published, 21 Dec 2026; it was rescaled to the mean over the slab). The
+        worker spans the molecule's shifts +- the pulse bandwidth, 30 positions per bandwidth."""
         from basisremy.core.pulse_library import bandwidth_hz, make_standard, resolve_pulse
         jobs = []
-        xy = np.linspace(-7.5, 12.0, 61).tolist()      # what the worker reports it used
         monkeypatch.setattr(spant_manager, 'preferred_runtime', lambda: 'local')
         monkeypatch.setattr(spant_manager, 'ensure_runtime', lambda runtime: 'stub')
         monkeypatch.setattr(spant_manager, 'run_worker', lambda job, runtime=None: jobs.append(job) or {
             'basis': {m: {'re': [1.0, 0.0], 'im': [0.0, 0.0]} for m in job['metabolites']},
-            'xy_pulse_ppm': xy})
+            'xy_pulse_ppm': np.linspace(-7.5, 12.0, 61).tolist()})
         params = {**_BASE, 'Sequence': 'PRESS shaped', 'RefTp': 5.0, 'Flip Angle': 180,
                   'Path to Pulse': resolve_pulse('standard:sinc-ref', str(tmp_path))}
         bw = bandwidth_hz(make_standard('sinc-ref'), 5.0)
         f0 = 42.577 * 3.0                              # Hz per ppm
-        level = 2.0                                    # spant's half amplitude, see below
         fid = backend.run_simulation(params)['naa']
         job = jobs[-1]
         assert job['pulse_bw_hz'] == pytest.approx(bw, abs=0.5)
         assert job['xy_margin_ppm'] == pytest.approx(bw / f0, rel=1e-3)
         assert job['xy_step_ppm'] == pytest.approx(bw / f0 / 30, rel=1e-3)
-        span = 19.5 * f0
-        assert fid[0].real == pytest.approx(level * (span / bw * 61 / 60) ** 2, rel=1e-3)
+        assert fid[0].real == 1.0
 
-    def test_level_is_the_other_engines(self, backend, monkeypatch):
-        """spant's signals are half those of FID-A, FSL-MRS and Vespa (ideal PRESS, Cr peak: 842
-        against 1691, 19 Dec 2026), except STEAM, which spant doubles itself: a spant basis set
-        was half the level of the same scan's on another engine."""
+    def test_level_is_spants_own(self, backend, monkeypatch):
+        """spant's signals as spant gives them: half those of FID-A, FSL-MRS and Vespa (ideal
+        PRESS, Cr peak: 842 against 1691, 19 Dec 2026) and STEAM doubled by spant itself. They
+        were doubled to the other engines' level until 21 Dec 2026 (engines as published)."""
         one = {'re': [1.0, 0.0], 'im': [0.0, 0.0]}
         monkeypatch.setattr(spant_manager, 'preferred_runtime', lambda: 'local')
         monkeypatch.setattr(spant_manager, 'ensure_runtime', lambda runtime: 'stub')
@@ -219,10 +214,10 @@ class TestJob:
             'basis': {m: {'on': one, 'off': one} if job['sequence'] == 'mega_press' else one
                       for m in job['metabolites']}})
         for seq in ('PRESS', 'Spin Echo', 'sLASER', 'Pulse-acquire'):
-            assert backend.run_simulation({**_BASE, 'Sequence': seq})['naa'][0].real == 2.0, seq
+            assert backend.run_simulation({**_BASE, 'Sequence': seq})['naa'][0].real == 1.0, seq
         mega = backend.run_simulation({**_BASE, 'Sequence': 'MEGA-PRESS', 'TE': 68, 'Edit On': 1.9,
                                        'Edit Off': 7.5, 'Edit Bandwidth (Hz)': 110})
-        assert mega['naa (ON)'][0].real == 2.0 and mega['naa (OFF)'][0].real == 2.0
+        assert mega['naa (ON)'][0].real == 1.0 and mega['naa (OFF)'][0].real == 1.0
         for variant in SpantBackend._STEAM_VARIANTS:
             steam = backend.run_simulation({**_BASE, 'Sequence': 'STEAM', 'TM': 10,
                                             'STEAM Variant': variant})
@@ -341,8 +336,8 @@ class TestSpantLive:
             s2 = np.abs(np.fft.fftshift(np.fft.fft(fida[b])))
             r = np.corrcoef(s1[win], s2[win])[0, 1]
             assert r > 0.99, f"{a}: r = {r:.3f} against FID-A"
-            if a in ('naa', 'cr'):                 # singlets: the level too (spant's was half)
-                assert s1[win].max() == pytest.approx(s2[win].max(), rel=0.02), a
+            if a in ('naa', 'cr'):                 # singlets: spant's level is half FID-A's
+                assert 2 * s1[win].max() == pytest.approx(s2[win].max(), rel=0.02), a
         # STEAM: spant doubles its own, so it is level with FID-A's as it comes
         steam = {'Sequence': 'STEAM', 'TE': 20, 'TM': 10}
         s1 = SpantBackend().run_simulation({**_BASE, **steam, 'Metabolites': ['cr']})['cr']

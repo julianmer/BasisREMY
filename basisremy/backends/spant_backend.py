@@ -313,25 +313,6 @@ class SpantBackend(Backend):
     _PULSE_STEP_US = 10.0
 
     @staticmethod
-    def _slab_norm(job, xy):
-        """Factor from spant's mean over its carrier positions ``xy`` [ppm] to the mean over
-        the slab."""
-        bw = job['pulse_bw_hz']
-        span = (xy[-1] - xy[0]) * job['ft_hz'] / 1e6
-        if not 0 < bw < span:
-            return 1.0
-        n = len(xy)
-        return (span / bw * n / (n - 1)) ** 2      # two refocusing pulses
-
-    @staticmethod
-    def _level(job):
-        """Factor to the other engines' amplitude: spant's signals are half of theirs (Cr peak,
-        ideal PRESS: 842 against 1691 on FID-A and FSL-MRS, 1687 on Vespa; the same on spin
-        echo, sLASER, MEGA-PRESS and pulse-acquire; 19 Dec 2026). Not STEAM: spant doubles its
-        stimulated echo (amp_scale = 2), which is then level with FID-A's and FSL-MRS's."""
-        return 1.0 if job['sequence'] == 'steam' else 2.0
-
-    @staticmethod
     def _fid(entry):
         # spant's signals rotate in the opposite sense to FID-A's (and to the
         # fft + "4.65 + f/f0" axis the GUI and exporters assume): taken as-is,
@@ -361,17 +342,13 @@ class SpantBackend(Backend):
                 job = self._build_job(params, metab)
                 result = spant_manager.run_worker(job, runtime=runtime)
                 entry = result['basis'][metab]
-                level = self._level(job)
                 if job['sequence'] == 'mega_press':
-                    on, off = level * self._fid(entry['on']), level * self._fid(entry['off'])
+                    on, off = self._fid(entry['on']), self._fid(entry['off'])
                     basis[f'{metab} (ON)'] = on
                     basis[f'{metab} (OFF)'] = off
                     basis[f'{metab} (DIFF)'] = on - off
-                elif job['sequence'] == 'press_shaped':
-                    basis[metab] = level * self._fid(entry) * self._slab_norm(
-                        job, result['xy_pulse_ppm'])
                 else:
-                    basis[metab] = level * self._fid(entry)
+                    basis[metab] = self._fid(entry)
                 print(f"  ✓ {metab} simulated (spant {result.get('spant_version', '')})")
             except Exception as exc:  # noqa: BLE001
                 print(f"  ✗ {metab}: {exc}")

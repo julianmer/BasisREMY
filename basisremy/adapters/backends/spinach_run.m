@@ -342,14 +342,11 @@ function [x, y] = spatial_grid(fovX, fovY, nX, nY)
 end
 
 
-function s = slab_norm(fov, thk, npts)
-    % the mean over linspace(-fov/2, fov/2, npts) as the mean over the slab (as fida_run.m):
-    % the plain mean made the amplitude follow the simulated extent
-    if fov <= thk || npts < 2
-        s = 1;
-    else
-        s = (fov / thk) * npts / (npts - 1);
-    end
+function s = slab_norm(fov, thk, ~)
+    % the grid mean over the slabs' share of the extent, FID-A's voxRatio
+    % (run_simPressShaped_fast.m, run_simSemiLASERShaped_fast.m): Spinach publishes no MRS
+    % sequence, ours follow FID-A's
+    s = fov / thk;
 end
 
 function rho = pulse(rho, L, angle)
