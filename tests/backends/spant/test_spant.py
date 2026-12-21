@@ -155,6 +155,7 @@ class TestJob:
                                   'Path to Pulse': str(pulse), 'RefTp': 5.0,
                                   'Flip Angle': 180}, 'naa')
         assert job['pulse_format'] == 'pta' and job['pulse_dur_s'] == pytest.approx(0.005)
+        assert job['fs_resamp_s'] == 1e-5        # spant's own 100 us: singlets 2 % high
 
     def test_press_shaped_is_normalised_to_the_slab(self, backend, tmp_path, monkeypatch):
         """spant returns the mean over its carrier positions across 14 ppm; the result is taken

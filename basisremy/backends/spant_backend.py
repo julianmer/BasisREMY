@@ -251,7 +251,8 @@ class SpantBackend(Backend):
                        pulse_dur_s=self._num(params, 'RefTp', 'pulse duration in ms') / 1e3,
                        refoc_flip_deg=float(params.get('Flip Angle') or 180.0),
                        xy_pulse_ppm=np.linspace(*self._SHAPED_RANGE,
-                                                self._SHAPED_POINTS).tolist())
+                                                self._SHAPED_POINTS).tolist(),
+                       fs_resamp_s=self._PULSE_STEP_S)
         elif key == 'steam':
             job.update(te_s=te / 1e3,
                        tm_s=self._num(params, 'TM', 'mixing time in ms') / 1e3,
@@ -287,6 +288,10 @@ class SpantBackend(Backend):
     # at 3 T, and the level followed where each metabolite's slab (1.1-1.3 kHz) fell between
     # them (+-2 % per pulse, 9 % between metabolites; 40: within 0.5 %; 19 Dec 2026)
     _SHAPED_RANGE, _SHAPED_POINTS = (-4.0, 10.0), 40
+    # spant resamples the pulse to fs_resamp (its own 100 us: 70 points for a 7 ms universal-ref,
+    # singlets 1.6-2.5 % above FID-A; 10 us within 0.8 % at 2.3 x the time, 1 us exact at 14 x;
+    # full panel 24 / 56 / 329 s; 21 Dec 2026)
+    _PULSE_STEP_S = 1e-5
 
     def _slab_norm(self, job):
         """Factor from spant's mean over its carrier positions to the mean over the slab."""

@@ -21,7 +21,8 @@
 #   steam_variant "ideal" | "cof" | "young"
 #   edit_on_ppm, edit_off_ppm, edit_bw_hz, edit_steps   MEGA-PRESS
 #   pulse_file, pulse_format ("pta" | "bruker" | "ascii"), pulse_dur_s,
-#   refoc_flip_deg, xy_pulse_ppm (carrier positions)      PRESS shaped
+#   refoc_flip_deg, xy_pulse_ppm (carrier positions),
+#   fs_resamp_s (pulse resampling step)                   PRESS shaped
 #   metabolites   spant molecule names (get_mol_names())
 #
 # out.json
@@ -86,7 +87,8 @@ run_job <- function(job) {
                          pulse_dur = job$pulse_dur_s,
                          pulse_file_format = job$pulse_format,
                          refoc_flip_angle = job$refoc_flip_deg %||% 180,
-                         xy_pulse_ppm = job$xy_pulse_ppm),      # NULL: spant's own 10
+                         xy_pulse_ppm = job$xy_pulse_ppm,       # NULL: spant's own 10
+                         fs_resamp = job$fs_resamp_s %||% 1e-4),
     steam         = list(TE = job$te_s, TM = job$tm_s),
     slaser        = list(TE1 = job$te1_s, TE2 = job$te2_s, TE3 = job$te3_s),
     spin_echo     = list(TE = job$te_s),
