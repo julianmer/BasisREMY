@@ -305,6 +305,28 @@ class TestMRSCloudLive:
         assert a, list(out[15.0])
         assert not np.allclose(out[15.0][a[0]], out[20.0][a[0]], rtol=1e-3, atol=1e-6)
 
+    def test_matches_mrscloud_as_published(self, backend):
+        """The adapter must give what MRSCloud's own runner gives (its simMRS.json carrier,
+        3.0 ppm, places the slabs), moved to BasisREMY's 4.65 ppm frame. It simulated at 4.65
+        ppm, which shifted Lac's slabs past the simulated region (21 Dec 2026)."""
+        if backend.octave is None:
+            backend.initialize_octave(prefer_docker=True)
+        save_dir = os.path.relpath(backend.ensure_workdir())
+        backend._stage_pulse_shims(save_dir)     # the excitation file it loads (unused in PRESS)
+        backend.setup_octave_paths()
+        backend.octave.addpath(os.path.relpath(os.path.dirname(__file__)))
+        re, im, sw, hz_per_ppm, centre = backend.octave.feval(
+            'mrscloud_published', 'Lac', 'Universal_Philips', 35.0, 9.0, save_dir, nout=5)
+        published = np.ravel(re) + 1j * np.ravel(im)
+        out = backend.octave.feval('mrscloud_run_metab', 'Lac', 'Universal_Philips', 'UnEdited',
+                                   'PRESS', 35.0, '3T', '', 1.9, 7.5, 20.0, 9.0, save_dir,
+                                   0.0, 0.0, 0.0, nout=5)
+        ours = np.ravel(out[0]) + 1j * np.ravel(out[1])
+        t = np.arange(ours.size) / float(sw)
+        back = ours * np.exp(2j * np.pi * (4.65 - float(centre)) * float(hz_per_ppm) * t)
+        assert np.linalg.norm(published) > 0
+        assert np.linalg.norm(back - published) / np.linalg.norm(published) < 1e-9
+
     @pytest.mark.parametrize("sequence,localization", [
         # runnable from the public MRSCloud repo (bundled universal waveforms)
         ('UnEdited', 'PRESS'),

@@ -104,7 +104,8 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz, sub_re, sub_im] = mrscloud_run_m
     MRS_temp.metab          = metab;
     MRS_temp.Nmetab         = 1;
     MRS_temp.flipAngle      = 180;
-    MRS_temp.centreFreq     = 4.65;  % carrier at water (4.65 ppm) — must match plot offset
+    MRS_temp.centreFreq     = 3.0;   % MRSCloud's carrier (simMRS.json private.centreFreq): it
+                                     % places the slabs; the FID is moved to 4.65 ppm at the end
     MRS_temp.edit_flipAngle = 180;
     MRS_temp.excflipAngle   = 90;
     MRS_temp.nX             = spatial_points;
@@ -245,8 +246,6 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz, sub_re, sub_im] = mrscloud_run_m
         error('mrscloud_run_metab: unexpected output type for %s', metab);
     end
 
-    fid_re = real(fid);
-    fid_im = imag(fid);
     npts   = numel(fid);
     switch sequence
         case 'MEGA'                                          % edit-OFF
@@ -256,6 +255,15 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz, sub_re, sub_im] = mrscloud_run_m
         otherwise
             sub = [];
     end
+    % from MRSCloud's frame (centreFreq) to BasisREMY's 4.65 ppm one
+    t = (0:numel(fid) - 1)' / MRS_opt.sw;
+    rot = exp(-1i * 2 * pi * (4.65 - MRS_opt.centreFreq) * MRS_opt.Bfield * MRS_opt.gamma / 1e6 * t);
+    fid = fid .* rot;
+    if ~isempty(sub)
+        sub = sub .* rot;
+    end
+    fid_re = real(fid);
+    fid_im = imag(fid);
     sub_re = real(sub);
     sub_im = imag(sub);
 
