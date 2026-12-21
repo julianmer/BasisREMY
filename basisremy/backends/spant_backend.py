@@ -247,11 +247,18 @@ class SpantBackend(Backend):
                     "or two-column ASCII) is required for PRESS shaped.")
             ext = os.path.splitext(str(pulse))[1].lower()
             fmt = 'pta' if ext == '.pta' else 'bruker' if ext in ('.exc', '.inv', '.rfc') else 'ascii'
+            from basisremy.core.pulse_library import bandwidth_hz
+            from basisremy.core.sequence_view import read_pulse
+            dur_s = self._num(params, 'RefTp', 'pulse duration in ms') / 1e3
+            bw = bandwidth_hz(read_pulse(str(pulse), 'ref'), dur_s * 1e3)
+            if bw <= 0:
+                raise ValueError("spant: the refocusing pulse inverts no band (Mz < 0 nowhere); "
+                                 "check 'Path to Pulse' and 'RefTp'.")
+            bw_ppm = bw / ft_hz * 1e6
             job.update(pulse_file=os.path.abspath(str(pulse)), pulse_format=fmt,
-                       pulse_dur_s=self._num(params, 'RefTp', 'pulse duration in ms') / 1e3,
+                       pulse_dur_s=dur_s, pulse_bw_hz=bw,
                        refoc_flip_deg=float(params.get('Flip Angle') or 180.0),
-                       xy_pulse_ppm=np.linspace(*self._SHAPED_RANGE,
-                                                self._SHAPED_POINTS).tolist(),
+                       xy_margin_ppm=bw_ppm, xy_step_ppm=bw_ppm / self._CARRIERS_PER_BW,
                        fs_resamp_s=self._PULSE_STEP_S)
         elif key == 'steam':
             job.update(te_s=te / 1e3,
@@ -284,21 +291,22 @@ class SpantBackend(Backend):
 
     # ------------------------------------------------------------ simulation
     # spant's seq_press_2d_shaped plays each refocusing pulse at carrier positions xy_pulse_ppm
-    # (its own: 10 from -4 to 10 ppm) and returns the plain mean. 40 here: 10 are 199 Hz apart
-    # at 3 T, and the level followed where each metabolite's slab (1.1-1.3 kHz) fell between
-    # them (+-2 % per pulse, 9 % between metabolites; 40: within 0.5 %; 19 Dec 2026)
-    _SHAPED_RANGE, _SHAPED_POINTS = (-4.0, 10.0), 40
+    # (its own: 10 from -4 to 10 ppm) and returns the plain mean. The worker spans the molecule's
+    # shifts +- the pulse bandwidth (each spin's slab and transition bands, as the other engines'
+    # 2 x slab grid; -4..10 cut Lac's: 1.027 x FID-A, 1.002 wider; 21 Dec 2026), 30 positions
+    # per bandwidth (10 over -4..10, 199 Hz apart at 3 T: the level followed where each slab fell
+    # between them, +-2 % per pulse; 40, 46 Hz apart: within 0.5 %; 19 Dec 2026)
+    _CARRIERS_PER_BW = 30
     # spant resamples the pulse to fs_resamp (its own 100 us: 70 points for a 7 ms universal-ref,
     # singlets 1.6-2.5 % above FID-A; 10 us within 0.8 % at 2.3 x the time, 1 us exact at 14 x;
     # full panel 24 / 56 / 329 s; 21 Dec 2026)
     _PULSE_STEP_S = 1e-5
 
-    def _slab_norm(self, job):
-        """Factor from spant's mean over its carrier positions to the mean over the slab."""
-        from basisremy.core.pulse_library import bandwidth_hz
-        from basisremy.core.sequence_view import read_pulse
-        bw = bandwidth_hz(read_pulse(job['pulse_file'], 'ref'), job['pulse_dur_s'] * 1e3)
-        xy = job['xy_pulse_ppm']
+    @staticmethod
+    def _slab_norm(job, xy):
+        """Factor from spant's mean over its carrier positions ``xy`` [ppm] to the mean over
+        the slab."""
+        bw = job['pulse_bw_hz']
         span = (xy[-1] - xy[0]) * job['ft_hz'] / 1e6
         if not 0 < bw < span:
             return 1.0
@@ -350,7 +358,8 @@ class SpantBackend(Backend):
                     basis[f'{metab} (OFF)'] = off
                     basis[f'{metab} (DIFF)'] = on - off
                 elif job['sequence'] == 'press_shaped':
-                    basis[metab] = level * self._fid(entry) * self._slab_norm(job)
+                    basis[metab] = level * self._fid(entry) * self._slab_norm(
+                        job, result['xy_pulse_ppm'])
                 else:
                     basis[metab] = level * self._fid(entry)
                 print(f"  ✓ {metab} simulated (spant {result.get('spant_version', '')})")

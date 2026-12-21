@@ -21,13 +21,15 @@
 #   steam_variant "ideal" | "cof" | "young"
 #   edit_on_ppm, edit_off_ppm, edit_bw_hz, edit_steps   MEGA-PRESS
 #   pulse_file, pulse_format ("pta" | "bruker" | "ascii"), pulse_dur_s,
-#   refoc_flip_deg, xy_pulse_ppm (carrier positions),
-#   fs_resamp_s (pulse resampling step)                   PRESS shaped
+#   refoc_flip_deg, fs_resamp_s (pulse resampling step),
+#   xy_margin_ppm, xy_step_ppm (carrier positions: the molecules' shifts
+#   +- margin, steps of at most step)                     PRESS shaped
 #   metabolites   spant molecule names (get_mol_names())
 #
 # out.json
 #   {"ok": true, "spant_version": "4.4.0",
-#    "basis": {"<name>": {"re": [...], "im": [...], "spant_name": "NAA"}}}
+#    "basis": {"<name>": {"re": [...], "im": [...], "spant_name": "NAA"}},
+#    "xy_pulse_ppm": [...]}   (PRESS shaped: the carrier positions used)
 #   MEGA-PRESS: {"<name>": {"on": {"re", "im"}, "off": {"re", "im"}, ...}}
 #   {"ok": false, "error": "..."} on failure.
 
@@ -67,6 +69,13 @@ run_job <- function(job) {
 
   # ---- pulse sequence -----------------------------------------------------
   seq_key <- job$sequence
+  xy <- NULL
+  if (seq_key == "press_shaped") {
+    shifts <- unlist(lapply(mols, function(m) lapply(m$spin_groups, function(g) g$chem_shift)))
+    lo <- min(shifts) - job$xy_margin_ppm
+    hi <- max(shifts) + job$xy_margin_ppm
+    xy <- seq(lo, hi, length.out = ceiling((hi - lo) / job$xy_step_ppm) + 1)
+  }
   steam_variant <- job$steam_variant %||% "ideal"
   pul_seq <- switch(seq_key,
     press         = seq_press_ideal,
@@ -87,7 +96,7 @@ run_job <- function(job) {
                          pulse_dur = job$pulse_dur_s,
                          pulse_file_format = job$pulse_format,
                          refoc_flip_angle = job$refoc_flip_deg %||% 180,
-                         xy_pulse_ppm = job$xy_pulse_ppm,       # NULL: spant's own 10
+                         xy_pulse_ppm = xy,
                          fs_resamp = job$fs_resamp_s %||% 1e-4),
     steam         = list(TE = job$te_s, TM = job$tm_s),
     slaser        = list(TE1 = job$te1_s, TE2 = job$te2_s, TE3 = job$te3_s),
@@ -134,7 +143,7 @@ run_job <- function(job) {
   }
 
   list(ok = TRUE, spant_version = as.character(packageVersion("spant")),
-       basis = basis_out)
+       basis = basis_out, xy_pulse_ppm = xy)
 }
 
 res <- tryCatch({

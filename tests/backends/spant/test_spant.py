@@ -149,8 +149,8 @@ class TestJob:
     def test_press_shaped_needs_pulse(self, backend, tmp_path):
         with pytest.raises(ValueError, match='Path to Pulse'):
             backend._build_job({**_BASE, 'Sequence': 'PRESS shaped'}, 'naa')
-        pulse = tmp_path / 'refoc.pta'
-        pulse.write_text('##\n')
+        from basisremy.core.pulse_library import resolve_pulse
+        pulse = resolve_pulse('standard:sinc-ref', str(tmp_path))   # read for its bandwidth
         job = backend._build_job({**_BASE, 'Sequence': 'PRESS shaped',
                                   'Path to Pulse': str(pulse), 'RefTp': 5.0,
                                   'Flip Angle': 180}, 'naa')
@@ -158,28 +158,31 @@ class TestJob:
         assert job['fs_resamp_s'] == 1e-5        # spant's own 100 us: singlets 2 % high
 
     def test_press_shaped_is_normalised_to_the_slab(self, backend, tmp_path, monkeypatch):
-        """spant returns the mean over its carrier positions across 14 ppm; the result is taken
-        to the mean over the slab of each of the two pulses (measured 4 Dec 2026: shaped PRESS
-        was 0.29 x the ideal-pulse level). 40 positions, not spant's 10: with 10 the level
-        differed by 9 % between metabolites (19 Dec 2026)."""
+        """spant returns the mean over its carrier positions; the result is taken to the mean over
+        the slab of each of the two pulses (measured 4 Dec 2026: shaped PRESS was 0.29 x the
+        ideal-pulse level). The worker spans the molecule's shifts +- the pulse bandwidth, 30
+        positions per bandwidth: -4..10 ppm cut Lac's slab (1.027 x FID-A; 21 Dec 2026), and 10
+        positions made the level differ by 9 % between metabolites (19 Dec 2026)."""
         from basisremy.core.pulse_library import bandwidth_hz, make_standard, resolve_pulse
         jobs = []
+        xy = np.linspace(-7.5, 12.0, 61).tolist()      # what the worker reports it used
         monkeypatch.setattr(spant_manager, 'preferred_runtime', lambda: 'local')
         monkeypatch.setattr(spant_manager, 'ensure_runtime', lambda runtime: 'stub')
         monkeypatch.setattr(spant_manager, 'run_worker', lambda job, runtime=None: jobs.append(job) or {
-            'basis': {m: {'re': [1.0, 0.0], 'im': [0.0, 0.0]} for m in job['metabolites']}})
+            'basis': {m: {'re': [1.0, 0.0], 'im': [0.0, 0.0]} for m in job['metabolites']},
+            'xy_pulse_ppm': xy})
         params = {**_BASE, 'Sequence': 'PRESS shaped', 'RefTp': 5.0, 'Flip Angle': 180,
                   'Path to Pulse': resolve_pulse('standard:sinc-ref', str(tmp_path))}
         bw = bandwidth_hz(make_standard('sinc-ref'), 5.0)
-        span = 14 * 42.577 * 3.0
+        f0 = 42.577 * 3.0                              # Hz per ppm
         level = 2.0                                    # spant's half amplitude, see below
         fid = backend.run_simulation(params)['naa']
-        xy = jobs[-1]['xy_pulse_ppm']
-        assert len(xy) == 40 and (xy[0], xy[-1]) == (-4.0, 10.0)
-        assert fid[0].real == pytest.approx(level * (span / bw * 40 / 39) ** 2, rel=1e-3)
-        assert 2.0 < fid[0].real / level < 4.0
-        # a pulse wider than the 14 ppm spant covers: nothing to normalise by
-        assert backend.run_simulation({**params, 'RefTp': 0.5})['naa'][0].real == level
+        job = jobs[-1]
+        assert job['pulse_bw_hz'] == pytest.approx(bw, abs=0.5)
+        assert job['xy_margin_ppm'] == pytest.approx(bw / f0, rel=1e-3)
+        assert job['xy_step_ppm'] == pytest.approx(bw / f0 / 30, rel=1e-3)
+        span = 19.5 * f0
+        assert fid[0].real == pytest.approx(level * (span / bw * 61 / 60) ** 2, rel=1e-3)
 
     def test_level_is_the_other_engines(self, backend, monkeypatch):
         """spant's signals are half those of FID-A, FSL-MRS and Vespa (ideal PRESS, Cr peak: 842
