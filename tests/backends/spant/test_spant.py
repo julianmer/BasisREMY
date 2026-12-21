@@ -26,6 +26,15 @@ def _rscript_with_spant():
     return r if r and spant_manager.spant_version(r) else None
 
 
+def _spant_runtime():
+    """'local' (an R with spant), else 'docker' (the image the backend builds on first use), or
+    None: the live tests run on whichever the machine has."""
+    if _rscript_with_spant():
+        return 'local'
+    from basisremy.core.octave_manager import docker_disabled
+    return 'docker' if not docker_disabled() and spant_manager.docker_available() else None
+
+
 _BASE = {'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0, 'TE': 35,
          'Linewidth': 1.0, 'Metabolites': ['naa']}
 
@@ -263,16 +272,19 @@ class TestManager:
         assert spant_manager._WORKER.is_file()
 
 
-# ============================================================ live (local R + spant)
+# ============================================================ live (local R or Docker spant)
+_RUNTIME = _spant_runtime()
+
+
 @pytest.mark.backend
 @pytest.mark.slow
-@pytest.mark.skipif(_rscript_with_spant() is None,
-                    reason="no local R with spant (set BASISREMY_RSCRIPT to use one)")
+@pytest.mark.skipif(_RUNTIME is None,
+                    reason="no spant runtime: no local R with spant (BASISREMY_RSCRIPT) and no Docker")
 class TestSpantLive:
 
     @pytest.fixture(autouse=True)
-    def local_runtime(self, monkeypatch):
-        monkeypatch.setenv('BASISREMY_SPANT_RUNTIME', 'local')
+    def runtime(self, monkeypatch):
+        monkeypatch.setenv('BASISREMY_SPANT_RUNTIME', _RUNTIME)
 
     @staticmethod
     def _peak_ppm(fid, bw, bfield):
@@ -344,6 +356,8 @@ class TestSpantLive:
         built on first use elsewhere; here only if it already exists)."""
         import subprocess
         from basisremy.core.octave_manager import docker_disabled
+        if _RUNTIME != 'local':
+            pytest.skip("no local R with spant to compare the Docker image with")
         if docker_disabled():
             pytest.skip('Docker disabled by BASISREMY_NO_DOCKER')
         try:
