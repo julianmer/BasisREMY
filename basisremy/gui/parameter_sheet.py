@@ -133,12 +133,23 @@ def _design_rec(app) -> dict:
     return {k: v for k, v in (getattr(pl, 'rec', None) or {}).items() if k not in app._user_set}
 
 
+def _advanced_rec(app) -> dict:
+    """{key: why} of the engines' numerical settings: no sequence file sets them, so they stay
+    recommendations while one is in use (the sheet's other recommendations are off then)."""
+    b = app.BasisREMY.backend
+    seq, _ = ss.current(app.BasisREMY)
+    keep = _keep(app) | {k for k in ss.recommended(b, seq) if k not in _ADVANCED}
+    return ss.apply_recommended(b, seq, keep)
+
+
 def refresh_states(app) -> None:
     """Re-colour every field (after an edit: recommendations follow TE)."""
     b = app.BasisREMY.backend
     seq, _ = ss.current(app.BasisREMY)
     if not _whole_file(app):
         app._rec = ss.apply_recommended(b, seq, _keep(app))
+    else:
+        app._rec.update(_advanced_rec(app))
     app._rec.update(_design_rec(app))
     app._programmatic = True
     try:
@@ -227,7 +238,7 @@ def build(app) -> None:
     seq, route = ss.current(br)
     whole = _whole_file(app)
     app._fields, app._tooltips = {}, {}
-    app._rec = {} if whole else ss.apply_recommended(b, seq, _keep(app))
+    app._rec = _advanced_rec(app) if whole else ss.apply_recommended(b, seq, _keep(app))
     app._rec.update(_design_rec(app))
     shown = b.get_params_for_mode()
 

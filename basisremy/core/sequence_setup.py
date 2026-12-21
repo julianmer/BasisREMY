@@ -368,8 +368,8 @@ def recommended(backend, sequence: str | None) -> dict:
                               "the data header")
     put('TM', 10.0, "Short mixing time commonly used; this data header holds no TM")
     # the engines' numerical settings (measured with universal PRESS at 3 T, 21 Dec 2026)
-    put('Pulse Step', 10.0, "10 us: within 0.8 % of the full waveform at 2.3 x the time of "
-                            "spant's own 100 us (1.6-2.5 % high)")
+    put('Pulse Step', 10.0, "10 µs: within 0.8 % of the full waveform at 2.3 x the time of "
+                            "spant's own 100 µs (1.6-2.5 % high)")
     put('Carriers per Bandwidth', 30, "30 per pulse bandwidth over each metabolite's shifts "
                                       "+- the bandwidth (spant's own 10 over -4..10 ppm: +-2 %)")
     put('Points per Pulse', 500, "500 block means per pulse: 0.05 % from the full waveform at "
