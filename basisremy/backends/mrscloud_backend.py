@@ -876,7 +876,13 @@ class MRSCloudBackend(Backend):
 
         # MRSCloud's own runner fixes TE = 80 ms for HERMES / HERCULES; the
         # adapter passes the requested TE through to load_parameters instead.
-        if sequence in ('HERMES', 'HERCULES') and abs(te - 80) > 1:
+        # Its edited sLASER (sim_signals_sLASER.m) steps through fixed 80 ms
+        # timing whatever the TE, unless a design brings its own.
+        if (sequence in ('MEGA', 'HERMES', 'HERCULES') and localization == 'sLASER'
+                and not design and abs(te - 80) > 1):
+            print(f"  Note: MRSCloud's {sequence} sLASER has fixed 80 ms timing; "
+                  f"simulating at TE = 80 ms, not your {te:g} ms.")
+        elif sequence in ('HERMES', 'HERCULES') and abs(te - 80) > 1:
             print(f"  Note: MRSCloud's runner uses TE = 80 ms for {sequence}; "
                   f"simulating at your TE = {te:g} ms.")
 

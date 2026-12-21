@@ -955,6 +955,17 @@ _FSL_POINTS = 500      # the sheet's 'Points per Pulse' default: 0.05 % from the
                        # at 1/11 of its time (universal PRESS, 3 T; 21 Dec 2026)
 
 
+def _bin_means(x, n: int):
+    """Means of the piecewise-constant samples ``x`` over ``n`` equal parts of their duration:
+    block means when n divides len(x), and the pulse keeps its length and area otherwise (block
+    means of len(x) // n samples dropped the rest and stretched the remainder over the duration)."""
+    x = np.asarray(x)
+    c = np.concatenate([[0], np.cumsum(x)])
+    edges = np.linspace(0, x.size, n + 1)
+    k = np.minimum(np.floor(edges).astype(int), x.size - 1)
+    return np.diff(c[k] + (edges - k) * x[k]) * n / x.size
+
+
 def fsl_sequences(path: str, params: dict) -> dict:
     """{label: FSL-MRS sequence description} of a .seq, one per acquisition (MEGA: 'ON', 'OFF' by
     the editing frequency; otherwise a single None). B0, the readout and the linewidth come from
@@ -985,10 +996,10 @@ def fsl_sequences(path: str, params: dict) -> dict:
         # pulses (Spin Echo, MEGA-SPECIAL) starts the excitation at +1
         left = sum(r.role == 'ref' for r in rf)
         for i, r in enumerate(rf):
-            # at most ~points samples (block means): denmatsim's cost grows with every sample
-            step = max(1, math.ceil(len(r.signal) / points))
-            n = len(r.signal) // step
-            signal = r.signal[:n * step].reshape(n, step).mean(axis=1)
+            # at most points samples (means over equal parts of the pulse): denmatsim's cost
+            # grows with every sample
+            n = min(len(r.signal), int(points))
+            signal = _bin_means(r.signal, n)
             t = (np.arange(n) + 0.5) / n * r.dur_ms / 1e3
             off = r.freq_offset_hz + r.freq_ppm * hz_per_ppm
             # STEAM's second 90 at phase pi, as FSL-MRS's own STEAM (and its example): the
@@ -996,7 +1007,7 @@ def fsl_sequences(path: str, params: dict) -> dict:
             phase = r.phase_rad + (np.pi if steam and i == 1 else 0.0)
             wave = signal * np.exp(1j * (phase + 2 * np.pi * off * (t - r.dur_ms / 2e3)))
             if r.grad_hz_m is not None:
-                grad = np.asarray(r.grad_hz_m)[:n * step].reshape(n, step).mean(axis=1)
+                grad = _bin_means(r.grad_hz_m, n)
                 g = [[0.0] * n for _ in range(3)]
                 g['xyz'.index(r.slab_axis)] = (grad / GAMMA_HZ_T * 1e3).tolist()
             else:

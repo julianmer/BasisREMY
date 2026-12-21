@@ -140,6 +140,12 @@ def test_fsl_translation_averages_pulses_to_the_sheets_points(tmp_path):
     for bad in ('', 0):
         with pytest.raises(ValueError, match='Points per Pulse'):
             sd.fsl_sequences(path, {**params, 'Points per Pulse': bad})
+    # a count that does not divide the 7000 samples: all of them, over the pulse's own length
+    assert lengths(600) == [600, 600]
+    x = np.arange(7.0) + 1j
+    assert np.allclose(sd._bin_means(x, 7), x)
+    assert np.allclose(sd._bin_means(x, 2), [(0 + 1 + 2 + 0.5 * 3) / 3.5 + 1j,
+                                             (0.5 * 3 + 4 + 5 + 6) / 3.5 + 1j])
 
 
 def test_fsl_translation_rephases_asymmetric_excitation(tmp_path):

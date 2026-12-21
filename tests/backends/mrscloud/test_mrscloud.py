@@ -464,3 +464,28 @@ def test_design_stand_ins_do_not_serve_a_later_run(tmp_path):
         pytest.skip('the MRSCloud checkout holds these waveforms')
     b._drop_design_placeholders()
     assert os.listdir(work) == []
+
+
+@pytest.mark.parametrize("seq,loc,te,says", [
+    ('MEGA', 'sLASER', 68, "fixed 80 ms timing; simulating at TE = 80 ms, not your 68 ms"),
+    ('HERMES', 'sLASER', 68, "fixed 80 ms timing; simulating at TE = 80 ms, not your 68 ms"),
+    ('HERMES', 'PRESS', 68, "simulating at your TE = 68 ms"),
+    ('MEGA', 'sLASER', 80, None),
+])
+def test_te_note_says_what_mrscloud_simulates(monkeypatch, capsys, seq, loc, te, says):
+    """MRSCloud's edited sLASER steps through fixed 80 ms timing whatever the TE: the note said
+    the run was at the user's TE there (21 Dec 2026)."""
+    b = MRSCloudBackend()
+    b.octave = object()
+    monkeypatch.setattr(b, 'setup_octave_paths', lambda *a, **k: None)
+    monkeypatch.setattr(b, '_stage_pulse_shims', lambda *a, **k: None)
+    monkeypatch.setattr(b, '_stage_user_pulse', lambda *a, **k: None)
+    monkeypatch.setattr(b, 'simulate_in_parallel', lambda *a, **k: {})
+    b.run_simulation({**b.optional_params, **b.mandatory_params, 'System': 'Siemens',
+                      'Sequence': seq, 'Localization': loc, 'TE': te, 'Bfield': 3.0,
+                      'Samples': 2048, 'Bandwidth': 2000, 'Metabolites': ['NAA']})
+    out = capsys.readouterr().out
+    if says:
+        assert says in out
+    else:
+        assert 'Note:' not in out
