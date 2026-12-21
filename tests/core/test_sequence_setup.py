@@ -105,6 +105,24 @@ def test_recommended_values(br):
     assert ss.recommended(br.backend, 'MEGA-PRESS')['Edit Bandwidth (Hz)'][0] == pytest.approx(151.6)
 
 
+def test_engine_sampling_is_recommended_where_it_applies(br, tmp_path):
+    ss.apply(br, 'Spant', 'PRESS', {'ref': ss.SHAPED})              # PRESS shaped
+    rec = ss.recommended(br.backend, 'PRESS')
+    assert rec['Pulse Step'][0] == 10.0 and rec['Carriers per Bandwidth'][0] == 30
+    ss.apply(br, 'Spant', 'PRESS')                                  # ideal: no pulse to sample
+    assert 'Pulse Step' not in ss.recommended(br.backend, 'PRESS')
+    ss.apply(br, 'FSL-MRS', 'PRESS')
+    assert 'Points per Pulse' not in ss.recommended(br.backend, 'PRESS')
+    b = br.backend
+    b.set_mode('Custom')
+    b.optional_params['Custom Sequence'] = str(tmp_path / 'design.seq')   # a .seq: shown
+    try:
+        assert ss.recommended(b, 'PRESS')['Points per Pulse'][0] == 500
+    finally:
+        b.optional_params['Custom Sequence'] = None
+        b.set_mode('Simple')
+
+
 def test_value_state():
     rec = {'Tau 1': 'x'}
     assert ss.value_state(None, 'TE', None, set(), {}, rec) == 'missing'

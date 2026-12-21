@@ -20,6 +20,7 @@ import json
 import re
 import numpy as np
 from basisremy.backends.base import Backend
+from basisremy.core.sequence_design import _FSL_POINTS
 
 # denmatsim ships with BasisREMY (basisremy/vendor/fsl_denmatsim, BSD-3): no download needed.
 _DENMATSIM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -134,6 +135,7 @@ class FSLMRSBackend(Backend):
             'sLASER TE3': None,      #   TE/4, TE/2, TE/4
             'Linewidth': 1.0,
             'Custom Sequence': None,
+            'Points per Pulse': _FSL_POINTS,   # .seq translation only, advanced
         }
 
         # Edited sequences: MEGA kinds take the editing frequencies from the
@@ -247,7 +249,8 @@ class FSLMRSBackend(Backend):
                 # a Pulseq file holds no field strength or linewidth (its TE is shown as given)
                 params.update({'TE': self.mandatory_params['TE'],
                                'Bfield': self.mandatory_params['Bfield'],
-                               'Linewidth': self.optional_params['Linewidth']})
+                               'Linewidth': self.optional_params['Linewidth'],
+                               'Points per Pulse': self.optional_params['Points per Pulse']})
             params.update(common)
             return params
 

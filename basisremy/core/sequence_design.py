@@ -951,7 +951,8 @@ def _sheet_values(b, d: Design, path: str) -> dict:
 #**************************************************************************************************#
 #                                      FSL-MRS translation                                         #
 #**************************************************************************************************#
-_FSL_POINTS = 500
+_FSL_POINTS = 500      # the sheet's 'Points per Pulse' default: 0.05 % from the full waveform
+                       # at 1/11 of its time (universal PRESS, 3 T; 21 Dec 2026)
 
 
 def fsl_sequences(path: str, params: dict) -> dict:
@@ -962,6 +963,9 @@ def fsl_sequences(path: str, params: dict) -> dict:
     from basisremy.core import pulseq
     bfield = float(params['Bfield'])
     hz_per_ppm = bfield * 42.577
+    points = _num(params.get('Points per Pulse', _FSL_POINTS))
+    if points is None or points < 1:
+        raise ValueError("FSL-MRS: 'Points per Pulse' must be a number of at least 1.")
     raw = pp.Sequence()
     raw.read(path)
     labels = [part.partition('=')[0].strip() for part in
@@ -981,8 +985,8 @@ def fsl_sequences(path: str, params: dict) -> dict:
         # pulses (Spin Echo, MEGA-SPECIAL) starts the excitation at +1
         left = sum(r.role == 'ref' for r in rf)
         for i, r in enumerate(rf):
-            # at most ~_FSL_POINTS samples (block means): denmatsim's cost grows with every sample
-            step = max(1, math.ceil(len(r.signal) / _FSL_POINTS))
+            # at most ~points samples (block means): denmatsim's cost grows with every sample
+            step = max(1, math.ceil(len(r.signal) / points))
             n = len(r.signal) // step
             signal = r.signal[:n * step].reshape(n, step).mean(axis=1)
             t = (np.arange(n) + 0.5) / n * r.dur_ms / 1e3

@@ -100,6 +100,8 @@ class SpantBackend(Backend):
             'Path to Pulse': 'standard:sinc-ref',  # PRESS shaped only (open pulse)
             'RefTp':         5.0,         # PRESS shaped only [ms]
             'Flip Angle':    180.0,       # PRESS shaped only
+            'Pulse Step':    self._PULSE_STEP_US,     # PRESS shaped only, advanced [us]
+            'Carriers per Bandwidth': self._CARRIERS_PER_BW,   # PRESS shaped only, advanced
             'Linewidth':     1.0,
             'Metabolites':   [m for m, v in self.metabs.items() if v],
         }
@@ -111,7 +113,7 @@ class SpantBackend(Backend):
     _SLASER_KEYS = ('sLASER TE1', 'sLASER TE2', 'sLASER TE3')
     _STEAM_KEYS = ('TM', 'STEAM Variant')
     _MEGA_KEYS = ('Edit On', 'Edit Off', 'Edit Bandwidth (Hz)')
-    _SHAPED_KEYS = ('Path to Pulse', 'RefTp', 'Flip Angle')
+    _SHAPED_KEYS = ('Path to Pulse', 'RefTp', 'Flip Angle', 'Pulse Step', 'Carriers per Bandwidth')
 
     def get_params_for_mode(self, mode=None):
         params = dict(self.mandatory_params)
@@ -255,11 +257,18 @@ class SpantBackend(Backend):
                 raise ValueError("spant: the refocusing pulse inverts no band (Mz < 0 nowhere); "
                                  "check 'Path to Pulse' and 'RefTp'.")
             bw_ppm = bw / ft_hz * 1e6
+            given = {'Pulse Step': self._PULSE_STEP_US, 'Carriers per Bandwidth':
+                     self._CARRIERS_PER_BW, **params}
+            step_us = self._num(given, 'Pulse Step', 'pulse sampling in us')
+            carriers = self._num(given, 'Carriers per Bandwidth', 'carrier positions per pulse '
+                                                                  'bandwidth')
+            if step_us <= 0 or carriers <= 0:
+                raise ValueError("spant: 'Pulse Step' and 'Carriers per Bandwidth' must be above 0.")
             job.update(pulse_file=os.path.abspath(str(pulse)), pulse_format=fmt,
                        pulse_dur_s=dur_s, pulse_bw_hz=bw,
                        refoc_flip_deg=float(params.get('Flip Angle') or 180.0),
-                       xy_margin_ppm=bw_ppm, xy_step_ppm=bw_ppm / self._CARRIERS_PER_BW,
-                       fs_resamp_s=self._PULSE_STEP_S)
+                       xy_margin_ppm=bw_ppm, xy_step_ppm=bw_ppm / carriers,
+                       fs_resamp_s=step_us / 1e6)
         elif key == 'steam':
             job.update(te_s=te / 1e3,
                        tm_s=self._num(params, 'TM', 'mixing time in ms') / 1e3,
@@ -299,8 +308,9 @@ class SpantBackend(Backend):
     _CARRIERS_PER_BW = 30
     # spant resamples the pulse to fs_resamp (its own 100 us: 70 points for a 7 ms universal-ref,
     # singlets 1.6-2.5 % above FID-A; 10 us within 0.8 % at 2.3 x the time, 1 us exact at 14 x;
-    # full panel 24 / 56 / 329 s; 21 Dec 2026)
-    _PULSE_STEP_S = 1e-5
+    # full panel 24 / 56 / 329 s; 21 Dec 2026). Both are the sheet's defaults ('Pulse Step' [us],
+    # 'Carriers per Bandwidth'), recommended there; the user may change them
+    _PULSE_STEP_US = 10.0
 
     @staticmethod
     def _slab_norm(job, xy):

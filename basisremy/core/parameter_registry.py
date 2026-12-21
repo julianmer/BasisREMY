@@ -475,6 +475,40 @@ REGISTRY: dict[str, ParamInfo] = {
         typical="41 (fast)  /  101 (ideal)",
         widget_hint="entry",
     ),
+    # --- Engines' numerical settings (Advanced) -----------------------------
+    "Pulse Step": ParamInfo(
+        label="Pulse sampling",
+        description=(
+            "spant, PRESS shaped: the time step spant resamples the refocusing pulse to "
+            "before playing it (its own default is 100 µs). Smaller is closer to the full "
+            "waveform and slower."
+        ),
+        units="µs",
+        typical="1 - 100 µs",
+        widget_hint="entry",
+    ),
+    "Carriers per Bandwidth": ParamInfo(
+        label="Carrier positions per bandwidth",
+        description=(
+            "spant, PRESS shaped: spant plays each refocusing pulse at a set of carrier "
+            "offsets and averages them. BasisREMY spaces them over each metabolite's "
+            "shifts +- the pulse bandwidth, this many per bandwidth. More is finer and slower."
+        ),
+        units="points",
+        typical="10 - 60",
+        widget_hint="entry",
+    ),
+    "Points per Pulse": ParamInfo(
+        label="Points per pulse",
+        description=(
+            "FSL-MRS, sequence file (.seq): each pulse is averaged to at most this many "
+            "samples before FSL-MRS plays it; its time grows with every sample. A number "
+            "at or above the waveform's own samples plays it unchanged."
+        ),
+        units="points",
+        typical="250 - 7000",
+        widget_hint="entry",
+    ),
     "Edit On": ParamInfo(
         label="Edit-ON frequency",
         description=(

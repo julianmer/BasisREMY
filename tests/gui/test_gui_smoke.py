@@ -164,6 +164,29 @@ async def test_designer_saves_and_selects_the_design(user: User, tmp_path, monke
     assert kept.value == first
 
 
+async def test_engine_sampling_under_advanced(user: User, tmp_path, monkeypatch) -> None:
+    # spant runs a sinc-ref design as PRESS shaped: its pulse sampling and carrier positions sit
+    # folded under 'Advanced' in Engine settings, filled with the recommended values
+    monkeypatch.setenv('BASISREMY_SEQUENCES_DIR', str(tmp_path))
+    await _open(user)
+    user.find('Skip').click()
+    seq = await _engine(user, 'Spant')
+    seq.value = 'PRESS'
+    await user.should_see('TE [ms]')
+    user.find(marker='param:TE').elements.pop().value = '30'
+    await user.should_not_see(marker='advanced')                # ideal PRESS: nothing to sample
+    user.find(marker='sequence-panel').click()
+    await user.should_see('Sequence designer')
+    refoc = await _select(user, lambda s: 'standard:sinc-ref' in s.options and s.value == 'ideal')
+    refoc.value = 'standard:sinc-ref'
+    await user.should_see('Duration [ms]')
+    user.find(marker='designer-save').click()
+    await user.should_see('Advanced')
+    for key, value in (('Pulse_Step', '10'), ('Carriers_per_Bandwidth', '30')):
+        field = user.find(marker=f'param:{key}').elements.pop()
+        assert field.value == value and 'br-v-rec' in field.classes
+
+
 @pytest.mark.requires_octave_runtime       # FID-A: without an Octave runtime the engine does not switch
 async def test_echo_split_recommended_from_te(user: User) -> None:
     # FID-A ideal PRESS: typing TE fills the echo split (TE/2) as a recommendation

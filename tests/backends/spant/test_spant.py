@@ -157,6 +157,21 @@ class TestJob:
         assert job['pulse_format'] == 'pta' and job['pulse_dur_s'] == pytest.approx(0.005)
         assert job['fs_resamp_s'] == 1e-5        # spant's own 100 us: singlets 2 % high
 
+    def test_press_shaped_sampling_is_the_users(self, backend, tmp_path):
+        from basisremy.core.pulse_library import resolve_pulse
+        assert {'Pulse Step', 'Carriers per Bandwidth'} <= set(
+            {**backend.mandatory_params, 'Sequence': 'PRESS shaped'})
+        p = {**_BASE, 'Sequence': 'PRESS shaped', 'RefTp': 5.0, 'Flip Angle': 180,
+             'Path to Pulse': str(resolve_pulse('standard:sinc-ref', str(tmp_path)))}
+        job = backend._build_job({**p, 'Pulse Step': '2', 'Carriers per Bandwidth': '60'}, 'naa')
+        assert job['fs_resamp_s'] == pytest.approx(2e-6)
+        assert job['xy_step_ppm'] == pytest.approx(job['xy_margin_ppm'] / 60)
+        for key in ('Pulse Step', 'Carriers per Bandwidth'):
+            with pytest.raises(ValueError, match=key):          # blank: no silent default
+                backend._build_job({**p, key: ''}, 'naa')
+            with pytest.raises(ValueError, match='above 0'):
+                backend._build_job({**p, key: 0}, 'naa')
+
     def test_press_shaped_is_normalised_to_the_slab(self, backend, tmp_path, monkeypatch):
         """spant returns the mean over its carrier positions; the result is taken to the mean over
         the slab of each of the two pulses (measured 4 Dec 2026: shaped PRESS was 0.29 x the

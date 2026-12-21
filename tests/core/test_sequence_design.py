@@ -127,6 +127,21 @@ def test_fsl_translation_matches_fsl_ideal_steam(tmp_path):
         assert (c['phase'][0] - a['phase'][0] + np.pi) % (2 * np.pi) - np.pi == pytest.approx(0, abs=1e-4)
 
 
+def test_fsl_translation_averages_pulses_to_the_sheets_points(tmp_path):
+    d = sd.recommend('PRESS', 35.0, _SHEET)
+    d.pulses['ref'] = {'source': 'standard:universal-ref', 'dur': 7.0}
+    path = sd.write_seq(d, str(tmp_path / 'u.seq'))
+    params = {'TE': 35, 'Bandwidth': 4000, 'Samples': 2048, 'Bfield': 2.89}
+    lengths = lambda pts: [len(r['amp']) for r in sd.fsl_sequences(      # noqa: E731
+        path, {**params, 'Points per Pulse': pts})[None]['RF']][1:]
+    assert lengths(sd._FSL_POINTS) == [500, 500]                # 7000 samples, means of 14
+    assert lengths('1000') == [1000, 1000]
+    assert lengths(10**6) == [7000, 7000]                       # the waveform unchanged
+    for bad in ('', 0):
+        with pytest.raises(ValueError, match='Points per Pulse'):
+            sd.fsl_sequences(path, {**params, 'Points per Pulse': bad})
+
+
 def test_fsl_translation_rephases_asymmetric_excitation(tmp_path):
     import pypulseq as pp
     d = sd.recommend('PRESS', 35.0, _SHEET)

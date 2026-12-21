@@ -46,12 +46,16 @@ _LABEL = {
     'fovX': 'Simulated extent x', 'fovY': 'Simulated extent y', 'nX': 'Grid points x', 'nY': 'Grid points y',
     'Sim Centre (ppm)': 'Simulation centre', 'STEAM Variant': 'STEAM coherence selection',
     'Vendor Pulse File': 'Vendor pulse file', 'Pulse Phase': 'Pulse phase',
+    'Pulse Step': 'Pulse sampling', 'Carriers per Bandwidth': 'Carrier positions per bandwidth',
+    'Points per Pulse': 'Points per pulse',
 }
 _UNITS = {'Edit On': 'ppm', 'Edit Off': 'ppm', 'Edit Tp': 'ms', 'RefTp': 'ms', 'Edit Bandwidth (Hz)': 'Hz'}
 _TIMING = ['TE', 'Tau 1', 'Tau 2', 'TE2', 'sLASER TE1', 'sLASER TE2', 'sLASER TE3', 'TM', 'Tau',
            'Nechoes', 'Delay']
 _ACQ = ['Bfield', 'Center Freq', 'Samples', 'Bandwidth', 'Nucleus', 'Linewidth', 'System']
 _EDIT_FIELDS = ['Edit On', 'Edit Off', 'Edit Tp', 'Edit Bandwidth (Hz)']
+# the engines' numerical settings: folded away under 'Advanced' in Engine settings
+_ADVANCED = ['Pulse Step', 'Carriers per Bandwidth', 'Points per Pulse']
 # pulses and the slab they select: set in the sequence designer, not in the sheet
 _PULSE_FIELDS = {'Path to Pulse', 'Edit Pulse Path', 'RefTp', 'Flip Angle', 'Pulse Phase',
                  'thkX', 'thkY', *_EDIT_FIELDS}
@@ -240,7 +244,9 @@ def build(app) -> None:
                       readonly=bool(app.seq_file))
                 _card(app, "Acquisition", [k for k in _ACQ if k in shown])
                 _card(app, "Engine settings", [k for k in shown if k not in _ELSEWHERE
-                                               and k not in timing and k not in _ACQ], modes=route)
+                                               and k not in timing and k not in _ACQ
+                                               and k not in _ADVANCED], modes=route,
+                      advanced=[k for k in _ADVANCED if k in shown])
             metabs = ui.column().classes("gap-2 min-w-0")
             with metabs:
                 app.metabs_col = ui.column().classes("w-full gap-0")
@@ -641,10 +647,22 @@ def _clear_file(app) -> None:
 
 
 # ---- value cards --------------------------------------------------------------------------------
-def _card(app, title, keys, note=None, modes=None, readonly=False) -> None:
+def _field_rows(app, keys, readonly=False) -> None:
+    b = app.BasisREMY.backend
+    for key in keys:
+        value = b.mandatory_params.get(key, b.optional_params.get(key))
+        if key in b.file_selection:
+            file_field(app, key, value)
+        elif key in b.dropdown:
+            dropdown_field(app, key, value)
+        else:
+            text_field(app, key, value, readonly=readonly)
+
+
+def _card(app, title, keys, note=None, modes=None, readonly=False, advanced=()) -> None:
     b = app.BasisREMY.backend
     mode_row = modes is not None and len(modes.modes) > 1 and b.name in _MODE_LABEL
-    if not keys and not note and not mode_row:
+    if not keys and not note and not mode_row and not advanced:
         return
     with ui.column().classes("gap-2 min-w-0 w-full"):
         ui.label(title).classes("br-section-title")
@@ -655,13 +673,10 @@ def _card(app, title, keys, note=None, modes=None, readonly=False) -> None:
                     ui.select({m: names.get(m, m) for m in modes.modes}, value=b.current_mode,
                               on_change=lambda e: app._change_mode(e.value)).props(
                         "filled dense").classes("br-pfield")
-            for key in keys:
-                value = b.mandatory_params.get(key, b.optional_params.get(key))
-                if key in b.file_selection:
-                    file_field(app, key, value)
-                elif key in b.dropdown:
-                    dropdown_field(app, key, value)
-                else:
-                    text_field(app, key, value, readonly=readonly)
+            _field_rows(app, keys, readonly)
+            if advanced:
+                with ui.expansion("Advanced").props("dense").classes("w-full text-sm") as adv:
+                    _field_rows(app, advanced)
+                adv.mark("advanced")
             if note:
                 ui.label(note).classes("text-xs br-muted px-4 py-2")
