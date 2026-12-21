@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 
 import numpy as np
 import pytest
@@ -306,24 +307,28 @@ class TestMRSCloudLive:
         assert not np.allclose(out[15.0][a[0]], out[20.0][a[0]], rtol=1e-3, atol=1e-6)
 
     def test_matches_mrscloud_as_published(self, backend):
-        """The adapter must give what MRSCloud's own runner gives (its simMRS.json carrier,
-        3.0 ppm, places the slabs), moved to BasisREMY's 4.65 ppm frame. It simulated at 4.65
-        ppm, which shifted Lac's slabs past the simulated region (21 Dec 2026)."""
+        """A basis function must be what MRSCloud's own runner and basis builder make (its
+        simMRS.json carrier, 3.0 ppm; its defaults Cr, NAA, H2O, CrCH2 in every set; the set
+        divided by its largest point), moved to BasisREMY's 4.65 ppm frame. It simulated at 4.65
+        ppm and returned the simulator's level (21 Dec 2026)."""
         if backend.octave is None:
             backend.initialize_octave(prefer_docker=True)
-        save_dir = os.path.relpath(backend.ensure_workdir())
-        backend._stage_pulse_shims(save_dir)     # the excitation file it loads (unused in PRESS)
+        work = os.path.relpath(backend.ensure_workdir())
+        backend._stage_pulse_shims(work)     # the excitation file it loads (unused in PRESS)
         backend.setup_octave_paths()
         backend.octave.addpath(os.path.relpath(os.path.dirname(__file__)))
+        ref_dir = tempfile.mkdtemp(prefix='published_', dir=work)
         re, im, sw, hz_per_ppm, centre = backend.octave.feval(
-            'mrscloud_published', 'Lac', 'Universal_Philips', 35.0, 9.0, save_dir, nout=5)
+            'mrscloud_published', 'Lac', 'Universal_Philips', 35.0, 9.0, os.path.relpath(ref_dir),
+            nout=5)
         published = np.ravel(re) + 1j * np.ravel(im)
-        out = backend.octave.feval('mrscloud_run_metab', 'Lac', 'Universal_Philips', 'UnEdited',
-                                   'PRESS', 35.0, '3T', '', 1.9, 7.5, 20.0, 9.0, save_dir,
-                                   0.0, 0.0, 0.0, nout=5)
-        ours = np.ravel(out[0]) + 1j * np.ravel(out[1])
-        t = np.arange(ours.size) / float(sw)
-        back = ours * np.exp(2j * np.pi * (4.65 - float(centre)) * float(hz_per_ppm) * t)
+        ours = backend.run_simulation({
+            **self._COMMON, 'Bfield': 3.0, 'Samples': 8192, 'Bandwidth': 4000,   # MRSCloud's own
+            'Spatial Points': 9, 'Sequence': 'UnEdited', 'Localization': 'PRESS',
+            'Metabolites': ['Lac']})
+        assert set(ours) == {'Lac'}                    # its defaults set the level, not the output
+        t = np.arange(ours['Lac'].size) / float(sw)
+        back = ours['Lac'] * np.exp(2j * np.pi * (4.65 - float(centre)) * float(hz_per_ppm) * t)
         assert np.linalg.norm(published) > 0
         assert np.linalg.norm(back - published) / np.linalg.norm(published) < 1e-9
 
@@ -475,12 +480,14 @@ def test_design_stand_ins_do_not_serve_a_later_run(tmp_path):
 def test_te_note_says_what_mrscloud_simulates(monkeypatch, capsys, seq, loc, te, says):
     """MRSCloud's edited sLASER steps through fixed 80 ms timing whatever the TE: the note said
     the run was at the user's TE there (21 Dec 2026)."""
+    from types import SimpleNamespace
     b = MRSCloudBackend()
-    b.octave = object()
+    b.octave = SimpleNamespace(feval=lambda *a, **k: 1.0)
     monkeypatch.setattr(b, 'setup_octave_paths', lambda *a, **k: None)
     monkeypatch.setattr(b, '_stage_pulse_shims', lambda *a, **k: None)
     monkeypatch.setattr(b, '_stage_user_pulse', lambda *a, **k: None)
-    monkeypatch.setattr(b, 'simulate_in_parallel', lambda *a, **k: {})
+    monkeypatch.setattr(b, 'simulate_in_parallel',
+                        lambda metabs, *a, **k: {m: {m: np.ones(4)} for m in metabs})
     b.run_simulation({**b.optional_params, **b.mandatory_params, 'System': 'Siemens',
                       'Sequence': seq, 'Localization': loc, 'TE': te, 'Bfield': 3.0,
                       'Samples': 2048, 'Bandwidth': 2000, 'Metabolites': ['NAA']})
@@ -489,3 +496,31 @@ def test_te_note_says_what_mrscloud_simulates(monkeypatch, capsys, seq, loc, te,
         assert says in out
     else:
         assert 'Note:' not in out
+
+
+def test_set_is_scaled_as_mrscloud_builds_it(monkeypatch):
+    """MRSCloud's runner always simulates Cr, NAA, H2O and CrCH2 and its basis builder divides the
+    set by its largest point: the backend simulates them too (not returned unless selected) and
+    divides by what MRSCloud's builder computes; a failed default leaves the level unknown."""
+    from types import SimpleNamespace
+    b = MRSCloudBackend()
+    calls = []
+    b.octave = SimpleNamespace(feval=lambda name, *a, **k: calls.append((name, a)) or 4.0)
+    monkeypatch.setattr(b, 'setup_octave_paths', lambda *a, **k: None)
+    monkeypatch.setattr(b, '_stage_pulse_shims', lambda *a, **k: None)
+    monkeypatch.setattr(b, '_stage_user_pulse', lambda *a, **k: None)
+    ran = []
+    monkeypatch.setattr(b, 'simulate_in_parallel', lambda metabs, *a, **k: ran.extend(metabs) or
+                        {m: {m: np.full(4, 8.0)} for m in metabs})
+    params = {**b.optional_params, **b.mandatory_params, 'System': 'Siemens', 'Sequence': 'UnEdited',
+              'Localization': 'PRESS', 'TE': 35, 'Bfield': 3.0, 'Samples': 2048,
+              'Bandwidth': 2000, 'Metabolites': ['Lac', 'NAA']}
+    out = b.run_simulation(params)
+    assert sorted(ran) == ['Cr', 'CrCH2', 'H2O', 'Lac', 'NAA']
+    assert set(out) == {'Lac', 'NAA'} and np.allclose(out['Lac'], 2.0)
+    assert calls[-1][0] == 'mrscloud_basis_scale' and calls[-1][1][1:] == ('UnEdited', 35.0,
+                                                                           'PRESS', b._mrscloud_vendor('Siemens'))
+    monkeypatch.setattr(b, 'simulate_in_parallel', lambda metabs, *a, **k:
+                        {m: ({} if m == 'H2O' else {m: np.ones(4)}) for m in metabs})
+    with pytest.raises(RuntimeError, match='H2O'):
+        b.run_simulation(params)

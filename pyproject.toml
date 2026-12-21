@@ -86,6 +86,7 @@ basisremy = [
     # First-party Octave adapter scripts (run inside Octave/Docker at runtime).
     "adapters/backends/*.patch",
     "adapters/backends/spinach_shims/*.m",
+    "adapters/backends/mrscloud_shims/*.m",
     "adapters/backends/*.m",
     "adapters/backends/*.R",
     "adapters/utils/*.m",

@@ -255,6 +255,11 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz, sub_re, sub_im] = mrscloud_run_m
         otherwise
             sub = [];
     end
+    % MRSCloud's basis builder (fit_makeBasis_MRSCloud.m) DC-corrects every sub-spectrum
+    fid = builder_dccorr(fid, MRS_opt.sw, MRS_opt.Bfield);
+    for k = 1:size(sub, 2)
+        sub(:, k) = builder_dccorr(sub(:, k), MRS_opt.sw, MRS_opt.Bfield);
+    end
     % from MRSCloud's frame (centreFreq) to BasisREMY's 4.65 ppm one
     t = (0:numel(fid) - 1)' / MRS_opt.sw;
     rot = exp(-1i * 2 * pi * (4.65 - MRS_opt.centreFreq) * MRS_opt.Bfield * MRS_opt.gamma / 1e6 * t);
@@ -356,6 +361,25 @@ function MRS_opt = apply_design(MRS_opt, design, te)
                                                    MRS_opt.flipAngle, 0, MRS_opt.y(X), MRS_opt.Gx);
     end
     MRS_opt.Qrefoc = Qrefoc;
+end
+
+
+function fid = builder_dccorr(fid, sw, Bo)
+% op_dccorr(in, 'p') as fit_makeBasis_MRSCloud.m applies it to a loaded sub-spectrum: specs =
+% fftshift(fft(fids)) on its ppm axis (centre 3 ppm: the simulators store no centerFreq), less
+% the mean of the outer 0.5 ppm at each end
+    n = numel(fid);
+    specs = fftshift(fft(fid(:)));
+    f = (-sw/2 + sw/(2*n)):(sw/n):(sw/2 - sw/(2*n));
+    ppm = f(:) / (Bo * 42.577) + 3;
+    hi = ppm < max(ppm) & ppm > max(ppm) - 0.5;
+    lo = ppm < min(ppm) + 0.5 & ppm > min(ppm);
+    specs = specs - mean([mean(specs(hi)), mean(specs(lo))]);
+    if mod(n, 2) == 0
+        fid = ifft(fftshift(specs));
+    else
+        fid = ifft(circshift(fftshift(specs), 1));
+    end
 end
 
 

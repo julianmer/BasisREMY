@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import re
 import json
 
@@ -46,6 +47,9 @@ from basisremy.core.pulse_library import (goia, is_standard, make_standard, reso
 #                                         MRSCloudBackend                                          #
 #**************************************************************************************************#
 class MRSCloudBackend(Backend):
+
+    # simMRS.json private.metab_default: run_simulations_cloud.m simulates these in every set
+    _BUILDER_DEFAULTS = ('Cr', 'NAA', 'H2O', 'CrCH2')
 
     # Canonical MRSCloud metabolite list (externals/mrscloud/README.md).
     # The bool indicates whether the metabolite is enabled by default in the GUI.
@@ -544,6 +548,8 @@ class MRSCloudBackend(Backend):
         octave.eval("warning('off', 'all');")
         # adapters/backends contains our mrscloud_run_metab.m wrapper
         octave.addpath(octave_adapters_base(octave) + '/backends/')
+        # functions MATLAB has and Octave lacks, which MRSCloud calls (strlength)
+        octave.addpath(octave_adapters_base(octave) + '/backends/mrscloud_shims/')
         # Pull in MRSCloud (functions + bundled FID-A) recursively
         octave.addpath(octave.genpath('./externals/mrscloud/functions/'))
         octave.addpath(octave.genpath('./externals/mrscloud/pulses_universal/'))
@@ -799,9 +805,10 @@ class MRSCloudBackend(Backend):
             self.initialize_octave(prefer_docker=True)
         self.setup_octave_paths()
 
-        # Internal scratch (MRSCloud writes intermediate .mat files here)
+        # Internal scratch; MRSCloud writes a .mat per metabolite into save_dir, a folder of
+        # this run's own: its basis builder scales the set by what it finds there
         workdir = self.ensure_workdir()
-        save_dir = workdir
+        save_dir = tempfile.mkdtemp(prefix='run_', dir=workdir)
         if os.path.isabs(save_dir):
             try:
                 save_dir = os.path.relpath(save_dir)
@@ -890,7 +897,10 @@ class MRSCloudBackend(Backend):
             raise ValueError("MRSCloud: no metabolites selected.")
 
         multi = sequence in ('MEGA', 'HERMES', 'HERCULES')
-        total = len(metabs)
+        # MRSCloud's runner always simulates its defaults too (simMRS.json metab_default); its
+        # basis builder scales the whole set by its largest point, so they set the level
+        extra = [m for m in self._BUILDER_DEFAULTS if m not in metabs]
+        total = len(metabs) + len(extra)
         counter = {'n': 0}
 
         def work(octave, metab):
@@ -958,10 +968,24 @@ class MRSCloudBackend(Backend):
                 return {}
 
         # metabolites run concurrently over several Octave processes
-        per_metab = self.simulate_in_parallel(metabs, work, progress_callback, stop_event)
+        per_metab = self.simulate_in_parallel(extra + metabs, work, progress_callback,
+                                              stop_event)
+        missing = [m for m in self._BUILDER_DEFAULTS if not per_metab.get(m)]
+        if missing and stop_event and stop_event.is_set():
+            print("  ⏹  Stopped before MRSCloud's defaults were simulated: without them its "
+                  "level is unknown, nothing is returned.")
+            return {}
+        if missing:
+            raise RuntimeError(
+                f"MRSCloud: {', '.join(missing)} did not simulate; MRSCloud scales a basis set by "
+                f"its largest point over these defaults and the selection, so the level is "
+                f"unknown.")
+        scale = float(self.octave.feval('mrscloud_basis_scale', save_dir, sequence, te,
+                                        localization, vendor))
         basis_set: dict[str, np.ndarray] = {}
-        for entries in per_metab.values():
-            basis_set.update(entries)
+        for metab in metabs:
+            for name, fid in (per_metab.get(metab) or {}).items():
+                basis_set[name] = fid / scale
         return basis_set
 
 
