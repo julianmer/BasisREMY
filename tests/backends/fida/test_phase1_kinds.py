@@ -189,7 +189,7 @@ class TestFidaPhase1Kinds:
         n, sw, B0, lw, taus = 512, 2000.0, 3.0, 1.0, [5.0, 17.0, 17.0, 17.0, 12.0]
         grid = [2.0, 3.0, 3.0, 4.0, 3, 2]          # thkX, thkY, fovX, fovY, nX, nY
         re, im, *_ = b.octave.feval('fida_run', 'GABA', 'megapress_shaped', n, sw, B0, lw, *taus,
-                                    edit, 14.0, 1.9, 7.5, refoc, 5.0, *grid, 4.65, 1, nout=5)
+                                    edit, 14.0, 1.9, 7.5, refoc, 5.0, *grid, 4.65, 0, 1, nout=5)
         fast = np.ravel(re) + 1j * np.ravel(im)
         for edit_phase in (0.0, 70.0):
             ref_re, ref_im = b.octave.feval('megapress_shaped_full', 'GABA', n, sw, B0, lw, taus,

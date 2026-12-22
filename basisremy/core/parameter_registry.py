@@ -501,12 +501,13 @@ REGISTRY: dict[str, ParamInfo] = {
     "Points per Pulse": ParamInfo(
         label="Points per pulse",
         description=(
-            "FSL-MRS, sequence file (.seq): 'all' plays every sample of each pulse, as "
-            "FSL-MRS does; a number averages each pulse to at most this many samples first "
-            "(faster: its time grows with every sample)."
+            "FID-A and Spinach, shaped pulses: each refocusing pulse is resampled to this many "
+            "points first (FID-A's run scripts: 100; STEAM only above 200 points). FSL-MRS, "
+            "sequence file (.seq): each pulse is averaged to at most this many samples (its own: "
+            "every one). 'all' plays the waveform as given; fewer points run faster."
         ),
         units="",       # 'all' or a number: not checked as numeric
-        typical="all, or 250 - 7000",
+        typical="100 - 7000, or all",
         widget_hint="entry",
     ),
     "Edit On": ParamInfo(

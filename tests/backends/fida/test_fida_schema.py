@@ -123,8 +123,9 @@ class TestPressShaped:
         })
         args = b._build_args(b.mandatory_params, 'NAA')
         # FidaBackend.run_simulation prepends (metab, kind); _build_args
-        # returns just the trailing positional args. Length = 16 for press_shaped.
-        assert len(args) == 16
+        # returns just the trailing positional args. Length = 17 for press_shaped.
+        assert len(args) == 17
+        assert args[-1] == 100            # FID-A's rf_resample(RF, 100)
         assert args[0] == 2048.0          # n
         assert args[1] == 4000.0          # sw
         assert args[2] == 3.0             # Bfield

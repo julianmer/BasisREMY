@@ -67,11 +67,11 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
 
         % ----- PRESS shaped --------------------------------------------
         %   args: n, sw, Bfield, lw, tau1, tau2, pulse_path, tp,
-        %         thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq
+        %         thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq, pulsePts
         case 'press_shaped'
             [n, sw, Bfield, lw, tau1, tau2, pulse_path, tp, ...
-             thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq] = ...
-                deal(varargin{1:16});
+             thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq, pulsePts] = ...
+                deal(varargin{1:17});
             if ~exist(pulse_path, 'file')
                 error('fida_run/press_shaped: pulse waveform not found: "%s"', pulse_path);
             end
@@ -79,7 +79,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
             % a numeric flip angle). Passing 'refoc' triggers a length-mismatch
             % crash inside its `type=='exc'` test ("mx_el_eq: nonconformant
             % arguments (op1 is 1x5, op2 is 1x3)").
-            RF = io_loadRFwaveform(pulse_path, 'ref', 0);
+            RF = fida_points(io_loadRFwaveform(pulse_path, 'ref', 0), pulsePts);
             % Gx/Gy [G/cm] from the time-bandwidth product so the slice
             % thickness matches thkX/Y; for gradient-modulated (GOIA-type)
             % waveforms the same numbers are the scale factors that
@@ -158,15 +158,15 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
 
         % ----- semi-LASER shaped (Oz et al. 2018; one AFP waveform) ----
         %   args: n, sw, Bfield, lw, te, pulse_path, tp,
-        %         thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq
+        %         thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq, pulsePts
         case 'semilaser_shaped'
             [n, sw, Bfield, lw, te, pulse_path, tp, ...
-             thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq] = ...
-                deal(varargin{1:15});
+             thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq, pulsePts] = ...
+                deal(varargin{1:16});
             if ~exist(pulse_path, 'file')
                 error('fida_run/semilaser_shaped: pulse waveform not found: "%s"', pulse_path);
             end
-            RF = io_loadRFwaveform(pulse_path, 'ref', 0);
+            RF = fida_points(io_loadRFwaveform(pulse_path, 'ref', 0), pulsePts);
             gamma = 42577000;
             % Gradient conventions from jbss run_mysLASERShaped_fast.m:
             % GM (e.g. GOIA) pulses scale via the time*thickness product,
@@ -210,15 +210,15 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
 
         % ----- STEAM shaped (shaped 90s, per run_simSteamShaped.m) -----
         %   args: n, sw, Bfield, lw, te, tm, pulse_path, tp,
-        %         thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq
+        %         thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq, pulsePts
         case 'steam_shaped'
             [n, sw, Bfield, lw, te, tm, pulse_path, tp, ...
-             thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq] = ...
-                deal(varargin{1:16});
+             thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq, pulsePts] = ...
+                deal(varargin{1:17});
             if ~exist(pulse_path, 'file')
                 error('fida_run/steam_shaped: pulse waveform not found: "%s"', pulse_path);
             end
-            RF = io_loadRFwaveform(pulse_path, 'exc', 0);
+            RF = fida_points(io_loadRFwaveform(pulse_path, 'exc', 0), pulsePts, true);
             % sim_shapedRF scales a loaded pulse as w1max = tw1*flip/(tp*180), i.e. takes tw1
             % as calibrated for 180 deg; 'exc' calibrates it for 90 deg, so the sheet's 90 ran
             % 45 deg pulses (2 Dec 2026: Flip Angle 180 gave 1.9x the NAA signal of 90)
@@ -256,14 +256,14 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
             cf_mhz = Bfield * 42.577;
 
         % ----- Spin Echo shaped (1-D; subtractive [0,90] phase cycle) --
-        %   args: n, sw, Bfield, lw, te, pulse_path, tp, thk, fov, npos
+        %   args: n, sw, Bfield, lw, te, pulse_path, tp, thk, fov, npos, pulsePts
         case 'spinecho_shaped'
-            [n, sw, Bfield, lw, te, pulse_path, tp, thk, fov, npos] = ...
-                deal(varargin{1:10});
+            [n, sw, Bfield, lw, te, pulse_path, tp, thk, fov, npos, pulsePts] = ...
+                deal(varargin{1:11});
             if ~exist(pulse_path, 'file')
                 error('fida_run/spinecho_shaped: pulse waveform not found: "%s"', pulse_path);
             end
-            RF = io_loadRFwaveform(pulse_path, 'ref', 0);
+            RF = fida_points(io_loadRFwaveform(pulse_path, 'ref', 0), pulsePts);
             gamma = 42577000;
             if RF.isGM
                 G = (RF.tthk / (tp/1000)) / thk;
@@ -416,15 +416,15 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
         %   scheme: [ph1 ph2, ph3 ph4] = [0 0,0 0] - [0 0,0 90] - [0 90,0 0]
         %   + [0 90,0 90], averaged over the spatial grid.
         %   args: n, sw, Bfield, lw, te, pulse_path, tp,
-        %         thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq
+        %         thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq, pulsePts
         case 'semilaser_shaped_phcyc'
             [n, sw, Bfield, lw, te, pulse_path, tp, ...
-             thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq] = ...
-                deal(varargin{1:15});
+             thkX, thkY, fovX, fovY, nX, nY, flipAngle, centreFreq, pulsePts] = ...
+                deal(varargin{1:16});
             if ~exist(pulse_path, 'file')
                 error('fida_run/semilaser_shaped_phcyc: pulse waveform not found: "%s"', pulse_path);
             end
-            RF = io_loadRFwaveform(pulse_path, 'ref', 0);
+            RF = fida_points(io_loadRFwaveform(pulse_path, 'ref', 0), pulsePts);
             gamma = 42577000;
             if RF.isGM
                 Gx = (RF.tthk / (tp/1000)) / thkX;
@@ -467,11 +467,11 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
         %   at 90), averaged over the spatial grid. Ideal editing flips as in
         %   the 'megapress_ideal' kind (180 within editBand of editPpm).
         %   args: n, sw, Bfield, lw, t1..t5 [ms], editPpm, editBand,
-        %         refoc_path, refTp, thkX, thkY, fovX, fovY, nX, nY, edit_on_flag
+        %         refoc_path, refTp, thkX, thkY, fovX, fovY, nX, nY, pulsePts, edit_on_flag
         case 'megapress_shapedrefoc'
             [n, sw, Bfield, lw, t1, t2, t3, t4, t5, editPpm, editBand, ...
-             refoc_path, refTp, thkX, thkY, fovX, fovY, nX, nY, editOn] = ...
-                deal(varargin{1:20});
+             refoc_path, refTp, thkX, thkY, fovX, fovY, nX, nY, pulsePts, editOn] = ...
+                deal(varargin{1:21});
             if ~exist(refoc_path, 'file')
                 error('fida_run/megapress_shapedrefoc: refocusing waveform not found: "%s"', refoc_path);
             end
@@ -486,7 +486,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                     editFlip{k} = zeros(size(shifts));
                 end
             end
-            refRF = io_loadRFwaveform(refoc_path, 'ref', 0);
+            refRF = fida_points(io_loadRFwaveform(refoc_path, 'ref', 0), pulsePts);
             gamma = 42577000;
             if refRF.isGM
                 Gx = (refRF.tthk / (refTp/1000)) / thkX;
@@ -531,14 +531,14 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
         %   (below).
         %   args: n, sw, Bfield, lw, t1..t5 [ms], edit_path, editTp,
         %         editOnFreq, editOffFreq, refoc_path, refTp,
-        %         thkX, thkY, fovX, fovY, nX, nY, centreFreq, edit_on_flag
+        %         thkX, thkY, fovX, fovY, nX, nY, centreFreq, pulsePts, edit_on_flag
         %   centreFreq is accepted for interface stability but has no effect:
         %   sim_megapress_shaped simulates in a 3 ppm frame (re-referenced below).
         case 'megapress_shaped'
             [n, sw, Bfield, lw, t1, t2, t3, t4, t5, edit_path, editTp, ...
              editOnFreq, editOffFreq, refoc_path, refTp, ...
-             thkX, thkY, fovX, fovY, nX, nY, centreFreq, editOn] = ...
-                deal(varargin{1:23});
+             thkX, thkY, fovX, fovY, nX, nY, centreFreq, pulsePts, editOn] = ...
+                deal(varargin{1:24});
             if ~exist(edit_path, 'file')
                 error('fida_run/megapress_shaped: edit pulse waveform not found: "%s"', edit_path);
             end
@@ -555,7 +555,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
             end
             editRFshift = rf_freqshift(editRF, editTp, ...
                 (3 - targetFreq) * Bfield * gamma / 1e6);   % this FID-A function's frame is 3 ppm
-            refRF = io_loadRFwaveform(refoc_path, 'ref', 0);
+            refRF = fida_points(io_loadRFwaveform(refoc_path, 'ref', 0), pulsePts);
             if refRF.isGM
                 Gx = (refRF.tthk / (refTp/1000)) / thkX;
                 Gy = (refRF.tthk / (refTp/1000)) / thkY;
@@ -582,13 +582,13 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
         %   are summed; the refoc cycle [0,90] is combined subtractively.
         %   args: n, sw, Bfield, lw, t1..t4 [ms], edit_path, editTp,
         %         editOnFreq, editOffFreq, refoc_path, refTp,
-        %         thk, fov, npos, centreFreq, edit_on_flag
+        %         thk, fov, npos, centreFreq, pulsePts, edit_on_flag
         %   centreFreq is accepted for interface stability but has no effect:
         %   sim_megaspecial_shaped simulates in a 3 ppm frame (re-referenced below).
         case 'megaspecial_shaped'
             [n, sw, Bfield, lw, t1, t2, t3, t4, edit_path, editTp, ...
              editOnFreq, editOffFreq, refoc_path, refTp, thk, fov, npos, ...
-             centreFreq, editOn] = deal(varargin{1:19});
+             centreFreq, pulsePts, editOn] = deal(varargin{1:20});
             if ~exist(edit_path, 'file')
                 error('fida_run/megaspecial_shaped: edit pulse waveform not found: "%s"', edit_path);
             end
@@ -596,8 +596,8 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = fida_run(metab, kind, varargin
                 error('fida_run/megaspecial_shaped: refoc pulse waveform not found: "%s"', refoc_path);
             end
             taus = [t1 t2 t3 t4];
-            refRF  = io_loadRFwaveform(refoc_path, 'ref', 0);
-            editRF = io_loadRFwaveform(edit_path, 'inv', 0);
+            refRF  = fida_points(io_loadRFwaveform(refoc_path, 'ref', 0), pulsePts);
+            editRF = io_loadRFwaveform(edit_path, 'inv', 0);   % FID-A's scripts: never resampled
             gamma = 42577000;
             if editOn
                 targetFreq = editOnFreq;

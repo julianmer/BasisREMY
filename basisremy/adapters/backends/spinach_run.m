@@ -10,10 +10,10 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
 %         n, sw, Bfield, lw, te, tm
 %     'press_shaped'      (shaped refocusing pulses on a spatial grid, fast method)
 %         n, sw, Bfield, lw, tau1, tau2, pulse_path, tp, thkX, thkY, fovX, fovY, nX, nY, ...
-%         flipAngle, centreFreq
+%         flipAngle, centreFreq, pulsePts (0: every sample)
 %     'semilaser_shaped'  (two AFP pairs on a spatial grid, fast method)
 %         n, sw, Bfield, lw, te, pulse_path, tp, thkX, thkY, fovX, fovY, nX, nY, ...
-%         flipAngle, centreFreq
+%         flipAngle, centreFreq, pulsePts (0: every sample)
 %   n points; sw, lw in Hz; Bfield in T; te, tm, tau, tp in ms; thk/fov in cm; centreFreq in ppm.
 %   *_root: Spinach checkout (its kernel/ goes on the path), the BasisREMY shim directory (in
 %   front of it) and the FID-A checkout (metabolite .mat definitions, rf_scaleGrad).
@@ -69,16 +69,16 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
             opt.centre = 4.65;
         case 'press_shaped'
             [n, sw, Bfield, lw, opt.tau1, opt.tau2, pulse_path, opt.tp, thkX, thkY, ...
-             fovX, fovY, nX, nY, opt.flip, opt.centre] = deal(varargin{1:16});
-            opt.RF = load_pulse(pulse_path, opt.kind);
+             fovX, fovY, nX, nY, opt.flip, opt.centre, pulsePts] = deal(varargin{1:17});
+            opt.RF = load_pulse(pulse_path, opt.kind, pulsePts);
             [opt.RF, opt.Gx, opt.Gy] = pulse_gradients(opt.RF, opt.tp, thkX, thkY, false);
             [opt.x, opt.y] = spatial_grid(fovX, fovY, nX, nY);
             opt.norm = slab_norm(fovX, thkX, numel(opt.x)) * slab_norm(fovY, thkY, numel(opt.y));
             opt.phase = 90;
         case 'semilaser_shaped'
             [n, sw, Bfield, lw, opt.te, pulse_path, opt.tp, thkX, thkY, ...
-             fovX, fovY, nX, nY, opt.flip, opt.centre] = deal(varargin{1:15});
-            opt.RF = load_pulse(pulse_path, opt.kind);
+             fovX, fovY, nX, nY, opt.flip, opt.centre, pulsePts] = deal(varargin{1:16});
+            opt.RF = load_pulse(pulse_path, opt.kind, pulsePts);
             [opt.RF, opt.Gx, opt.Gy, opt.RFy] = pulse_gradients(opt.RF, opt.tp, thkX, thkY, true);
             [opt.x, opt.y] = spatial_grid(fovX, fovY, nX, nY);
             opt.norm = slab_norm(fovX, thkX, numel(opt.x)) * slab_norm(fovY, thkY, numel(opt.y));
@@ -301,11 +301,12 @@ function rho = shaped_rf(rho, op, RF, tp, flipAngle, phase, x, G)
 end
 
 
-function RF = load_pulse(pulse_path, kind)
+function RF = load_pulse(pulse_path, kind, npts)
     if ~exist(pulse_path, 'file')
         error('spinach_run/%s: pulse waveform not found: "%s"', kind, pulse_path);
     end
     RF = io_loadRFwaveform(pulse_path, 'ref', 0);      % BasisREMY's headless FID-A loader
+    RF = fida_points(RF, npts);                        % as FID-A's run scripts (Julian, 22 Dec)
 end
 
 

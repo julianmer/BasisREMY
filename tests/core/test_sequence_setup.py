@@ -263,3 +263,18 @@ def test_each_engine_recommends_its_own_defaults():
         br.set_backend(name)
         br.backend.mandatory_params['Sequence'] = sequence
         assert ss.recommended(br.backend, sequence)['TM'][0] == tm
+
+
+def test_fida_and_spinach_resample_pulses_as_fida_does():
+    """FID-A's shaped run scripts resample each refocusing pulse to 100 points (rf_resample);
+    'all' plays every sample (0 to the adapters). Spinach follows FID-A (Julian, 22 Dec 2026)."""
+    from basisremy.backends.fida_backends import pulse_points
+    for name in ('FidaPressShaped', 'SpinachSemiLaserShaped', 'FidaMegaSpecialShaped'):
+        br = BasisREMY(name)
+        assert br.backend.mandatory_params['Points per Pulse'] == 100
+        assert ss.recommended(br.backend, None)['Points per Pulse'][0] == 100
+    assert 'Points per Pulse' not in BasisREMY('FidaMegaPressShaped').backend.get_params_for_mode()
+    assert (pulse_points('x', 'All'), pulse_points('x', '250')) == (0, 250)
+    for bad in ('', 0, 'some'):
+        with pytest.raises(ValueError, match='Points per Pulse'):
+            pulse_points('x', bad)

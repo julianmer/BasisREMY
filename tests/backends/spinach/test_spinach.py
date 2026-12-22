@@ -142,7 +142,8 @@ class TestSpinachShapedSchema:
                 'Flip Angle': 180, 'Sim Centre (ppm)': 4.65, 'Path to Pulse': str(pulse)}
         a = SpinachPressShaped()._build_args(base)
         assert a[0] == 'press_shaped' and a[5:7] == [15.0, 15.0] and a[7].endswith('p.pta')
-        assert a[8:] == [5.0, 2.0, 2.0, 1.5, 1.5, 2, 2, 180.0, 4.65]
+        assert a[8:] == [5.0, 2.0, 2.0, 1.5, 1.5, 2, 2, 180.0, 4.65, 100]   # FID-A's 100 points
+        assert SpinachPressShaped()._build_args({**base, 'Points per Pulse': 'all'})[-1] == 0
         a = SpinachPressShaped()._build_args({**base, 'Tau 1': 12, 'Tau 2': 18})
         assert a[5:7] == [12.0, 18.0]
         b = SpinachSemiLaserShaped()._build_args(base)
@@ -219,9 +220,11 @@ class TestSpinachLive:
          'externals/fidA/rfPulseTools/rfPulses/sampleRefocPulse.pta', {'TE': 30, 'RefTp': 5.0}),
         (SpinachSemiLaserShaped, 'FidaSemiLaserShaped',
          'externals/jbss/my_pulse/standardized_goia.txt', {'TE': 35, 'RefTp': 4.5008}),
-        # a gradient-modulated pulse scaled to X's slab was played along Y too
+        # a gradient-modulated pulse scaled to X's slab was played along Y too (every sample: at
+        # FID-A's 100 points the two engines' propagators part by 0.104 %; 22 Dec 2026)
         (SpinachSemiLaserShaped, 'FidaSemiLaserShaped',
-         'externals/jbss/my_pulse/standardized_goia.txt', {'TE': 35, 'RefTp': 4.5008, 'thkY': 1.2}),
+         'externals/jbss/my_pulse/standardized_goia.txt', {'TE': 35, 'RefTp': 4.5008, 'thkY': 1.2,
+                                                           'Points per Pulse': 'all'}),
     ], ids=['press_shaped', 'semilaser_goia', 'semilaser_goia_unequal_slabs'])
     def test_shaped_matches_fida(self, spinach_cls, fida_name, pulse, extra):
         import basisremy.backends.fida_backends as fb

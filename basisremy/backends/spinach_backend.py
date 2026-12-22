@@ -20,7 +20,8 @@ import re
 import numpy as np
 
 from basisremy.backends.base import Backend
-from basisremy.backends.fida_backends import FIDA_SCRIPTS, _DEFAULT_FIDA_METABS, _shaped_params
+from basisremy.backends.fida_backends import (FIDA_SCRIPTS, _DEFAULT_FIDA_METABS, _shaped_params,
+                                              pulse_points)
 from basisremy.core.pulse_library import siemens_refocusing
 
 
@@ -228,7 +229,8 @@ class SpinachPressShaped(_SpinachRuntime):
                 float(self._given(params, 'fovX')), float(self._given(params, 'fovY')),
                 int(float(self._given(params, 'nX'))), int(float(self._given(params, 'nY'))),
                 float(params.get('Flip Angle') or 180.0),
-                float(self._given(params, 'Sim Centre (ppm)'))]
+                float(self._given(params, 'Sim Centre (ppm)')),
+                pulse_points(self.name, self._given(params, 'Points per Pulse'))]
 
 
 class SpinachSemiLaserShaped(_SpinachRuntime):
@@ -265,7 +267,8 @@ class SpinachSemiLaserShaped(_SpinachRuntime):
                 float(self._given(params, 'fovX')), float(self._given(params, 'fovY')),
                 int(float(self._given(params, 'nX'))), int(float(self._given(params, 'nY'))),
                 float(params.get('Flip Angle') or 180.0),
-                float(self._given(params, 'Sim Centre (ppm)'))]
+                float(self._given(params, 'Sim Centre (ppm)')),
+                pulse_points(self.name, self._given(params, 'Points per Pulse'))]
 
 
 SPINACH_BACKENDS = [SpinachBackend, SpinachPressShaped, SpinachSemiLaserShaped]

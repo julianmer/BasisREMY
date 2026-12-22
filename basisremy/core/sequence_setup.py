@@ -415,8 +415,12 @@ def recommended(backend, sequence: str | None) -> dict:
                              "2.3 x the time; 100 µs: 1.6-2.5 % high)")
     put('Carriers per Bandwidth', 30, "30 per pulse bandwidth over each metabolite's shifts "
                                       "+- the bandwidth (spant's own 10 over -4..10 ppm: +-2 %)")
-    put('Points per Pulse', 'all', "Every sample, as FSL-MRS plays it (500: 0.05 % from it at "
-                                   "about 1/11 of the time)")
+    if fida:
+        put('Points per Pulse', 100, "FID-A's shaped run scripts: rf_resample(RF, 100) (universal-ref "
+                                     "3.2 %, sinc-ref 0.6 % below every sample, 1.6 x faster)")
+    else:
+        put('Points per Pulse', 'all', "Every sample, as FSL-MRS plays it (500: 0.05 % from it at "
+                                       "about 1/11 of the time)")
     for ax in ('X', 'Y'):      # a header slab of 3-4 cm against a fixed 3 cm grid left the
         # transition bands (or the slab) off the grid
         put(f'fov{ax}', *grid_extent(backend, p.get(f'thk{ax}')))

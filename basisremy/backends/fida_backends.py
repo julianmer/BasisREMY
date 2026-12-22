@@ -66,6 +66,10 @@ FIDA_SCRIPTS = {
     'ideal':       {'src': 'run_simExampleBasisSet.m', 'lw': 2.0},
 }
 _THK = 2.0      # the sheet's slab until a scan gives one [cm]
+# FID-A's shaped run scripts play each refocusing (STEAM: excitation) pulse resampled to 100 points
+# (rf_resample; universal-ref 3.2 %, sinc-ref 0.6 % below the full waveform at 1.6x the speed;
+# 22 Dec 2026). The sheet's advanced 'Points per Pulse'; 'all' plays every sample
+_FIDA_POINTS = 100
 
 
 def script_fov(script: str, thk) -> float | None:
@@ -74,6 +78,19 @@ def script_fov(script: str, thk) -> float | None:
         return round(FIDA_SCRIPTS[script]['ratio'] * float(thk), 3)
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def pulse_points(who: str, value) -> int:
+    """The points FID-A's rf_resample makes of each pulse; 0 for 'all' (the waveform as given)."""
+    if str(value).strip().lower() == 'all':
+        return 0
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        n = 0
+    if n < 1:
+        raise ValueError(f"{who}: 'Points per Pulse' must be 'all' or a number of at least 1.")
+    return int(n)
 
 
 def _shaped_params(extra: dict | None = None, script: str = 'press') -> dict:
@@ -96,6 +113,7 @@ def _shaped_params(extra: dict | None = None, script: str = 'press') -> dict:
         'nY':            sc['n'],
         'Sim Centre (ppm)': sc['centre'],
         'Path to Pulse': None,
+        'Points per Pulse': _FIDA_POINTS,
         'Metabolites':   [],
     }
     if extra:
@@ -127,6 +145,10 @@ class FidaBackend(Backend):
         """The sheet's value, else this engine's own default (its FID-A run script's)."""
         v = params.get(key)
         return self.mandatory_params.get(key) if v in (None, '') else v
+
+    def _pulse_points(self, params):
+        """'Points per Pulse' for fida_run.m / spinach_run.m: 0 plays every sample ('all')."""
+        return pulse_points(self.name, params.get('Points per Pulse', _FIDA_POINTS))
 
     def __init__(self):
         super().__init__()
@@ -491,6 +513,7 @@ class FidaPressShaped(FidaBackend):
             float(params.get('Flip Angle') or 180.0),
             # rotating-frame centre of the shaped-pulse simulation, in ppm
             float(self._given(params, 'Sim Centre (ppm)')),
+            self._pulse_points(params),
         ]
 
 
@@ -566,6 +589,7 @@ class FidaSemiLaserShaped(FidaBackend):
             int(float(self._given(params, 'nY'))),
             float(params.get('Flip Angle') or 180.0),
             float(self._given(params, 'Sim Centre (ppm)')),
+            self._pulse_points(params),
         ]
 
 
@@ -614,6 +638,7 @@ class FidaSteamShaped(FidaBackend):
             int(float(self._given(params, 'nY'))),
             float(params.get('Flip Angle') or 90.0),
             float(self._given(params, 'Sim Centre (ppm)')),
+            self._pulse_points(params),
         ]
 
 
@@ -649,6 +674,7 @@ class FidaSpinEchoShaped(FidaBackend):
             float(self._given(params, 'thkX')),
             float(self._given(params, 'fovX')),
             int(float(self._given(params, 'nX'))),
+            self._pulse_points(params),
         ]
 
 
@@ -706,6 +732,7 @@ class FidaMegaPressShaped(FidaBackend):
             'thkX': _THK, 'thkY': _THK,
             'fovX': script_fov('mega', _THK), 'fovY': script_fov('mega', _THK),
             'nX': FIDA_SCRIPTS['mega']['n'], 'nY': FIDA_SCRIPTS['mega']['n'],
+            'Points per Pulse': _FIDA_POINTS,       # refocusing pulse (FID-A: edit never)
             'Metabolites': [],
         }
         self._refresh_metab_list()
@@ -716,7 +743,7 @@ class FidaMegaPressShaped(FidaBackend):
         'Refoc-only shaped (ideal edit)': 'megapress_shapedrefoc',
     }
     _GRID_KEYS = ('Path to Pulse', 'RefTp', 'thkX', 'thkY', 'fovX', 'fovY',
-                  'nX', 'nY')
+                  'nX', 'nY', 'Points per Pulse')
 
     def active_kind(self):
         return self._MODE_KINDS[self.current_mode]
@@ -792,12 +819,14 @@ class FidaMegaPressShaped(FidaBackend):
                 float(self._given(params, 'Edit Off')),
                 *self._grid_args(params),
                 4.65,   # ignored by fida_run.m: sim_megapress_shaped uses a 3 ppm frame
+                self._pulse_points(params),
             ]
         else:  # 'Refoc-only shaped (ideal edit)'
             base_args = head + [
                 float(self._given(params, 'Edit On')),
                 float(self._given(params, 'Edit Bandwidth (ppm)')),
                 *self._grid_args(params),
+                self._pulse_points(params),
             ]
         return self._run_on_off_subspectra(params, base_args,
                                            progress_callback, stop_event)
@@ -830,6 +859,7 @@ class FidaMegaSpecialShaped(FidaBackend):
             'Edit Off':        FIDA_SCRIPTS['megaspecial']['off'],
             'thkX': _THK, 'fovX': script_fov('megaspecial', _THK),
             'nX': FIDA_SCRIPTS['megaspecial']['n'],
+            'Points per Pulse': _FIDA_POINTS,       # refocusing pulse (FID-A: edit never)
             'Metabolites': [],
         }
         self._refresh_metab_list()
@@ -875,6 +905,7 @@ class FidaMegaSpecialShaped(FidaBackend):
             float(self._given(params, 'fovX')),
             int(float(self._given(params, 'nX'))),
             4.65,   # ignored by fida_run.m: sim_megaspecial_shaped uses a 3 ppm frame
+            self._pulse_points(params),
         ]
         return self._run_on_off_subspectra(params, base_args,
                                            progress_callback, stop_event)
