@@ -189,19 +189,19 @@ def _crushed_refocus(system, sigma, u180, nsteps=8):
     return res
 
 
-def press_shaped_sigma(system, te, h_op, pulse):
+def press_shaped_sigma(system, te, h_op, pulse, te1):
     """PRESS with a shaped refocusing pulse replacing both ideal 180s
     (after Vespa's 'PRESS with real 180 pulses'): each pulse is centred where
     the ideal 180 would be, so the free-evolution delays shrink by its
-    length, and is flanked by emulated crusher gradients. Symmetric PRESS
-    (TE1 = TE2 = TE/2), on-resonance single voxel position - no spatial
-    grid, so the slice profile is not simulated, only the pulse's spectral
-    response."""
+    length, and is flanked by emulated crusher gradients. TE1 / TE2 = te1,
+    te - te1 (Vespa's two loop dimensions), on-resonance single voxel
+    position - no spatial grid, so the slice profile is not simulated, only
+    the pulse's spectral response."""
     u180, tp = shaped_pulse_propagator(system, pulse)
-    te1 = te2 = te / 2.0
+    te2 = te - te1
     if tp >= min(te1, te2):
-        raise ValueError("refocusing pulse (%.2f ms) does not fit into TE/2"
-                         " (%.2f ms)" % (tp * 1e3, te1 * 1e3))
+        raise ValueError("refocusing pulse (%.2f ms) does not fit into TE1 / TE2"
+                         " (%.2f / %.2f ms)" % (tp * 1e3, te1 * 1e3, te2 * 1e3))
     u1 = pg.prop(h_op, 0.5 * (te1 - tp))
     u2 = pg.prop(h_op, 0.5 * (te1 - tp + te2 - tp))
     u3 = pg.prop(h_op, 0.5 * (te2 - tp))
@@ -213,28 +213,29 @@ def press_shaped_sigma(system, te, h_op, pulse):
     return pg.evolve(sigma, u3)
 
 
-def sequence_sigma(system, sequence, te_ms, h_op, tm_ms=None, pulse=None):
-    """Return the density matrix at acquisition start."""
+def sequence_sigma(system, sequence, te_ms, h_op, tm_ms=None, pulse=None, te1_ms=None):
+    """Return the density matrix at acquisition start. te1_ms: PRESS first
+    echo (blank: TE/2)."""
     te = float(te_ms) / 1000.0
+    te1 = te / 2.0 if te1_ms is None else float(te1_ms) / 1000.0
     if sequence in ('PRESS shaped',):
         if not pulse:
             raise ValueError("PRESS shaped needs a refocusing pulse waveform")
-        return press_shaped_sigma(system, te, h_op, pulse)
+        return press_shaped_sigma(system, te, h_op, pulse, te1)
     if sequence in ('STEAM',):
         if tm_ms is None:
             raise ValueError("STEAM needs a mixing time (tm_ms)")
         return steam_sigma(system, te, float(tm_ms) / 1000.0, h_op)
     sigma = pg.sigma_eq(system)
     if sequence in ('PRESS',):
-        # 90y - TE/4 - 180x - TE/2 - 180x - TE/4 (symmetric PRESS)
+        # 90y - TE1/2 - 180x - (TE1+TE2)/2 - 180x - TE2/2 (Vespa's PRESS Ideal timing)
+        te2 = te - te1
         sigma = pg.Iypuls(system, sigma, 90.0)
-        u1 = pg.prop(h_op, te / 4.0)
-        u2 = pg.prop(h_op, te / 2.0)
-        sigma = pg.evolve(sigma, u1)
+        sigma = pg.evolve(sigma, pg.prop(h_op, te1 / 2.0))
         sigma = pg.Ixpuls(system, sigma, 180.0)
-        sigma = pg.evolve(sigma, u2)
+        sigma = pg.evolve(sigma, pg.prop(h_op, (te1 + te2) / 2.0))
         sigma = pg.Ixpuls(system, sigma, 180.0)
-        sigma = pg.evolve(sigma, u1)
+        sigma = pg.evolve(sigma, pg.prop(h_op, te2 / 2.0))
         return sigma
     if sequence in ('Spin Echo',):
         sigma = pg.Iypuls(system, sigma, 90.0)
@@ -267,7 +268,7 @@ def run_job(job):
                                        cf, centre)
             h_op = pg.Hcs(system) + pg.HJ(system)
             sigma = sequence_sigma(system, sequence, te, h_op, tm_ms=tm,
-                                   pulse=pulse)
+                                   pulse=pulse, te1_ms=job.get('te1_ms'))
             detector = pg.gen_op(pg.Fm(system))
             # acq must outlive mx: the table references memory owned by the
             # acquire1D object (a one-liner here corrupts the table/crashes)

@@ -53,6 +53,15 @@ class TestVespaBackend:
         b.mandatory_params['Sequence'] = 'STEAM'
         assert 'TM' in b.get_params_for_mode()
 
+    def test_tau_only_for_press(self):
+        b = VespaBackend()
+        for seq in ('PRESS', 'PRESS shaped'):
+            b.mandatory_params['Sequence'] = seq
+            assert {'Tau 1', 'Tau 2'} <= set(b.get_params_for_mode())
+        for seq in ('STEAM', 'Spin Echo'):
+            b.mandatory_params['Sequence'] = seq
+            assert 'Tau 1' not in b.get_params_for_mode()
+
     def test_pulse_params_only_for_press_shaped(self):
         b = VespaBackend()
         b.mandatory_params['Sequence'] = 'PRESS'
@@ -208,6 +217,28 @@ class TestVespaLive:
         sel = np.abs(ppm - 2.01) < 0.1
         ratio = s_naa[sel].max() / p_naa[sel].max()
         assert abs(ratio - 0.5) < 0.05, f"STEAM/PRESS NAA singlet ratio {ratio:.3f}, expected 0.5"
+
+    def test_press_split_matches_fida_ideal(self):
+        """Vespa's PRESS Ideal timing (TE1/2, (TE1+TE2)/2, TE2/2) at an asymmetric split
+        gives FID-A's sim_press spectrum for strongly coupled Glu, and differs from the
+        symmetric one."""
+        import numpy as np
+        from basisremy.core import pygamma_manager
+        from basisremy.backends.fida_backends import FidaIdeal
+        if pygamma_manager.preferred_runtime() == 'env' \
+                and not pygamma_manager.is_available():
+            pytest.skip("no PyGAMMA runtime available")
+        common = {'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0, 'TE': 35,
+                  'Nucleus': '1H', 'Center Freq': 127.732, 'Metabolites': ['Glu'],
+                  'Sequence': 'PRESS', 'Linewidth': 1.0}
+        b = VespaBackend()
+        split = b.run_simulation({**common, 'Tau 1': 11.0, 'Tau 2': 24.0})['Glu']
+        sym = b.run_simulation(dict(common))['Glu']
+        fa = FidaIdeal().run_simulation({**common, 'TE2': 24.0})['Glu']
+        spec = [np.abs(np.fft.fftshift(np.fft.fft(x))) for x in (split, sym, fa)]
+        r_split = np.corrcoef(spec[0], spec[2])[0, 1]
+        r_sym = np.corrcoef(spec[1], spec[2])[0, 1]
+        assert r_split > 0.99 and r_sym < r_split - 0.02, (r_split, r_sym)
 
     def test_press_shaped_matches_ideal_on_resonance(self, project_root_dir):
         """A good refocusing pulse on resonance reproduces the ideal PRESS

@@ -145,10 +145,7 @@ ENGINE_SCOPE = {
 FIXED_TIMING = {
     ('FidaSemiLaserShaped', None): "Pulse spacing: FID-A's own semi-LASER timing for this TE.",
     ('FidaMegaSpecialShaped', None): "Pulse spacing: FID-A's MEGA-SPECIAL timing, scaled to TE.",
-    ('FSL-MRS', 'PRESS'): "Echo split: symmetric (TE/2 each) in FSL-MRS.",
     ('FSL-MRS', 'MEGA-PRESS'): "Pulse spacing: FID-A's Siemens MEGA-PRESS timing, scaled to TE.",
-    ('Vespa', 'PRESS'): "Echo split: symmetric (TE/2 each) in Vespa.",
-    ('Vespa', 'PRESS shaped'): "Echo split: symmetric (TE/2 each) in Vespa.",
     ('Spant', 'MEGA-PRESS'): "Echo split: spant's MEGA-PRESS timing (15 / 53 ms at TE 68), scaled to TE.",
     ('MRSCloud', None): "Timing: the vendor's, from MRSCloud's parameter set.",
 }

@@ -130,7 +130,7 @@ async def test_designer_saves_and_selects_the_design(user: User, tmp_path, monke
     user.find('Skip').click()
     seq = await _engine(user, 'Vespa')
     seq.value = 'PRESS'
-    await user.should_see('Echo split: symmetric (TE/2 each) in Vespa.')   # rebuilt PRESS sheet
+    await user.should_see(marker='param:Tau_1')   # rebuilt PRESS sheet (echo split shown)
     te = user.find(marker='param:TE').elements.pop()
     te.value = '30'
     user.find(marker='sequence-panel').click()

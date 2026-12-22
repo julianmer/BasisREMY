@@ -131,6 +131,8 @@ class FSLMRSBackend(Backend):
             'Edit On': 1.9,          # ppm (GABA; 4.56 for GSH) — MEGA kinds only
             'Edit Off': 7.5,
             'Edit Tp': 14.0,         # editing pulse duration [ms], all edited kinds
+            'Tau 1': None,           # PRESS echo split [ms] (TE = Tau 1 + Tau 2); blank: TE/2
+            'Tau 2': None,
             'sLASER TE1': None,      # sLASER echo split [ms] (spant's TE1/TE2/TE3 convention,
             'sLASER TE2': None,      #   TE = TE1 + TE2 + TE3); all blank → symmetric
             'sLASER TE3': None,      #   TE/4, TE/2, TE/4
@@ -217,6 +219,9 @@ class FSLMRSBackend(Backend):
             # sequence so the parameter sheet stays uncluttered.
             if seq in self._tm_sequences:
                 params['TM'] = self.optional_params['TM']
+            if seq == 'PRESS':
+                params['Tau 1'] = self.optional_params['Tau 1']
+                params['Tau 2'] = self.optional_params['Tau 2']
             if seq in self._mega_sequences:
                 params['Edit On'] = self.optional_params['Edit On']
                 params['Edit Off'] = self.optional_params['Edit Off']
@@ -610,15 +615,16 @@ class FSLMRSBackend(Backend):
 
         # Define sequences
         if sequence == 'PRESS':
-            # PRESS: 90° - TE/4 - 180° - TE/2 - 180° - TE/4 - ACQ (between pulse
-            # centres; denmatsim delays run from pulse end to next pulse start,
-            # so the pulse length is taken off). With TE/2 - TE/2 - TE/2 the
-            # echo formed at 1.5 x TE (verified against FID-A on Lac / Glu).
+            # PRESS: 90° - Tau1/2 - 180° - (Tau1+Tau2)/2 - 180° - Tau2/2 - ACQ
+            # (sim_press; blank Tau 1 / Tau 2: TE/2 each; between pulse centres:
+            # denmatsim delays run from pulse end to next pulse start, so the
+            # pulse length is taken off). With TE/2 - TE/2 - TE/2 the echo
+            # formed at 1.5 x TE (verified against FID-A on Lac / Glu).
             # 3 RF pulses = 3 delays, 3 rephaseAreas, 3 CoherenceFilter
-            te_s = te / 1000.0
-            d_quarter = te_s / 4.0 - ideal_pulse_duration
-            d_half = te_s / 2.0 - ideal_pulse_duration
-            d_last = te_s / 4.0 - ideal_pulse_duration / 2.0
+            tau1, tau2 = self.press_split(te, params.get('Tau 1'), params.get('Tau 2'), 'FSL-MRS')
+            d_quarter = tau1 / 2000.0 - ideal_pulse_duration
+            d_half = (tau1 + tau2) / 2000.0 - ideal_pulse_duration
+            d_last = tau2 / 2000.0 - ideal_pulse_duration / 2.0
             seq_def.update({
                 'RF': [
                     {'time': ideal_pulse_duration, 'frequencyOffset': 0, 'phaseOffset': 0,

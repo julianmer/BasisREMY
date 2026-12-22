@@ -465,6 +465,24 @@ class TestFSLMRSSequenceTiming:
         sp = self._centre_spacing(self._gen('PRESS', te=40.0))
         assert sp == pytest.approx([10.0, 20.0, 10.0], abs=1e-6)
 
+    def test_press_user_split(self):
+        # sim_press / Vespa: Tau1/2, (Tau1+Tau2)/2, Tau2/2; one given value fixes the other
+        sp = self._centre_spacing(self._gen('PRESS', te=35.0, **{'Tau 1': 11.0, 'Tau 2': 24.0}))
+        assert sp == pytest.approx([5.5, 17.5, 12.0], abs=1e-6)
+        assert self._centre_spacing(self._gen('PRESS', te=35.0, **{'Tau 1': 11.0})) == \
+            pytest.approx([5.5, 17.5, 12.0], abs=1e-6)
+        with pytest.raises(ValueError, match='must equal TE'):
+            self._gen('PRESS', te=35.0, **{'Tau 1': 11.0, 'Tau 2': 20.0})
+
+    def test_tau_shown_for_simple_press_only(self):
+        from basisremy.backends.fslmrs_backend import FSLMRSBackend
+        b = FSLMRSBackend()
+        b.set_mode('Simple')
+        b.mandatory_params['Sequence'] = 'PRESS'
+        assert {'Tau 1', 'Tau 2'} <= set(b.get_params_for_mode())
+        b.mandatory_params['Sequence'] = 'STEAM'
+        assert 'Tau 1' not in b.get_params_for_mode()
+
     def test_laser_total_te_and_echo(self):
         sp = self._centre_spacing(self._gen('LASER', te=36.0))
         assert sp == pytest.approx([3.0, 6.0, 6.0, 6.0, 6.0, 6.0, 3.0], abs=1e-6)

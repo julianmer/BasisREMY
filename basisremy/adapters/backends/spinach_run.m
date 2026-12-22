@@ -7,7 +7,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
 %
 %   kind / args:
 %     'press' | 'spinecho' | 'laser' | 'steam'   (ideal pulses)
-%         n, sw, Bfield, lw, te, tm
+%         n, sw, Bfield, lw, te, tm, tau1 (PRESS: first echo, TE = tau1 + tau2)
 %     'press_shaped'      (shaped refocusing pulses on a spatial grid, fast method)
 %         n, sw, Bfield, lw, tau1, tau2, pulse_path, tp, thkX, thkY, fovX, fovY, nX, nY, ...
 %         flipAngle, centreFreq, pulsePts (0: every sample)
@@ -22,7 +22,8 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
 %   ideal pulses are rotations about Spinach's operators. The FID is returned in FID-A's
 %   conventions so the two backends compare point by point: frame referenced to water
 %   (4.65 ppm), amplitude 1 per proton (sim_readout's 2^(2-nspins) scaling, sys.scaleFactor
-%   honoured), FID-A's sequence timings (PRESS 90x-TE/4-180y-TE/2-180y-TE/4; spin echo
+%   honoured), FID-A's sequence timings (PRESS sim_press's 90x-tau1/2-180y-(tau1+tau2)/2-180y-
+%   tau2/2; spin echo
 %   90x-TE/2-180y-TE/2; LASER 90x + six 180y at TE/6; STEAM 90x-TE/2-(-90x)-TM-90x-TE/2 with
 %   the coherence-order filters +1 / 0 / -1) and sim_readout's Lorentzian decay exp(-pi*lw*t).
 %   The shaped kinds follow fida_run.m: FID-A's waveform loader and gradient conventions, the
@@ -65,7 +66,7 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
     opt = struct('kind', lower(kind));
     switch opt.kind
         case {'press', 'spinecho', 'laser', 'steam'}
-            [n, sw, Bfield, lw, opt.te, opt.tm] = deal(varargin{1:6});
+            [n, sw, Bfield, lw, opt.te, opt.tm, opt.tau1] = deal(varargin{1:7});
             opt.centre = 4.65;
         case 'press_shaped'
             [n, sw, Bfield, lw, opt.tau1, opt.tau2, pulse_path, opt.tp, thkX, thkY, ...
@@ -148,13 +149,14 @@ function fid = simulate_part(part, opt, n, sw, Bfield)
     rho0 = op.Lz * scale;                       % FID-A starts from Fz * scaleFactor
     switch opt.kind
         case 'press'
-            te_s = opt.te / 1000;
+            t1 = opt.tau1 / 1000;
+            t2 = opt.te / 1000 - t1;
             rho = pulse(rho0, op.Lx, pi/2);
-            rho = delay(rho, op.H, te_s/4);
+            rho = delay(rho, op.H, t1/2);
             rho = pulse(rho, op.Ly, pi);
-            rho = delay(rho, op.H, te_s/2);
+            rho = delay(rho, op.H, (t1 + t2)/2);
             rho = pulse(rho, op.Ly, pi);
-            rho = delay(rho, op.H, te_s/4);
+            rho = delay(rho, op.H, t2/2);
         case 'spinecho'
             te_s = opt.te / 1000;
             rho = pulse(rho0, op.Lx, pi/2);

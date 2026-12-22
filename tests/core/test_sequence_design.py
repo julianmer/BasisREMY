@@ -318,6 +318,10 @@ def test_apply_fills_the_engine_sheet(br, tmp_path):
     p = {**b.optional_params, **b.mandatory_params}
     assert p['Path to Pulse'] == f'{path}#ref'
     assert float(p['Tau 1']) == pytest.approx(11.0) and float(p['Tau 2']) == pytest.approx(24.0)
+    pl = sd.apply(br, back, path, 'Vespa')       # Vespa's PRESS takes TE1 / TE2 too
+    p = {**br.backend.optional_params, **br.backend.mandatory_params}
+    assert pl.status != 'no' and not any('own way' in n or 'split' in n for n in pl.notes), pl.notes
+    assert float(p['Tau 1']) == pytest.approx(11.0) and float(p['Tau 2']) == pytest.approx(24.0)
     pl = sd.apply(br, back, path, 'FSL-MRS')
     assert br.backend.current_mode == 'Custom'
     assert br.backend.optional_params['Custom Sequence'] == path

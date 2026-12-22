@@ -54,6 +54,8 @@ class VespaBackend(Backend):
             'Bandwidth':   None,
             'Bfield':      None,
             'TE':          None,
+            'Tau 1':       None,        # PRESS / PRESS shaped echo split (Vespa's TE1 / TE2);
+            'Tau 2':       None,        #   blank: TE/2
             'TM':          10,          # STEAM only — hidden otherwise
             'Path to Pulse': 'standard:sinc-ref',  # PRESS shaped only (open pulse)
             'RefTp':       5.0,         # PRESS shaped only — pulse duration [ms]
@@ -71,6 +73,9 @@ class VespaBackend(Backend):
         params = dict(self.mandatory_params)
         if params.get('Sequence') != 'STEAM':
             params.pop('TM', None)
+        if params.get('Sequence') not in ('PRESS', 'PRESS shaped'):
+            params.pop('Tau 1', None)
+            params.pop('Tau 2', None)
         if params.get('Sequence') != 'PRESS shaped':
             params.pop('Path to Pulse', None)
             params.pop('RefTp', None)
@@ -216,6 +221,9 @@ class VespaBackend(Backend):
         }
         if sequence == 'STEAM':
             base_job['tm_ms'] = float(params['TM'])
+        if sequence in ('PRESS', 'PRESS shaped'):
+            base_job['te1_ms'] = self.press_split(params['TE'], params.get('Tau 1'),
+                                                  params.get('Tau 2'), 'Vespa')[0]
         if pulse is not None:
             base_job['pulse'] = pulse
 

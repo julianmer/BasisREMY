@@ -74,18 +74,24 @@ class TestSpinachSchema:
         assert 'NAA' in b.metabs and 'Ins' in b.metabs and b.metabs['NAA']
         assert 'NAA' in b.mandatory_params['Metabolites']
 
-    def test_tm_only_for_steam(self):
+    def test_tm_only_for_steam_tau_only_for_press(self):
         b = SpinachBackend()
         b.mandatory_params['Sequence'] = 'PRESS'
         assert 'TM' not in b.get_params_for_mode()
+        assert {'Tau 1', 'Tau 2'} <= set(b.get_params_for_mode())
         b.mandatory_params['Sequence'] = 'STEAM'
         assert 'TM' in b.get_params_for_mode()
+        assert 'Tau 1' not in b.get_params_for_mode()
 
     def test_build_args(self):
         b = SpinachBackend()
         base = {'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3, 'Linewidth': 2, 'TE': 35, 'TM': 12}
-        assert b._build_args({**base, 'Sequence': 'PRESS'}) == ['press', 2048.0, 2000.0, 3.0, 2.0, 35.0, 0.0]
-        assert b._build_args({**base, 'Sequence': 'STEAM'})[-1] == 12.0
+        assert b._build_args({**base, 'Sequence': 'PRESS'}) == ['press', 2048.0, 2000.0, 3.0, 2.0, 35.0, 0.0,
+                                                                 17.5]
+        assert b._build_args({**base, 'Sequence': 'PRESS', 'Tau 1': 11})[-1] == 11.0
+        with pytest.raises(ValueError, match='must equal TE'):
+            b._build_args({**base, 'Sequence': 'PRESS', 'Tau 1': 11, 'Tau 2': 20})
+        assert b._build_args({**base, 'Sequence': 'STEAM'})[6] == 12.0
         assert b._build_args({**base, 'Sequence': 'Spin Echo'})[0] == 'spinecho'
         assert b._build_args({**base, 'Sequence': 'LASER'})[0] == 'laser'
 
@@ -204,6 +210,14 @@ class TestSpinachLive:
             q = len(a) // 8
             assert np.max(np.abs(a[:q] - b[:q])) < 2e-2 * np.max(np.abs(a)), f'{seq} {m}'
             assert ppm[np.argmax(self._spec(a))] == pytest.approx(ppm[np.argmax(self._spec(b))], abs=1e-9)
+
+    def test_press_split_matches_fida_ideal(self):
+        from basisremy.backends.fida_backends import FidaIdeal
+        params = {**self._BASE, 'Sequence': 'PRESS', 'Metabolites': ['Glu']}
+        sp = SpinachBackend().run_simulation({**params, 'Tau 1': 11.0, 'Tau 2': self._BASE['TE'] - 11.0})
+        fa = FidaIdeal().run_simulation({**params, 'TE2': self._BASE['TE'] - 11.0, 'Center Freq': 127.7})
+        r = np.corrcoef(np.real(np.fft.fft(fa['Glu'])), np.real(np.fft.fft(sp['Glu'])))[0, 1]
+        assert r > 0.999, f'r={r:.4f}'
 
     def test_naa_singlet_at_2_01_ppm(self):
         sp = SpinachBackend().run_simulation({**self._BASE, 'Sequence': 'PRESS', 'Metabolites': ['NAA']})

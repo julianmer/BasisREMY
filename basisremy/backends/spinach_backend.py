@@ -150,10 +150,13 @@ class SpinachBackend(_SpinachRuntime):
             'Bfield':      None,
             'Linewidth':   FIDA_SCRIPTS['ideal']['lw'],    # Spinach publishes none: FID-A's
             'TE':          None,
+            'Tau 1':       None,    # PRESS echo split; blank: TE/2
+            'Tau 2':       None,
             'TM':          FIDA_SCRIPTS['steam']['tm'],
             'Metabolites': [],
         }
-        # TM is only shown for STEAM — rebuild the panel on Sequence changes.
+        # TM is only shown for STEAM, Tau 1 / Tau 2 for PRESS — rebuild the panel on
+        # Sequence changes.
         self.schema_affecting_keys = {'Sequence'}
         self._refresh_metab_list()
 
@@ -161,6 +164,9 @@ class SpinachBackend(_SpinachRuntime):
         params = dict(self.mandatory_params)
         if params.get('Sequence') != 'STEAM':
             params.pop('TM', None)
+        if params.get('Sequence') != 'PRESS':
+            params.pop('Tau 1', None)
+            params.pop('Tau 2', None)
         return params
 
     def parseProtocol(self, protocol):
@@ -190,14 +196,19 @@ class SpinachBackend(_SpinachRuntime):
                 f"Spinach: unrecognised Sequence '{seq}'. "
                 f"Valid: {', '.join(self._KINDS)}.")
         tm = self._num(params, 'TM') if seq == 'STEAM' else 0.0
+        te = self._num(params, 'TE')
+        tau1 = 0.0
+        if seq == 'PRESS':
+            tau1 = self.press_split(te, params.get('Tau 1'), params.get('Tau 2'), 'Spinach')[0]
         return [
             self._KINDS[seq],
             self._num(params, 'Samples'),
             self._num(params, 'Bandwidth'),
             self._num(params, 'Bfield'),
             float(self._given(params, 'Linewidth')),
-            self._num(params, 'TE'),
+            te,
             tm,
+            float(tau1),
         ]
 
 
