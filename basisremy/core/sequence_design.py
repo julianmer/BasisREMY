@@ -1042,7 +1042,10 @@ def fsl_sequences(path: str, params: dict) -> dict:
         for i, r in enumerate(rf):
             if r.role != 'exc' or not r.slab_axis or r.grad_hz_m is not None:
                 continue
-            # from the reference point (rf_centre_s), not the middle: an asymmetric pulse's differs
+            # from the reference point (rf_centre_s), not the middle: an asymmetric pulse's differs.
+            # WIN's generators take half the area, for their symmetric pulses (the same here); on
+            # universal-exc (reference at 0.80) that kept 0.21 of the best NAA signal, this 0.97
+            # (shaped PRESS, 3 T; 22 Dec 2026)
             g = r.slab_grad_hz_m / GAMMA_HZ_T * 1e3
             ax = 'xyz'.index(r.slab_axis)
             if steam and i == 1:
