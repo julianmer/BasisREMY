@@ -106,7 +106,9 @@ REGISTRY: dict[str, ParamInfo] = {
         label="Linewidth",
         description=(
             "Lorentzian full-width at half-maximum (FWHM) applied to the simulated "
-            "FIDs as exponential apodization. Sets the broadening of basis spectra."
+            "FIDs as exponential apodization. Sets the broadening of basis spectra. "
+            "Vespa: the width of the chosen Lineshape, 3 Hz Gaussian by default as Vespa "
+            "exports its simulations."
         ),
         units="Hz",
         typical="1 - 5 Hz",
@@ -511,6 +513,15 @@ REGISTRY: dict[str, ParamInfo] = {
         units="",       # 'all' or a number: not checked as numeric
         typical="100 - 7000, or all",
         widget_hint="entry",
+    ),
+    "Lineshape": ParamInfo(
+        label="Lineshape",
+        description=(
+            "Vespa: the line broadening applied to the simulated lines, as Vespa's export "
+            "does it (apodize): Gaussian exp(-(0.6·π·lw·t)²) (Vespa's default), Lorentzian "
+            "exp(-π·lw·t), or None (bare lines)."
+        ),
+        widget_hint="combobox",
     ),
     "Edit Filter": ParamInfo(
         label="Filter after editing pulses",

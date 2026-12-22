@@ -66,6 +66,15 @@ class TestVespaBackend:
         assert gaba['shifts_ppm'] == [2.284, 2.284, 1.889, 1.889, 3.0128, 3.0128]
         assert gaba['j_hz'][0][1] == -10.744 and gaba['j_hz'][0][2] == 7.755   # pairs (0,1), (0,2)
 
+    def test_vespa_line_defaults(self):
+        # Vespa's export default: 3 Hz Gaussian; Lorentzian / None selectable
+        b = VespaBackend()
+        assert b.mandatory_params['Linewidth'] == 3.0
+        assert b.mandatory_params['Lineshape'] == 'Gaussian'
+        assert b.dropdown['Lineshape'] == ['Gaussian', 'Lorentzian', 'None']
+        with pytest.raises(ValueError, match='Lineshape'):
+            b.run_simulation({**b.mandatory_params, 'Sequence': 'PRESS', 'Lineshape': 'Voigt'})
+
     def test_tau_only_for_press(self):
         b = VespaBackend()
         for seq in ('PRESS', 'PRESS shaped'):
@@ -243,6 +252,25 @@ class TestVespaLive:
         ratio = s_naa[sel].max() / p_naa[sel].max()
         assert abs(ratio - 0.5) < 0.05, f"STEAM/PRESS NAA singlet ratio {ratio:.3f}, expected 0.5"
 
+    def test_lineshape_is_vespas_apodize(self):
+        """Same lines, broadened as Vespa's apodize(): Gaussian exp(-(0.6 pi lw t)^2),
+        Lorentzian exp(-pi lw t), None bare."""
+        import numpy as np
+        from basisremy.core import pygamma_manager
+        if pygamma_manager.preferred_runtime() == 'env' \
+                and not pygamma_manager.is_available():
+            pytest.skip("no PyGAMMA runtime available")
+        b = VespaBackend()
+        common = {'Sequence': 'PRESS', 'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0,
+                  'TE': 35, 'Nucleus': '1H', 'Center Freq': 127.732, 'Metabolites': ['Cr'],
+                  'Linewidth': 3.0}
+        bare = b.run_simulation({**common, 'Lineshape': 'None'})['Cr']
+        t = np.arange(2048) / 2000.0
+        for shape, env in (('Gaussian', np.exp(-(3.0 * np.pi * 0.6 * t) ** 2)),
+                           ('Lorentzian', np.exp(-3.0 * np.pi * t))):
+            fid = b.run_simulation({**common, 'Lineshape': shape})['Cr']
+            assert np.allclose(fid, bare * env, atol=1e-9 * np.abs(bare).max()), shape
+
     def test_pe_has_no_aliased_heteronucleus_line(self):
         """FID-A's systems put 14N / 31P in as protons at 100 / 40 ppm, which aliased into the
         spectrum (PE's largest peak at 6.06 ppm); Vespa's own PE has real nuclei."""
@@ -259,7 +287,8 @@ class TestVespaLive:
         ppm = np.linspace(-1000, 1000, 2048) / 127.732 + 4.65
         spec = np.abs(np.fft.fftshift(np.fft.fft(fid)))
         assert 3.1 < ppm[np.argmax(spec)] < 4.1
-        assert spec[(ppm > 4.5) | (ppm < 2.5)].max() < 0.05 * spec.max()
+        # where the alias was the largest peak (dispersion wings of the 3 Hz Gaussian: ~2 %)
+        assert spec[(ppm > 5.8) & (ppm < 6.3)].max() < 0.05 * spec.max()
 
     def test_press_split_matches_fida_ideal(self):
         """Vespa's PRESS Ideal timing (TE1/2, (TE1+TE2)/2, TE2/2) at an asymmetric split
@@ -273,7 +302,7 @@ class TestVespaLive:
             pytest.skip("no PyGAMMA runtime available")
         common = {'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0, 'TE': 35,
                   'Nucleus': '1H', 'Center Freq': 127.732, 'Metabolites': ['Glu'],
-                  'Sequence': 'PRESS', 'Linewidth': 1.0}
+                  'Sequence': 'PRESS', 'Linewidth': 1.0, 'Lineshape': 'Lorentzian'}
         b = VespaBackend()
         split = b.run_simulation({**common, 'Tau 1': 11.0, 'Tau 2': 24.0})['Glu']
         sym = b.run_simulation(dict(common))['Glu']

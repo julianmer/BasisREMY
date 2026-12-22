@@ -35,6 +35,10 @@ _VESPA_NAMES = {
 }
 _DEFAULT_METABS = list(_VESPA_NAMES)
 
+# Vespa's apodize() shapes (common/util/generic_spectral.py), as its export dialog offers them
+_LINESHAPES = ('Gaussian', 'Lorentzian', 'None')
+_VESPA_LW = 3.0          # Hz, Vespa's DEFAULT_LINEWIDTH (common/constants.py)
+
 
 class VespaBackend(Backend):
     """Vespa-Simulation (PyGAMMA density-matrix) backend — experimental."""
@@ -53,6 +57,7 @@ class VespaBackend(Backend):
         # single voxel position - no spatial grid.
         self.dropdown = {
             'Sequence': ['PRESS', 'PRESS shaped', 'STEAM', 'Spin Echo'],
+            'Lineshape': list(_LINESHAPES),
         }
         self.file_selection = ['Path to Pulse']
         # Scan-physics values have NO defaults — they must come from REMY or
@@ -70,6 +75,10 @@ class VespaBackend(Backend):
             'RefTp':       5.0,         # PRESS shaped only — pulse duration [ms]
             'Nucleus':     '1H',
             'Center Freq': None,        # MHz
+            # Vespa broadens only when it shows / exports a simulation: 3 Hz Gaussian by
+            # default (DEFAULT_LINEWIDTH, export dialog 'gaussian'); Julian, 22 Dec 2026
+            'Linewidth':   _VESPA_LW,
+            'Lineshape':   _LINESHAPES[0],
             'Metabolites': [m for m, v in self.metabs.items() if v],
         }
         self.optional_params = {
@@ -190,6 +199,12 @@ class VespaBackend(Backend):
             raise ValueError(
                 f"Vespa: unsupported Sequence {sequence!r} — choose one of "
                 f"{self.dropdown['Sequence']}.")
+        # blank: Vespa's own default (3 Hz Gaussian)
+        shape = params.get('Lineshape') or _LINESHAPES[0]
+        if shape not in _LINESHAPES:
+            raise ValueError(f"Vespa: 'Lineshape' must be one of {', '.join(_LINESHAPES)}.")
+        lw = params.get('Linewidth')
+        lw = _VESPA_LW if lw in (None, '') else float(lw)
         if sequence == 'STEAM' and params.get('TM') in (None, ''):
             raise ValueError("Vespa: STEAM needs a mixing time 'TM' (ms).")
         pulse = None
@@ -227,7 +242,8 @@ class VespaBackend(Backend):
             # ideal pulses do not care, a shaped refocusing pulse stays centred on water as on a
             # scanner (at 0 ppm a 5 ms sinc misses Cr / Ins / Tau at 7 T; Julian, 22 Dec 2026)
             'centre_ppm': 4.65,
-            'linewidth': float(params.get('Linewidth') or 1.0),
+            'linewidth': lw,
+            'lineshape': shape,
         }
         if sequence == 'STEAM':
             base_job['tm_ms'] = float(params['TM'])

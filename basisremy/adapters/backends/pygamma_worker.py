@@ -91,7 +91,8 @@ def bin_table(mx, system, cf_mhz, centre_ppm=4.65, tolppm=0.0015, tolpha=50.0,
     return outf, outa, outp
 
 
-def synthesize_fid(ppms, areas, phases, cf_mhz, samples, bandwidth, linewidth):
+def synthesize_fid(ppms, areas, phases, cf_mhz, samples, bandwidth, linewidth,
+                   lineshape='Lorentzian'):
     """Sum of damped complex exponentials (Vespa's calculate_fid formula).
 
     The sign convention matches FID-A / the BasisREMY plot: a line at
@@ -108,7 +109,11 @@ def synthesize_fid(ppms, areas, phases, cf_mhz, samples, bandwidth, linewidth):
         hz = ppm * cf_mhz
         fid += area * np.exp(1j * (2.0 * math.pi * hz * t
                                    + math.radians(phase)))
-    fid *= np.exp(-math.pi * float(linewidth) * t)
+    # Vespa's apodize() (common/util/generic_spectral.py), as its export applies it
+    if lineshape[0].upper() == 'G':
+        fid *= np.exp(-(float(linewidth) * math.pi * 0.6 * t) ** 2)
+    elif lineshape[0].upper() == 'L':
+        fid *= np.exp(-float(linewidth) * math.pi * t)
     return fid
 
 
@@ -279,6 +284,7 @@ def run_job(job):
     samples = int(job['samples'])
     bandwidth = float(job['bandwidth'])
     linewidth = float(job.get('linewidth', 1.0))
+    lineshape = job.get('lineshape', 'Lorentzian')
     sequence = job['sequence']
     te = float(job['te_ms'])
     tm = job.get('tm_ms')
@@ -304,7 +310,7 @@ def run_job(job):
             ppms, areas, phases = bin_table(mx, system, cf, centre)
             del acq
             fid = synthesize_fid(ppms, areas, phases, cf,
-                                 samples, bandwidth, linewidth)
+                                 samples, bandwidth, linewidth, lineshape)
             total += float(sub.get('scale', 1.0)) * fid
         basis[name] = {'re': total.real.tolist(), 'im': total.imag.tolist()}
     return basis
