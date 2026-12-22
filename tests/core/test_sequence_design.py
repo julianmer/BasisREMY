@@ -122,7 +122,7 @@ def test_fsl_translation_matches_fsl_ideal_steam(tmp_path):
     tr = sd.fsl_sequences(sd.write_seq(d, str(tmp_path / 's.seq')), params)[None]
     assert tr['CoherenceFilter'] == own['CoherenceFilter']
     assert tr['delays'] == pytest.approx(own['delays'], abs=2e-5)
-    # the second 90 at phase pi: with phase 0 the stimulated echo came out sign-flipped (r = -1)
+    # the same pulse phases (all three 0, as FSL-MRS's own STEAM): fsl_mrs_sim -p -2 phases both
     for a, c in zip(own['RF'], tr['RF']):
         assert (c['phase'][0] - a['phase'][0] + np.pi) % (2 * np.pi) - np.pi == pytest.approx(0, abs=1e-4)
 

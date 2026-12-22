@@ -1021,9 +1021,7 @@ def fsl_sequences(path: str, params: dict) -> dict:
             signal = _bin_means(r.signal, n)
             t = (np.arange(n) + 0.5) / n * r.dur_ms / 1e3
             off = r.freq_offset_hz + r.freq_ppm * hz_per_ppm
-            # STEAM's second 90 at phase pi, as FSL-MRS's own STEAM (and its example): the
-            # stimulated echo then has the sign FID-A / spant / Spinach give it
-            phase = r.phase_rad + (np.pi if steam and i == 1 else 0.0)
+            phase = r.phase_rad
             wave = signal * np.exp(1j * (phase + 2 * np.pi * off * (t - r.dur_ms / 2e3)))
             if r.grad_hz_m is not None:
                 grad = _bin_means(r.grad_hz_m, n)
@@ -1079,7 +1077,7 @@ def fsl_sequences(path: str, params: dict) -> dict:
             'description': f'{kind} from {os.path.basename(path)} (BasisREMY .seq translation)',
             'B0': bfield, 'centralShift': WATER_PPM,
             'Rx_Points': int(float(params['Samples'])), 'Rx_SW': float(params['Bandwidth']),
-            'Rx_LW': float(params.get('Linewidth') or 1.0), 'Rx_Phase': -1.5708,
+            'Rx_LW': float(params.get('Linewidth') or 1.0), 'Rx_Phase': 0.0,
             'x': [-15, 15], 'y': [-15, 15], 'z': [-15, 15], 'resolution': [8, 8, 8],
             'RFUnits': 'Hz', 'GradUnits': 'mT', 'spaceUnits': 'mm',
             'RF': blocks, 'delays': delays, 'rephaseAreas': reph, 'CoherenceFilter': cfilter,

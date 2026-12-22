@@ -257,6 +257,20 @@ class TestFSLMRSBackend:
         b.mandatory_params['Sequence'] = 'PRESS'
         assert 'Edit Filter' not in b.get_params_for_mode()
 
+    def test_own_sequences_are_auto_phased_as_fsl_mrs_sim_p(self, basisremy):
+        """Rx_Phase 0 and fsl_mrs_sim -p -2, as FSL-MRS's own (WIN) basis sets: the phase lands
+        where the fixed -pi/2 was (STEAM, whose pulses now share one phase: +pi/2)."""
+        b = basisremy.backend
+        wrap = lambda x: (x + np.pi) % (2 * np.pi) - np.pi                  # noqa: E731
+        for seq, want in (('PRESS', -np.pi / 2), ('STEAM', np.pi / 2)):
+            p = {'Sequence': seq, 'TE': 30, 'TM': 10, 'Bandwidth': 2000, 'Samples': 2048,
+                 'Bfield': 3.0}
+            s = b._generate_sequence_json(p)
+            assert s['Rx_Phase'] == 0.0
+            if seq == 'STEAM':
+                assert [rf['phase'][0] for rf in s['RF']] == [0, 0, 0]
+            assert wrap(b._autophase(s)['Rx_Phase'] - want) == pytest.approx(0, abs=0.01), seq
+
     def test_edit_pulse_too_long_for_te_is_refused(self, basisremy):
         params = {'Sequence': 'MEGA-PRESS', 'TE': 20, 'Bandwidth': 2000,
                   'Samples': 2048, 'Bfield': 3.0, 'Edit Tp': 14.0}

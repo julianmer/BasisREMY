@@ -481,6 +481,20 @@ class FSLMRSBackend(Backend):
     _EDIT_PULSE_POINTS = 400
 
     @staticmethod
+    def _autophase(seq, ppm=-2.0):
+        """fsl_mrs_sim -p <ppm> (fsl_mrs_sim.py:191-211): a singlet ``ppm`` from the receiver
+        centre, simulated through ``seq``, sets the phase added to its Rx_Phase (in place)."""
+        from basisremy.vendor.fsl_denmatsim import simseq
+        singlet = {'shifts': np.array([ppm + float(seq.get('centralShift', 0.0))]),
+                   'j': np.array([[0.0]]), 'scaleFactor': 1.0}
+        fid, _ax, _pmat = simseq.simseq(singlet, seq, verbose=False)
+        fid = np.pad(np.asarray(fid, dtype=complex), (0, 10 * 8192))
+        fid[0] *= 0.5                                  # FSL-MRS's FIDToSpec
+        spec = np.fft.fftshift(np.fft.fft(fid))
+        seq['Rx_Phase'] = float(seq['Rx_Phase']) + float(np.angle(spec[np.argmax(np.abs(spec))]))
+        return seq
+
+    @staticmethod
     def _editing_pulse(targets_ppm, tp_ms, bfield, central_shift, n=400):
         """Gaussian 180-degree editing pulse (single- or dual-lobe) as a
         denmatsim RF entry. The frequency modulation is written into the
@@ -565,7 +579,7 @@ class FSLMRSBackend(Backend):
             # this receiver phase puts singlets on the real axis, so no
             # per-metabolite phasing is needed (which would flip inverted
             # multiplets such as lactate at TE 144 upright).
-            'Rx_Phase': -1.5708,
+            'Rx_Phase': 0.0,           # then fsl_mrs_sim -p -2, as FSL-MRS's own sets (_autophase)
             'x': [-15, 15],
             'y': [-15, 15],
             'z': [-15, 15],
@@ -621,7 +635,7 @@ class FSLMRSBackend(Backend):
                     {'time': ideal_pulse_duration, 'frequencyOffset': 0, 'phaseOffset': 0,
                      'amp': [amp_90], 'phase': [0], 'grad': [0, 0, 0]},
                     {'time': ideal_pulse_duration, 'frequencyOffset': 0, 'phaseOffset': 0,
-                     'amp': [amp_90], 'phase': [3.14159], 'grad': [0, 0, 0]},
+                     'amp': [amp_90], 'phase': [0], 'grad': [0, 0, 0]},
                     {'time': ideal_pulse_duration, 'frequencyOffset': 0, 'phaseOffset': 0,
                      'amp': [amp_90], 'phase': [0], 'grad': [0, 0, 0]},
                 ],
@@ -921,6 +935,11 @@ class FSLMRSBackend(Backend):
                         for label, targets in self._SCHEMES[sequence].items()}
         else:
             variants = {None: self._generate_sequence_json(params)}
+        if seq_params is None:
+            # BasisREMY's own sequences are phased as FSL-MRS's own (WIN) basis sets are run,
+            # each with fsl_mrs_sim -p -2; a template or custom JSON keeps its own Rx_Phase
+            for seq in variants.values():
+                self._autophase(seq)
 
         # Save the sequence file(s) for reference
         for label, seq_params in variants.items():
