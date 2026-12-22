@@ -134,7 +134,7 @@ class FSLMRSBackend(Backend):
             'sLASER TE1': None,      # sLASER echo split [ms] (spant's TE1/TE2/TE3 convention,
             'sLASER TE2': None,      #   TE = TE1 + TE2 + TE3); all blank → symmetric
             'sLASER TE3': None,      #   TE/4, TE/2, TE/4
-            'Linewidth': 1.0,
+            'Linewidth': None,       # blank: the template's own Rx_LW, else 1 Hz (recommended)
             'Custom Sequence': None,
             'Points per Pulse': _FSL_POINTS,   # .seq translation only, advanced
             'Edit Filter': EDIT_FILTERS[0],    # edited sequences, advanced
@@ -356,8 +356,7 @@ class FSLMRSBackend(Backend):
 
         params['Metabolites'] = []
 
-        # Optional parameters
-        opt['Linewidth'] = 1.0
+        # Optional parameters (a header holds no linewidth: the sheet recommends one)
         opt['Custom Sequence'] = None
 
         return params, opt
@@ -423,6 +422,15 @@ class FSLMRSBackend(Backend):
                 except (TypeError, ValueError):
                     pass
         return p
+
+    def template_rx_lw(self, choice):
+        """The Rx_LW [Hz] the template ``choice`` (description or path) sets; None if unknown."""
+        info = next((i for i in self.predefined_sequences.values()
+                     if choice in (i['description'], i['path'])), None)
+        if info is None:
+            return None
+        with open(os.path.join(_DENMATSIM_DIR, info['path'])) as f:
+            return json.load(f).get('Rx_LW')
 
     def _load_predefined(self, predefined_info, params):
         """Load a predefined sequence JSON and apply the user's acquisition

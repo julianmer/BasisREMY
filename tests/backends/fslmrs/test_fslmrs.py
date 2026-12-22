@@ -283,6 +283,21 @@ class TestFSLMRSBackend:
         many = simseq.simseq(glu, {**s, 'resolution': [8, 8, 8]}, verbose=False)[0]
         assert np.max(np.abs(one - many)) < 1e-9 * np.max(np.abs(many))
 
+    def test_template_keeps_its_own_linewidth(self, basisremy):
+        """Template mode recommends the template's own Rx_LW (example.json: 2 Hz), not 1 Hz; a
+        header holds no linewidth, so the sheet's is never marked as the file's."""
+        from basisremy.core import sequence_setup as ss
+        b = basisremy.backend
+        tpl = b.predefined_sequences['STEAM_7T_11ms']['description']
+        assert b.template_rx_lw(tpl) == 2
+        b.set_mode('Template')
+        b.optional_params['Template File'] = tpl
+        assert ss.recommended(b, None)['Linewidth'][0] == 2
+        b.set_mode('Simple')
+        b.mandatory_params['Sequence'] = 'PRESS'
+        assert ss.recommended(b, 'PRESS')['Linewidth'][0] == 1.0
+        assert 'Linewidth' not in b.parseREMY({'TE': 30, 'B0': 3.0})[1]
+
     def test_edit_pulse_too_long_for_te_is_refused(self, basisremy):
         params = {'Sequence': 'MEGA-PRESS', 'TE': 20, 'Bandwidth': 2000,
                   'Samples': 2048, 'Bfield': 3.0, 'Edit Tp': 14.0}

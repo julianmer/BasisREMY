@@ -422,6 +422,11 @@ def recommended(backend, sequence: str | None) -> dict:
         put('Points per Pulse', 'all', "Every sample, as FSL-MRS plays it (500: 0.05 % from it at "
                                        "about 1/11 of the time)")
     if backend.category == 'FSL-MRS':
+        if getattr(backend, 'current_mode', None) == 'Template':
+            put('Linewidth', backend.template_rx_lw(p.get('Template File')),
+                "The template's own Rx_LW, as FSL-MRS runs it")
+        else:
+            put('Linewidth', 1.0, "1 Hz (ours): no FSL-MRS sequence of its own sets one here")
         put('Spatial Points', 40, "FSL-MRS's own (WIN) sequences: 40 per slab axis (0.04 % between "
                                   "metabolites; 20: 1 %)")
     put('Edit Filter', 'Keep order', "Passes what the editing pulse leaves untouched, as the "
