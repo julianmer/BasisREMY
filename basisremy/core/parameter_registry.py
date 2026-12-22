@@ -174,10 +174,11 @@ REGISTRY: dict[str, ParamInfo] = {
             "Inversion band of the ideal editing pulse: spins within "
             "± bandwidth/2 of 'Edit On' are fully inverted, spins outside are "
             "untouched. Approximates the finite bandwidth of a real editing "
-            "pulse."
+            "pulse. 0.5 ppm reproduces FID-A's own GABA example (only the 1.89 ppm "
+            "spins flipped)."
         ),
         units="ppm",
-        typical="0.5 - 1.5 ppm",
+        typical="0.5 - 1.0 ppm",
     ),
     "TR": ParamInfo(
         label="Repetition time (TR)",

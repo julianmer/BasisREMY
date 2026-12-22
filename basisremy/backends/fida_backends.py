@@ -70,6 +70,11 @@ _THK = 2.0      # the sheet's slab until a scan gives one [cm]
 # (rf_resample; universal-ref 3.2 %, sinc-ref 0.6 % below the full waveform at 1.6x the speed;
 # 22 Dec 2026). The sheet's advanced 'Points per Pulse'; 'all' plays every sample
 _FIDA_POINTS = 100
+# ideal editing flips every spin within +-band/2 of 'Edit On'. FID-A's scripts write the flips by hand
+# (GABA ON [0 0 180 180 0 0]: the 1.888 ppm pair only); 0.5 ppm reproduces that, 1.0 also flipped
+# GABA's 2.284 pair (a real 14 ms pulse: 36 %). At 1.88 ppm GSH's 2.15 ppm spins stay out (Julian,
+# 22 Dec 2026)
+_FIDA_EDIT_BAND = 0.5
 
 
 def script_fov(script: str, thk) -> float | None:
@@ -723,7 +728,7 @@ class FidaMegaPressShaped(FidaBackend):
             'Edit Tp':         FIDA_SCRIPTS['mega_edit']['tp'],  # files are picked
             'Edit On':         FIDA_SCRIPTS['mega_edit']['on'],  # ppm (GABA); 4.56 for GSH
             'Edit Off':        FIDA_SCRIPTS['mega_edit']['off'],
-            'Edit Bandwidth (ppm)': 1.0,            # ideal-edit modes only
+            'Edit Bandwidth (ppm)': _FIDA_EDIT_BAND,   # ideal-edit modes only
             'Sim Centre (ppm)': FIDA_SCRIPTS['mega']['centre'],
             # shaped-refocusing modes only (spatial grid kept small: the
             # fully shaped mode runs 32 simulations per grid point)
@@ -966,7 +971,7 @@ class FidaMegaPressIdeal(FidaBackend):
             'Samples':   None, 'Bandwidth': None, 'Bfield': None,
             'Linewidth': FIDA_SCRIPTS['mega']['lw'],  'TE': None,   # 68 ms is the standard
             'Edit On':   FIDA_SCRIPTS['mega']['on'],        # ppm (GABA); 4.56 for GSH
-            'Edit Bandwidth (ppm)': 1.0,
+            'Edit Bandwidth (ppm)': _FIDA_EDIT_BAND,
             'Metabolites': [],
         }
         self._refresh_metab_list()

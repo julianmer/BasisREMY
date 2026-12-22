@@ -281,6 +281,8 @@ class TestFidaModes:
         p = b.get_params_for_mode()
         assert 'Edit Pulse Path' not in p
         assert {'Edit On', 'Edit Bandwidth (ppm)', 'Path to Pulse'} <= set(p)
+        # FID-A's GABA example flips only the 1.888 ppm pair: 0.5 ppm around 1.88, not 2.284
+        assert p['Edit Bandwidth (ppm)'] == 0.5 and abs(2.284 - p['Edit On']) > 0.5 / 2
         assert set(b.file_selection) == {'Edit Pulse Path', 'Path to Pulse'}
 
 
