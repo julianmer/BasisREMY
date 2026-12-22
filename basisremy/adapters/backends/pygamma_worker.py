@@ -26,13 +26,20 @@ import numpy as np
 import pygamma as pg
 
 
-def build_spin_system(shifts_ppm, j_hz, cf_mhz, centre_ppm):
-    """Spin system with shifts relative to the rotating-frame centre."""
+def build_spin_system(shifts_ppm, j_hz, cf_mhz, centre_ppm, isotopes=None):
+    """Spin system as Vespa's simulation_description builds it (PPM, then
+    isotope: 14N / 31P are real nuclei, never pulsed or detected), with the
+    1H shifts relative to the rotating-frame centre."""
     nspins = len(shifts_ppm)
+    isotopes = isotopes or ['1H'] * nspins
     system = pg.spin_system(nspins)
     system.Omega(cf_mhz)
     for i in range(nspins):
-        system.PPM(i, shifts_ppm[i] - centre_ppm)
+        if isotopes[i] == '1H':
+            system.PPM(i, shifts_ppm[i] - centre_ppm)
+        else:
+            system.PPM(i, shifts_ppm[i])
+            system.isotope(i, isotopes[i])
     for i in range(nspins):
         for k in range(i + 1, nspins):
             jval = j_hz[i][k]
@@ -41,11 +48,17 @@ def build_spin_system(shifts_ppm, j_hz, cf_mhz, centre_ppm):
     return system
 
 
-def bin_table(mx, system, cf_mhz):
-    """Vespa's canonical transition-table binning -> (ppm_rel, area, phase_deg).
+def bin_table(mx, system, cf_mhz, centre_ppm=4.65, tolppm=0.0015, tolpha=50.0,
+              ppmlo=0.0, ppmhi=10.0):
+    """Vespa's default binning code (pulse_sequences.xml, "Based on
+    TTable1D::calc_spectra()"; Experiment defaults 0.0015 ppm, 50 deg,
+    0-10 ppm), ported line for line -> (ppm_rel, area, phase_deg).
 
     ppm values are relative to the rotating-frame centre (the spin system was
-    built with centred shifts).
+    built with centred shifts); the 0-10 ppm window is on the absolute scale,
+    as in Vespa's 0 ppm frame. As there, a line outside the window is still
+    binned, with the previous line's area and phase. The phase is returned
+    with this module's sign (Vespa returns its negative).
     """
     nlines = mx.size()
     obs_qn = pg.Isotope('1H').qn()
@@ -53,16 +66,29 @@ def bin_table(mx, system, cf_mhz):
     qnscale = qnscale / (2.0 * (2.0 * obs_qn + 1))
 
     indx = mx.Sort(0, -1, 0)
-    ppms, areas, phases = [], [], []
+    freqs = [-1 * mx.Fr(indx[i]) / (2.0 * math.pi * cf_mhz) for i in range(nlines)]
+    outf, outa, outp = [], [], []
+    tmpa = tmpp = 0.0
     for i in range(nlines):
-        freq_ppm = -1 * mx.Fr(indx[i]) / (2.0 * math.pi * cf_mhz)
-        val = mx.I(indx[i])
-        area = math.sqrt(val.real() ** 2 + val.imag() ** 2) / qnscale
-        phase = -math.degrees(math.atan2(val.imag(), val.real()))
-        ppms.append(freq_ppm)
-        areas.append(area)
-        phases.append(phase)
-    return ppms, areas, phases
+        freq = freqs[i]
+        if ppmlo < freq + centre_ppm < ppmhi:
+            val = mx.I(indx[i])
+            tmpa = math.sqrt(val.real() ** 2 + val.imag() ** 2) / qnscale
+            tmpp = -math.degrees(math.atan2(val.imag(), val.real()))
+        found = False
+        for k in range(len(outf)):
+            if outf[k] - tolppm <= freq <= outf[k] + tolppm:
+                if outp[k] - tolpha <= tmpp <= outp[k] + tolpha:
+                    ampsum = outa[k] + tmpa
+                    outf[k] = (outa[k] * outf[k] + tmpa * freq) / ampsum
+                    outp[k] = (outa[k] * outp[k] + tmpa * tmpp) / ampsum
+                    outa[k] += tmpa
+                    found = True
+        if not found:
+            outf.append(freq)
+            outa.append(tmpa)
+            outp.append(tmpp)
+    return outf, outa, outp
 
 
 def synthesize_fid(ppms, areas, phases, cf_mhz, samples, bandwidth, linewidth):
@@ -109,7 +135,7 @@ def steam_sigma(system, te, tm, h_op):
     """
     u_half_te = pg.prop(h_op, te / 2.0)
     u_tm = pg.prop(h_op, tm)
-    sigma0 = pg.Iypuls(system, pg.sigma_eq(system), 90.0)
+    sigma0 = pg.Iypuls(system, pg.sigma_eq(system), '1H', 90.0)
     sigma0 = pg.evolve(sigma0, u_half_te)
 
     dephase_angles = (0.0, 90.0, 180.0, 270.0)
@@ -117,10 +143,10 @@ def steam_sigma(system, te, tm, h_op):
     for angle in dephase_angles:
         riz = pg.gen_op(pg.Rz(system, angle))
         sigma = pg.evolve(pg.gen_op(sigma0), riz)
-        sigma = pg.Ixpuls(system, sigma, 90.0)
+        sigma = pg.Ixpuls(system, sigma, '1H', 90.0)
         sigma = _tm_spoiled(system, sigma)   # keep only p = 0 during TM
         sigma = pg.evolve(sigma, u_tm)
-        sigma = pg.Ixpuls(system, sigma, 90.0)
+        sigma = pg.Ixpuls(system, sigma, '1H', 90.0)
         sigma = pg.evolve(sigma, riz)
         sigma *= 1.0 / float(len(dephase_angles))
         if sigma_res is None:
@@ -150,8 +176,8 @@ def shaped_pulse_propagator(system, pulse):
     propagator showed no offset dependence at all, so it is built explicitly
     here). Returns (U, pulse_duration_s)."""
     h0 = pg.Hcs(system) + pg.HJ(system)
-    fx = pg.gen_op(pg.Fx(system))
-    fy = pg.gen_op(pg.Fy(system))
+    fx = pg.gen_op(pg.Fx(system, '1H'))
+    fy = pg.gen_op(pg.Fy(system, '1H'))
     u = None
     total = 0.0
     for amp, phase_deg, dt in zip(pulse['amp_hz'], pulse['phase_deg'],
@@ -205,7 +231,7 @@ def press_shaped_sigma(system, te, h_op, pulse, te1):
     u1 = pg.prop(h_op, 0.5 * (te1 - tp))
     u2 = pg.prop(h_op, 0.5 * (te1 - tp + te2 - tp))
     u3 = pg.prop(h_op, 0.5 * (te2 - tp))
-    sigma = pg.Iypuls(system, pg.sigma_eq(system), 90.0)
+    sigma = pg.Iypuls(system, pg.sigma_eq(system), '1H', 90.0)
     sigma = pg.evolve(sigma, u1)
     sigma = _crushed_refocus(system, sigma, u180)
     sigma = pg.evolve(sigma, u2)
@@ -230,18 +256,18 @@ def sequence_sigma(system, sequence, te_ms, h_op, tm_ms=None, pulse=None, te1_ms
     if sequence in ('PRESS',):
         # 90y - TE1/2 - 180x - (TE1+TE2)/2 - 180x - TE2/2 (Vespa's PRESS Ideal timing)
         te2 = te - te1
-        sigma = pg.Iypuls(system, sigma, 90.0)
+        sigma = pg.Iypuls(system, sigma, '1H', 90.0)
         sigma = pg.evolve(sigma, pg.prop(h_op, te1 / 2.0))
-        sigma = pg.Ixpuls(system, sigma, 180.0)
+        sigma = pg.Ixpuls(system, sigma, '1H', 180.0)
         sigma = pg.evolve(sigma, pg.prop(h_op, (te1 + te2) / 2.0))
-        sigma = pg.Ixpuls(system, sigma, 180.0)
+        sigma = pg.Ixpuls(system, sigma, '1H', 180.0)
         sigma = pg.evolve(sigma, pg.prop(h_op, te2 / 2.0))
         return sigma
     if sequence in ('Spin Echo',):
-        sigma = pg.Iypuls(system, sigma, 90.0)
+        sigma = pg.Iypuls(system, sigma, '1H', 90.0)
         u = pg.prop(h_op, te / 2.0)
         sigma = pg.evolve(sigma, u)
-        sigma = pg.Ixpuls(system, sigma, 180.0)
+        sigma = pg.Ixpuls(system, sigma, '1H', 180.0)
         sigma = pg.evolve(sigma, u)
         return sigma
     raise ValueError("unsupported sequence: %r" % (sequence,))
@@ -260,21 +286,22 @@ def run_job(job):
 
     basis = {}
     for name, subsystems in job['metabolites'].items():
-        # denmatsim convention: a metabolite is a list of sub-spin-systems
-        # (e.g. NAA = acetyl + aspartyl groups), summed with scale factors.
+        # a metabolite is a list of spin systems (the Vespa entries that
+        # make up the molecule, e.g. GSH = glutamate + glycine-cysteine
+        # parts), summed with their scale factors.
         total = np.zeros(samples, dtype=complex)
         for sub in subsystems:
             system = build_spin_system(sub['shifts_ppm'], sub['j_hz'],
-                                       cf, centre)
+                                       cf, centre, sub.get('iso'))
             h_op = pg.Hcs(system) + pg.HJ(system)
             sigma = sequence_sigma(system, sequence, te, h_op, tm_ms=tm,
                                    pulse=pulse, te1_ms=job.get('te1_ms'))
-            detector = pg.gen_op(pg.Fm(system))
+            detector = pg.gen_op(pg.Fm(system, '1H'))
             # acq must outlive mx: the table references memory owned by the
             # acquire1D object (a one-liner here corrupts the table/crashes)
-            acq = pg.acquire1D(detector, h_op, 0.001)
+            acq = pg.acquire1D(detector, h_op, 0.000001)   # Vespa's cutoff
             mx = acq.table(sigma)
-            ppms, areas, phases = bin_table(mx, system, cf)
+            ppms, areas, phases = bin_table(mx, system, cf, centre)
             del acq
             fid = synthesize_fid(ppms, areas, phases, cf,
                                  samples, bandwidth, linewidth)

@@ -138,14 +138,6 @@ def _docker_marker() -> Path:
     return env_dir().with_name('pygamma-prefer-docker')
 
 
-def prefer_docker(reason: str = '') -> None:
-    """Remember that the side-env is broken on this machine (e.g. a wedged
-    Rosetta translation) so future runs go straight to Docker."""
-    marker = _docker_marker()
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(reason or 'side-env failed; using Docker runtime\n')
-
-
 def _env_healthy(timeout: float = 60.0) -> bool:
     """Does the side-env import pygamma within `timeout` s? A wedged Rosetta
     translation hangs or crashes right here, so this is also the probe that
@@ -188,16 +180,18 @@ def preferred_runtime() -> str:
     return 'env'
 
 
-def run_worker(job: dict, timeout: float = 600.0,
+def run_worker(job: dict, timeout: 'float | None' = None,
                python: 'Path | None' = None,
                worker: 'Path | None' = None,
-               runtime: 'str | None' = None) -> dict:
+               runtime: 'str | None' = None,
+               stop_event=None) -> dict:
     """Run one simulation job; returns the worker's basis dict.
 
     runtime 'env' uses the uv side-environment; 'docker' runs the worker in
     the linux/amd64 PyGAMMA image (isolated from any host Rosetta state).
-    A hard timeout guards against wedged native code — the caller gets a
-    clear error, never a hang.
+    No time limit by default: Vespa's own choline systems (nine methyl
+    protons, GPC with a real 14N) run for many minutes. Setting
+    ``stop_event`` stops the worker mid-run (RuntimeError 'stopped').
     """
     worker = Path(worker) if worker else _WORKER
     if runtime is None:
@@ -219,22 +213,33 @@ def run_worker(job: dict, timeout: float = 600.0,
         else:
             python = Path(python) if python else ensure_env(create=True)
             cmd = [str(python), str(worker), str(job_path), str(out_path)]
-        try:
-            proc = subprocess.run(cmd, capture_output=True, text=True,
-                                  timeout=timeout)
-        except subprocess.TimeoutExpired:
-            if container:      # the timeout stops only the docker client, not the container
-                subprocess.run(['docker', 'kill', container], capture_output=True)
-            raise RuntimeError(
-                f"PyGAMMA worker timed out after {timeout:.0f}s. If this "
-                f"happens right after a crash on Apple Silicon, Rosetta's "
-                f"translation cache may be wedged — reboot, or use the "
-                f"Docker runtime."
-            )
+        log_path = tmp_path / 'worker.log'
+        with open(log_path, 'w') as log:
+            proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, text=True)
+            waited, stopped = 0.0, False
+            while proc.poll() is None:
+                try:
+                    proc.wait(timeout=0.5)
+                except subprocess.TimeoutExpired:
+                    waited += 0.5
+                stopped = bool(stop_event is not None and stop_event.is_set())
+                if proc.poll() is None and (stopped or (timeout is not None and waited >= timeout)):
+                    if container:      # killing the client alone leaves the container running
+                        subprocess.run(['docker', 'kill', container], capture_output=True)
+                    proc.kill()
+                    proc.wait()
+                    if stopped:
+                        raise RuntimeError("PyGAMMA worker stopped.")
+                    raise RuntimeError(
+                        f"PyGAMMA worker timed out after {timeout:.0f}s. If this "
+                        f"happens right after a crash on Apple Silicon, Rosetta's "
+                        f"translation cache may be wedged — reboot, or use the "
+                        f"Docker runtime."
+                    )
         if proc.returncode != 0:
             raise RuntimeError(
                 f"PyGAMMA worker failed (exit {proc.returncode}):\n"
-                f"{(proc.stderr or proc.stdout or '').strip()[-1000:]}"
+                f"{log_path.read_text().strip()[-1000:]}"
             )
         result = json.loads(out_path.read_text())
     if not result.get('ok'):

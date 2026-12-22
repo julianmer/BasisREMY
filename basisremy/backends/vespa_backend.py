@@ -18,13 +18,22 @@ import re
 from basisremy.backends.base import Backend
 
 
-# Metabolites the future PyGAMMA simulation will support (names follow the
-# denmatsim spin-system library vendored in basisremy/vendor/fsl_denmatsim, which
-# will provide the chemical shifts / J-couplings).
-_DEFAULT_METABS = [
-    'Ala', 'Asc', 'Asp', 'Cr', 'GABA', 'GPC', 'GSH', 'Glc', 'Gln', 'Glu',
-    'Gly', 'Ins', 'Lac', 'NAA', 'NAAG', 'PCh', 'PCr', 'PE', 'Scyllo', 'Tau',
-]
+# BasisREMY's metabolite names -> the entries of Vespa's own metabolite database
+# (basisremy/vendor/vespa/metabolites.xml) that make up the molecule; several entries are
+# parts of one molecule and are summed. Vespa has no ascorbate, and glucose only as its two
+# anomers (separate molecules, not summed), so neither is offered. NAAG is Vespa's
+# 'NAAG-truncated': its acetyl singlet only (one proton).
+_VESPA_NAMES = {
+    'Ala': ['alanine'], 'Asp': ['aspartate'], 'Cr': ['creatine'], 'GABA': ['gaba'],
+    'GPC': ['GPC-gp', 'GPC-pcholine1', 'GPC-pcholine2'],
+    'GSH': ['glutathione-glutamate', 'glutathione-glycine-cysteine'],
+    'Gln': ['glutamine'], 'Glu': ['glutamate'], 'Gly': ['glycine'], 'Ins': ['myo-inositol'],
+    'Lac': ['lactate'], 'NAA': ['n-acetylaspartate'], 'NAAG': ['NAAG-truncated'],
+    'PCh': ['phosphorylcholine-notrimethyl', 'phosphorylcholine-trimethyl'],
+    'PCr': ['phosphocreatine'], 'PE': ['phosphorylethanolamine'], 'Scyllo': ['scyllo-inositol'],
+    'Tau': ['taurine'],
+}
+_DEFAULT_METABS = list(_VESPA_NAMES)
 
 
 class VespaBackend(Backend):
@@ -145,34 +154,32 @@ class VespaBackend(Backend):
 
     @staticmethod
     def _load_spin_systems():
-        """denmatsim's spin-system library: {name: [sub-system, ...]}."""
-        import json
+        """Vespa's own metabolite database (vendor/vespa/metabolites.xml, as Vespa-Simulation
+        ships it): {name: [entry, ...]} with each entry {'shifts_ppm', 'j_hz', 'iso', 'scale'},
+        the J couplings in Vespa's order (spin pairs (0,1), (0,2), ..., (1,2), ...). A name
+        made of several Vespa entries (parts of one molecule) is their sum."""
         import os
-        spins_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  '..', 'vendor', 'fsl_denmatsim', 'spinSystems.json')
-        with open(spins_path, 'r') as f:
-            raw = json.load(f)
-        def _as_list(v):
-            return list(v) if isinstance(v, (list, tuple)) else [v]
-
-        def _as_matrix(v):
-            if not isinstance(v, (list, tuple)):
-                return [[float(v)]]
-            if v and not isinstance(v[0], (list, tuple)):
-                return [list(v)]
-            return [list(row) for row in v]
-
-        library = {}
-        for key, entry in raw.items():
-            name = key[3:] if key.startswith('sys') else key
-            subs = entry if isinstance(entry, list) else [entry]
-            library[name] = [
-                {'shifts_ppm': [float(s) for s in _as_list(sub['shifts'])],
-                 'j_hz': _as_matrix(sub['j']),
-                 'scale': float(sub.get('scaleFactor', 1.0))}
-                for sub in subs
-            ]
-        return library
+        import xml.etree.ElementTree as ET
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            '..', 'vendor', 'vespa', 'metabolites.xml')
+        entries = {}
+        for m in ET.parse(path).getroot().iter('metabolite'):
+            spins = m.findall('spin')
+            n = len(spins)
+            js = [float(j.text) for j in m.findall('j_coupling')]
+            jm = [[0.0] * n for _ in range(n)]
+            pairs = [(i, k) for i in range(n) for k in range(i + 1, n)]
+            if len(js) != len(pairs):
+                raise ValueError(f"Vespa metabolite {m.findtext('name')!r}: {len(js)} J "
+                                 f"couplings for {n} spins.")
+            for (i, k), j in zip(pairs, js):
+                jm[i][k] = j
+            entries[m.findtext('name')] = {
+                'shifts_ppm': [float(sp.findtext('chemical_shift')) for sp in spins],
+                'j_hz': jm,
+                'iso': [sp.findtext('isotope') for sp in spins],
+                'scale': 1.0}
+        return {name: [entries[e] for e in parts] for name, parts in _VESPA_NAMES.items()}
 
     def run_simulation(self, params, progress_callback=None, stop_event=None):
         from basisremy.core import pygamma_manager
@@ -216,6 +223,9 @@ class VespaBackend(Backend):
             'samples': int(float(params['Samples'])),
             'bandwidth': float(params['Bandwidth']),
             'cf_mhz': cf,
+            # 4.65 ppm, not Vespa's 0 ppm (its absolute-shift frame, pulses without offset):
+            # ideal pulses do not care, a shaped refocusing pulse stays centred on water as on a
+            # scanner (at 0 ppm a 5 ms sinc misses Cr / Ins / Tau at 7 T; Julian, 22 Dec 2026)
             'centre_ppm': 4.65,
             'linewidth': float(params.get('Linewidth') or 1.0),
         }
@@ -235,32 +245,23 @@ class VespaBackend(Backend):
                 print(f"  ⏹  Stopped before simulating {metab}.")
                 break
             if metab not in library:
-                print(f"  ⚠️  No denmatsim spin system for '{metab}', skipping")
+                print(f"  ⚠️  No Vespa spin system for '{metab}', skipping")
                 self.last_failures[metab] = 'no spin system'
                 continue
             job = dict(base_job)
             job['metabolites'] = {metab: library[metab]}
             try:
-                try:
-                    result = pygamma_manager.run_worker(job, runtime=runtime)
-                except RuntimeError as exc:
-                    if runtime == 'env' and 'timed out' in str(exc) \
-                            and pygamma_manager.docker_available():
-                        # wedged side-env (e.g. corrupt Rosetta translation):
-                        # switch to Docker now and remember for future runs
-                        print("  ⚠️  side-env timed out — switching to the "
-                              "Docker runtime")
-                        pygamma_manager.prefer_docker(str(exc))
-                        runtime = 'docker'
-                        pygamma_manager.ensure_docker_image()
-                        result = pygamma_manager.run_worker(job, runtime=runtime)
-                    else:
-                        raise
+                # no time limit: Vespa's own GPC (nine methyl protons + 14N) runs for many
+                # minutes; Stop ends the worker mid-run
+                result = pygamma_manager.run_worker(job, runtime=runtime, stop_event=stop_event)
                 entry = result[metab]
                 basis[metab] = (np.asarray(entry['re'], dtype=float)
                                 + 1j * np.asarray(entry['im'], dtype=float))
                 print(f"  ✓ {metab} simulated (PyGAMMA)")
             except Exception as exc:  # noqa: BLE001
+                if stop_event and stop_event.is_set():
+                    print(f"  ⏹  Stopped while simulating {metab}.")
+                    break
                 print(f"  ✗ {metab}: {exc}")
                 self.last_failures[metab] = str(exc)
             if progress_callback:

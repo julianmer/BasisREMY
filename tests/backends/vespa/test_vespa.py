@@ -53,6 +53,19 @@ class TestVespaBackend:
         b.mandatory_params['Sequence'] = 'STEAM'
         assert 'TM' in b.get_params_for_mode()
 
+    def test_vespa_own_spin_systems(self):
+        lib = VespaBackend._load_spin_systems()
+        assert set(lib) == set(VespaBackend().metabs)
+        assert 'Asc' not in lib and 'Glc' not in lib          # not in Vespa's database
+        # several Vespa entries make up one molecule
+        assert len(lib['GSH']) == 2 and len(lib['PCh']) == 2 and len(lib['GPC']) == 3
+        pe = lib['PE'][0]
+        assert pe['iso'] == ['1H'] * 4 + ['14N', '31P']        # real nuclei, not 100 / 40 ppm protons
+        assert lib['NAAG'][0]['shifts_ppm'] == [2.042]         # Vespa's 'NAAG-truncated'
+        gaba = lib['GABA'][0]
+        assert gaba['shifts_ppm'] == [2.284, 2.284, 1.889, 1.889, 3.0128, 3.0128]
+        assert gaba['j_hz'][0][1] == -10.744 and gaba['j_hz'][0][2] == 7.755   # pairs (0,1), (0,2)
+
     def test_tau_only_for_press(self):
         b = VespaBackend()
         for seq in ('PRESS', 'PRESS shaped'):
@@ -162,6 +175,18 @@ class TestPyGammaManager:
             run_worker({'metabolites': {}}, timeout=1.0,
                        python=_sys.executable, worker=worker)
 
+    def test_run_worker_stops_mid_run(self, tmp_path):
+        # no time limit by default (Vespa's GPC runs for many minutes); Stop ends the worker
+        import sys as _sys, threading, time
+        from basisremy.core.pygamma_manager import run_worker
+        worker = self._fake_worker(tmp_path, "import time\ntime.sleep(30)\n")
+        stop = threading.Event()
+        threading.Timer(1.0, stop.set).start()
+        t = time.time()
+        with pytest.raises(RuntimeError, match='stopped'):
+            run_worker({'metabolites': {}}, python=_sys.executable, worker=worker, stop_event=stop)
+        assert time.time() - t < 10
+
 
 @pytest.mark.backend
 @pytest.mark.slow
@@ -217,6 +242,24 @@ class TestVespaLive:
         sel = np.abs(ppm - 2.01) < 0.1
         ratio = s_naa[sel].max() / p_naa[sel].max()
         assert abs(ratio - 0.5) < 0.05, f"STEAM/PRESS NAA singlet ratio {ratio:.3f}, expected 0.5"
+
+    def test_pe_has_no_aliased_heteronucleus_line(self):
+        """FID-A's systems put 14N / 31P in as protons at 100 / 40 ppm, which aliased into the
+        spectrum (PE's largest peak at 6.06 ppm); Vespa's own PE has real nuclei."""
+        import numpy as np
+        from basisremy.core import pygamma_manager
+        if pygamma_manager.preferred_runtime() == 'env' \
+                and not pygamma_manager.is_available():
+            pytest.skip("no PyGAMMA runtime available")
+        b = VespaBackend()
+        fid = b.run_simulation({'Sequence': 'PRESS', 'Samples': 2048, 'Bandwidth': 2000,
+                                'Bfield': 3.0, 'TE': 35, 'Nucleus': '1H', 'Center Freq': 127.732,
+                                'Metabolites': ['PE']})['PE']
+        assert not b.last_failures
+        ppm = np.linspace(-1000, 1000, 2048) / 127.732 + 4.65
+        spec = np.abs(np.fft.fftshift(np.fft.fft(fid)))
+        assert 3.1 < ppm[np.argmax(spec)] < 4.1
+        assert spec[(ppm > 4.5) | (ppm < 2.5)].max() < 0.05 * spec.max()
 
     def test_press_split_matches_fida_ideal(self):
         """Vespa's PRESS Ideal timing (TE1/2, (TE1+TE2)/2, TE2/2) at an asymmetric split

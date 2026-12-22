@@ -97,6 +97,9 @@ basisremy = [
     "vendor/fsl_denmatsim/*.json",
     "vendor/fsl_denmatsim/sequence_examples/*.json",
     "vendor/fsl_denmatsim/LICENSE",
+    # Vespa-Simulation's metabolite database (BSD-3, see vendor/vespa/LICENSE).
+    "vendor/vespa/metabolites.xml",
+    "vendor/vespa/LICENSE",
     # Docker image build context (used to build the Octave runtime on first use).
     "docker/dockerfile",
 ]
