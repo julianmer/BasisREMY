@@ -468,11 +468,12 @@ REGISTRY: dict[str, ParamInfo] = {
     "Spatial Points": ParamInfo(
         label="Spatial points",
         description=(
-            "Number of spatial sampling points used by MRSCloud's 1-D projection "
-            "method per spatial direction. 41 is acceptable, 101 is the ideal "
-            "(but considerably slower) setting recommended by the MRSCloud authors."
+            "Number of spatial sampling points per direction. MRSCloud (1-D projection "
+            "method): 41 is acceptable, 101 is the ideal (but considerably slower) setting "
+            "recommended by the MRSCloud authors. FSL-MRS, sequence file (.seq): points per "
+            "slab axis over +-1 voxel; FSL-MRS's own sequences use 40."
         ),
-        typical="41 (fast)  /  101 (ideal)",
+        typical="MRSCloud 41 / 101, FSL-MRS 40",
         widget_hint="entry",
     ),
     # --- Engines' numerical settings (Advanced) -----------------------------

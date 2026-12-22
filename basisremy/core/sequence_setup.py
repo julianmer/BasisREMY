@@ -421,6 +421,9 @@ def recommended(backend, sequence: str | None) -> dict:
     else:
         put('Points per Pulse', 'all', "Every sample, as FSL-MRS plays it (500: 0.05 % from it at "
                                        "about 1/11 of the time)")
+    if backend.category == 'FSL-MRS':
+        put('Spatial Points', 40, "FSL-MRS's own (WIN) sequences: 40 per slab axis (0.04 % between "
+                                  "metabolites; 20: 1 %)")
     put('Edit Filter', 'Keep order', "Passes what the editing pulse leaves untouched, as the "
                                      "scanner's crushers (FSL-MRS's own MEGA sequences: none)")
     for ax in ('X', 'Y'):      # a header slab of 3-4 cm against a fixed 3 cm grid left the

@@ -491,9 +491,12 @@ def test_engines_get_the_grid_the_pulses_need(br, tmp_path):
     d.pulses['ref'] = {'source': 'standard:universal-ref', 'dur': 7.0}
     path = sd.write_seq(d, str(tmp_path / 'u.seq'))
     params = {'TE': 35, 'Bandwidth': 2000, 'Samples': 2048, 'Bfield': 3.0}
-    res = sd.fsl_sequences(path, params)[None]['resolution']
-    assert min(r for r in res if r > 1) >= 24                          # FSL-MRS: no sheet field
+    # FSL-MRS: its own (WIN) sequences' 40 per slab axis, the sheet's 'Spatial Points'
+    assert sd.fsl_sequences(path, params)[None]['resolution'] == [40, 40, 40]
     assert sd.fsl_sequences(path, {**params, 'Spatial Points': 10})[None]['resolution'][1] == 10
+    for bad in ('', 0, 'many'):
+        with pytest.raises(ValueError, match='Spatial Points'):
+            sd.fsl_sequences(path, {**params, 'Spatial Points': bad})
     # FID-A simulates the excitation ideal: its grid follows universal-ref (20), not -exc (32)
     pl = sd.apply(br, sd.read_design(path, 3.0), path, 'FID-A')          # FidaPressShaped
     b = br.backend

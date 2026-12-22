@@ -56,6 +56,12 @@ _ACQ = ['Bfield', 'Center Freq', 'Samples', 'Bandwidth', 'Nucleus', 'Linewidth',
 _EDIT_FIELDS = ['Edit On', 'Edit Off', 'Edit Tp', 'Edit Bandwidth (Hz)']
 # the engines' numerical settings: folded away under 'Advanced' in Engine settings
 _ADVANCED = ['Pulse Step', 'Carriers per Bandwidth', 'Points per Pulse', 'Edit Filter']
+# per engine: keys that are everyday settings elsewhere (MRSCloud's spatial points)
+_ADVANCED_BY_ENGINE = {'FSL-MRS': ['Spatial Points']}
+
+
+def _advanced(b) -> list:
+    return _ADVANCED + _ADVANCED_BY_ENGINE.get(b.category, [])
 # pulses and the slab they select: set in the sequence designer, not in the sheet
 _PULSE_FIELDS = {'Path to Pulse', 'Edit Pulse Path', 'RefTp', 'Flip Angle', 'Pulse Phase',
                  'thkX', 'thkY', *_EDIT_FIELDS}
@@ -138,7 +144,7 @@ def _advanced_rec(app) -> dict:
     recommendations while one is in use (the sheet's other recommendations are off then)."""
     b = app.BasisREMY.backend
     seq, _ = ss.current(app.BasisREMY)
-    keep = _keep(app) | {k for k in ss.recommended(b, seq) if k not in _ADVANCED}
+    keep = _keep(app) | {k for k in ss.recommended(b, seq) if k not in _advanced(b)}
     return ss.apply_recommended(b, seq, keep)
 
 
@@ -256,8 +262,8 @@ def build(app) -> None:
                 _card(app, "Acquisition", [k for k in _ACQ if k in shown])
                 _card(app, "Engine settings", [k for k in shown if k not in _ELSEWHERE
                                                and k not in timing and k not in _ACQ
-                                               and k not in _ADVANCED], modes=route,
-                      advanced=[k for k in _ADVANCED if k in shown])
+                                               and k not in _advanced(b)], modes=route,
+                      advanced=[k for k in _advanced(b) if k in shown])
             metabs = ui.column().classes("gap-2 min-w-0")
             with metabs:
                 app.metabs_col = ui.column().classes("w-full gap-0")

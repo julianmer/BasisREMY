@@ -892,20 +892,6 @@ def _design_grid(d: Design, roles=('exc', 'ref')) -> int | None:
     return max(ns) if ns else None
 
 
-def _seq_grid(rf, bfield) -> int | None:
-    """grid_points over the slice-selective RF events of a .seq acquisition (FSL-MRS)."""
-    from basisremy.core import pulseq
-    ns = []
-    for r in rf:
-        if r.slab_axis and r.role in ('exc', 'ref'):
-            try:
-                ns.append(grid_points(pulseq.waveform_pulse(r, r.role), r.role, r.dur_ms, bfield))
-            except Exception:                              # noqa: BLE001 - no advice
-                pass
-    ns = [n for n in ns if n]
-    return max(ns) if ns else None
-
-
 def _sheet_values(b, d: Design, path: str) -> dict:
     """The sheet values of backend ``b`` that carry the design."""
     from basisremy.core import sequence_view as sv
@@ -955,6 +941,12 @@ _FSL_POINTS = 'all'    # the sheet's 'Points per Pulse' default: every sample, a
                        # plays it (500 means: 0.05 % from it at 1/11 of the time; universal
                        # PRESS, 3 T; 21 Dec 2026)
 
+
+# grid points per slab axis: FSL-MRS's own (WIN) sequences' 40 over +-1 voxel. The 8-40 picked from
+# the pulses (1 % criterion) left levels 5-7.5 % low and 1 % apart between metabolites; 40 vs 80:
+# a common factor, 0.04 % apart (shaped PRESS, 3 T; 22 Dec 2026). The sheet's 'Spatial Points'.
+# An axis without a slab has no gradient: 1 point is exact
+_FSL_GRID = 40
 
 # the coherence filter after an editing pulse (the sheet's advanced 'Edit Filter'): BasisREMY keeps
 # the order the pulse found (the scanner's crushers); FSL-MRS's own MEGA sequences (WIN's
@@ -1071,14 +1063,17 @@ def fsl_sequences(path: str, params: dict) -> dict:
         for r in rf:
             if r.slab_axis:
                 half_mm[r.slab_axis] = max(half_mm.get(r.slab_axis, 0.0), (pulseq.slab_cm(r) or 0) * 10.0)
-        res = int(_num(params.get('Spatial Points')) or _seq_grid(rf, bfield) or 10)
+        res = _num(params.get('Spatial Points', _FSL_GRID))
+        if res is None or res < 1:
+            raise ValueError("FSL-MRS: 'Spatial Points' must be a number of at least 1.")
+        res = int(res)
         seq = {
             'sequenceName': os.path.splitext(os.path.basename(path))[0],
             'description': f'{kind} from {os.path.basename(path)} (BasisREMY .seq translation)',
             'B0': bfield, 'centralShift': WATER_PPM,
             'Rx_Points': int(float(params['Samples'])), 'Rx_SW': float(params['Bandwidth']),
             'Rx_LW': float(params.get('Linewidth') or 1.0), 'Rx_Phase': 0.0,
-            'x': [-15, 15], 'y': [-15, 15], 'z': [-15, 15], 'resolution': [8, 8, 8],
+            'x': [-15, 15], 'y': [-15, 15], 'z': [-15, 15], 'resolution': [1, 1, 1],
             'RFUnits': 'Hz', 'GradUnits': 'mT', 'spaceUnits': 'mm',
             'RF': blocks, 'delays': delays, 'rephaseAreas': reph, 'CoherenceFilter': cfilter,
         }

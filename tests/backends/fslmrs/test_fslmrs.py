@@ -271,6 +271,18 @@ class TestFSLMRSBackend:
                 assert [rf['phase'][0] for rf in s['RF']] == [0, 0, 0]
             assert wrap(b._autophase(s)['Rx_Phase'] - want) == pytest.approx(0, abs=0.01), seq
 
+    def test_simple_mode_simulates_one_point(self, basisremy):
+        """Ideal pulses without gradients: one spatial point gives the result of 512."""
+        from basisremy.vendor.fsl_denmatsim import simseq, utils as simutils
+        s = basisremy.backend._generate_sequence_json(
+            {'Sequence': 'PRESS', 'TE': 30, 'Bandwidth': 2000, 'Samples': 1024, 'Bfield': 3.0})
+        assert s['resolution'] == [1, 1, 1]
+        glu = simutils.readBuiltInSpins()['sysGlu']
+        glu = glu[0] if isinstance(glu, list) else glu
+        one = simseq.simseq(glu, s, verbose=False)[0]
+        many = simseq.simseq(glu, {**s, 'resolution': [8, 8, 8]}, verbose=False)[0]
+        assert np.max(np.abs(one - many)) < 1e-9 * np.max(np.abs(many))
+
     def test_edit_pulse_too_long_for_te_is_refused(self, basisremy):
         params = {'Sequence': 'MEGA-PRESS', 'TE': 20, 'Bandwidth': 2000,
                   'Samples': 2048, 'Bfield': 3.0, 'Edit Tp': 14.0}

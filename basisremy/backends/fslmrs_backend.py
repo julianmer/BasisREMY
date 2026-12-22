@@ -20,7 +20,7 @@ import json
 import re
 import numpy as np
 from basisremy.backends.base import Backend
-from basisremy.core.sequence_design import _FSL_POINTS, EDIT_FILTERS, edit_filter_off
+from basisremy.core.sequence_design import _FSL_GRID, _FSL_POINTS, EDIT_FILTERS, edit_filter_off
 
 # denmatsim ships with BasisREMY (basisremy/vendor/fsl_denmatsim, BSD-3): no download needed.
 _DENMATSIM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -138,6 +138,7 @@ class FSLMRSBackend(Backend):
             'Custom Sequence': None,
             'Points per Pulse': _FSL_POINTS,   # .seq translation only, advanced
             'Edit Filter': EDIT_FILTERS[0],    # edited sequences, advanced
+            'Spatial Points': _FSL_GRID,       # .seq translation only, advanced
         }
 
         # Edited sequences: MEGA kinds take the editing frequencies from the
@@ -254,6 +255,7 @@ class FSLMRSBackend(Backend):
                                'Bfield': self.mandatory_params['Bfield'],
                                'Linewidth': self.optional_params['Linewidth'],
                                'Points per Pulse': self.optional_params['Points per Pulse'],
+                               'Spatial Points': self.optional_params['Spatial Points'],
                                'Edit Filter': self.optional_params['Edit Filter']})
             params.update(common)
             return params
@@ -583,7 +585,7 @@ class FSLMRSBackend(Backend):
             'x': [-15, 15],
             'y': [-15, 15],
             'z': [-15, 15],
-            'resolution': [8, 8, 8],
+            'resolution': [1, 1, 1],   # ideal pulses, no gradients: one point is exact
             'RFUnits': 'Hz',
             'GradUnits': 'mT',
             'spaceUnits': 'mm',
