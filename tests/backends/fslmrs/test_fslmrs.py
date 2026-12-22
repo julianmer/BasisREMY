@@ -239,6 +239,24 @@ class TestFSLMRSBackend:
         seq = basisremy.backend._generate_sequence_json(params, (1.9,))
         assert seq['CoherenceFilter'] == [-1, 1, 1, -1, 1, 1, -1]
 
+    def test_edit_filter_none_as_fsl_mrs_own_sequences(self, basisremy):
+        """'Edit Filter' None: no filter after the editing pulses, as WIN's MEGA sequences."""
+        params = {'Sequence': 'MEGA-PRESS', 'TE': 68, 'Bandwidth': 2000,
+                  'Samples': 2048, 'Bfield': 3.0, 'Edit Filter': 'None'}
+        seq = basisremy.backend._generate_sequence_json(params, (1.9,))
+        assert seq['CoherenceFilter'] == [-1, 1, None, -1, None]
+        params['Sequence'] = 'MEGA-sLASER'
+        seq = basisremy.backend._generate_sequence_json(params, (1.9,))
+        assert seq['CoherenceFilter'] == [-1, 1, None, -1, 1, None, -1]
+        with pytest.raises(ValueError, match='Edit Filter'):
+            basisremy.backend._generate_sequence_json({**params, 'Edit Filter': 'off'}, (1.9,))
+        b = basisremy.backend
+        b.set_mode('Simple')
+        b.mandatory_params['Sequence'] = 'MEGA-PRESS'
+        assert b.get_params_for_mode()['Edit Filter'] == 'Keep order'
+        b.mandatory_params['Sequence'] = 'PRESS'
+        assert 'Edit Filter' not in b.get_params_for_mode()
+
     def test_edit_pulse_too_long_for_te_is_refused(self, basisremy):
         params = {'Sequence': 'MEGA-PRESS', 'TE': 20, 'Bandwidth': 2000,
                   'Samples': 2048, 'Bfield': 3.0, 'Edit Tp': 14.0}

@@ -205,6 +205,9 @@ def test_fsl_translation_mega_on_off(tmp_path):
     assert set(out) == {'ON', 'OFF'}
     # an editing pulse keeps the order it found (None let its own refocusing through)
     assert out['ON']['CoherenceFilter'] == [-1, 1, 1, -1, -1]
+    # 'Edit Filter' None: no filter there, as FSL-MRS's own MEGA sequences
+    out = sd.fsl_sequences(path, {**params, 'Edit Filter': 'None'})
+    assert out['ON']['CoherenceFilter'] == [-1, 1, None, -1, None]
 
 
 def test_mega_special(br, tmp_path):

@@ -47,7 +47,7 @@ _LABEL = {
     'Sim Centre (ppm)': 'Simulation centre', 'STEAM Variant': 'STEAM coherence selection',
     'Vendor Pulse File': 'Vendor pulse file', 'Pulse Phase': 'Pulse phase',
     'Pulse Step': 'Pulse sampling', 'Carriers per Bandwidth': 'Carrier positions per bandwidth',
-    'Points per Pulse': 'Points per pulse',
+    'Points per Pulse': 'Points per pulse', 'Edit Filter': 'Filter after editing pulses',
 }
 _UNITS = {'Edit On': 'ppm', 'Edit Off': 'ppm', 'Edit Tp': 'ms', 'RefTp': 'ms', 'Edit Bandwidth (Hz)': 'Hz'}
 _TIMING = ['TE', 'Tau 1', 'Tau 2', 'TE2', 'sLASER TE1', 'sLASER TE2', 'sLASER TE3', 'TM', 'Tau',
@@ -55,7 +55,7 @@ _TIMING = ['TE', 'Tau 1', 'Tau 2', 'TE2', 'sLASER TE1', 'sLASER TE2', 'sLASER TE
 _ACQ = ['Bfield', 'Center Freq', 'Samples', 'Bandwidth', 'Nucleus', 'Linewidth', 'System']
 _EDIT_FIELDS = ['Edit On', 'Edit Off', 'Edit Tp', 'Edit Bandwidth (Hz)']
 # the engines' numerical settings: folded away under 'Advanced' in Engine settings
-_ADVANCED = ['Pulse Step', 'Carriers per Bandwidth', 'Points per Pulse']
+_ADVANCED = ['Pulse Step', 'Carriers per Bandwidth', 'Points per Pulse', 'Edit Filter']
 # pulses and the slab they select: set in the sequence designer, not in the sheet
 _PULSE_FIELDS = {'Path to Pulse', 'Edit Pulse Path', 'RefTp', 'Flip Angle', 'Pulse Phase',
                  'thkX', 'thkY', *_EDIT_FIELDS}

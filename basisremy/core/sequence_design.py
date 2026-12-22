@@ -956,6 +956,21 @@ _FSL_POINTS = 'all'    # the sheet's 'Points per Pulse' default: every sample, a
                        # PRESS, 3 T; 21 Dec 2026)
 
 
+# the coherence filter after an editing pulse (the sheet's advanced 'Edit Filter'): BasisREMY keeps
+# the order the pulse found (the scanner's crushers); FSL-MRS's own MEGA sequences (WIN's
+# uzay_svs_mpress, eja_svs_mslaser) set none. Shaped MEGA-PRESS: NAA ON 0.84x, GABA / Glu / GSH
+# DIFF ~10 % apart; ideal pulses within 0.6 % (22 Dec 2026)
+EDIT_FILTERS = ('Keep order', 'None')
+
+
+def edit_filter_off(params: dict) -> bool:
+    """True when the sheet asks for no coherence filter after editing pulses."""
+    value = params.get('Edit Filter') or EDIT_FILTERS[0]
+    if value not in EDIT_FILTERS:
+        raise ValueError(f"FSL-MRS: 'Edit Filter' must be one of {', '.join(EDIT_FILTERS)}.")
+    return value == 'None'
+
+
 def _bin_means(x, n: int):
     """Means of the piecewise-constant samples ``x`` over ``n`` equal parts of their duration:
     block means when n divides len(x), and the pulse keeps its length and area otherwise (block
@@ -980,6 +995,7 @@ def fsl_sequences(path: str, params: dict) -> dict:
     points = None if full else _num(given)
     if not full and (points is None or points < 1):
         raise ValueError("FSL-MRS: 'Points per Pulse' must be 'all' or a number of at least 1.")
+    no_edit_filter = edit_filter_off(params)
     raw = pp.Sequence()
     raw.read(path)
     labels = [part.partition('=')[0].strip() for part in
@@ -1024,7 +1040,7 @@ def fsl_sequences(path: str, params: dict) -> dict:
                 # the order the pulse found: untouched spins pass, and nothing it tips or
                 # refocuses does (crushed on the scanner). Without a filter that part came
                 # through wherever the next refocusing pulse did not act (slab edges and beyond)
-                cfilter.append(cfilter[-1])
+                cfilter.append(None if no_edit_filter else cfilter[-1])
             elif r.role == 'exc':
                 cfilter.append([1, 0, -1][i] if steam else (1 if left % 2 else -1))
             else:

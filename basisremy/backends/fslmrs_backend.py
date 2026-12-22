@@ -20,7 +20,7 @@ import json
 import re
 import numpy as np
 from basisremy.backends.base import Backend
-from basisremy.core.sequence_design import _FSL_POINTS
+from basisremy.core.sequence_design import _FSL_POINTS, EDIT_FILTERS, edit_filter_off
 
 # denmatsim ships with BasisREMY (basisremy/vendor/fsl_denmatsim, BSD-3): no download needed.
 _DENMATSIM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -103,6 +103,7 @@ class FSLMRSBackend(Backend):
                 'MEGA-PRESS', 'HERMES', 'HERCULES', 'MEGA-sLASER'
             ],
             'Template File': [info['description'] for info in self.predefined_sequences.values()],
+            'Edit Filter': list(EDIT_FILTERS),
         }
 
         # File selection fields
@@ -136,6 +137,7 @@ class FSLMRSBackend(Backend):
             'Linewidth': 1.0,
             'Custom Sequence': None,
             'Points per Pulse': _FSL_POINTS,   # .seq translation only, advanced
+            'Edit Filter': EDIT_FILTERS[0],    # edited sequences, advanced
         }
 
         # Edited sequences: MEGA kinds take the editing frequencies from the
@@ -219,6 +221,7 @@ class FSLMRSBackend(Backend):
                 params['Edit Off'] = self.optional_params['Edit Off']
             if seq in self._edited_sequences:
                 params['Edit Tp'] = self.optional_params['Edit Tp']
+                params['Edit Filter'] = self.optional_params['Edit Filter']
             if seq == 'sLASER':
                 for k in self._SLASER_KEYS:
                     params[k] = self.optional_params[k]
@@ -250,7 +253,8 @@ class FSLMRSBackend(Backend):
                 params.update({'TE': self.mandatory_params['TE'],
                                'Bfield': self.mandatory_params['Bfield'],
                                'Linewidth': self.optional_params['Linewidth'],
-                               'Points per Pulse': self.optional_params['Points per Pulse']})
+                               'Points per Pulse': self.optional_params['Points per Pulse'],
+                               'Edit Filter': self.optional_params['Edit Filter']})
             params.update(common)
             return params
 
@@ -723,7 +727,10 @@ class FSLMRSBackend(Backend):
                 cfilter = [-1, 1, 1, -1, -1]
             # After an editing pulse the filter keeps the order the pulse found: the
             # untouched spins pass, what the pulse itself tips or refocuses does not
-            # (the crusher gradients of the scanner's sequence).
+            # (the crusher gradients of the scanner's sequence). 'Edit Filter' None: no
+            # filter there, as FSL-MRS's own (WIN) MEGA sequences
+            if edit_filter_off(params):
+                cfilter = [None if r is edit else c for r, c in zip(rf, cfilter)]
             seq_def.update({
                 'RF': rf,
                 'delays': self._delays_from_taus(taus, rf),

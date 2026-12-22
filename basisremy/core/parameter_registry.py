@@ -510,6 +510,17 @@ REGISTRY: dict[str, ParamInfo] = {
         typical="100 - 7000, or all",
         widget_hint="entry",
     ),
+    "Edit Filter": ParamInfo(
+        label="Filter after editing pulses",
+        description=(
+            "FSL-MRS, edited sequences: the coherence filter after each editing pulse. 'Keep "
+            "order' passes only what the pulse leaves untouched, as the scanner's crusher "
+            "gradients do (BasisREMY's default, agrees with FID-A). 'None' sets no filter, as "
+            "FSL-MRS's own MEGA sequences do; with shaped pulses DIFF spectra then differ by "
+            "about 10 %."
+        ),
+        widget_hint="combobox",
+    ),
     "Edit On": ParamInfo(
         label="Edit-ON frequency",
         description=(

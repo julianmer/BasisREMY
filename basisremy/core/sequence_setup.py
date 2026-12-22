@@ -421,6 +421,8 @@ def recommended(backend, sequence: str | None) -> dict:
     else:
         put('Points per Pulse', 'all', "Every sample, as FSL-MRS plays it (500: 0.05 % from it at "
                                        "about 1/11 of the time)")
+    put('Edit Filter', 'Keep order', "Passes what the editing pulse leaves untouched, as the "
+                                     "scanner's crushers (FSL-MRS's own MEGA sequences: none)")
     for ax in ('X', 'Y'):      # a header slab of 3-4 cm against a fixed 3 cm grid left the
         # transition bands (or the slab) off the grid
         put(f'fov{ax}', *grid_extent(backend, p.get(f'thk{ax}')))
