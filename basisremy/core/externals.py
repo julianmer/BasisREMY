@@ -35,7 +35,7 @@ REGISTRY: dict[str, tuple[str, str]] = {
     ),
     "mrscloud": (
         "https://github.com/shui5/MRSCloud.git",
-        "8877e3fdc2bf31e85256de25d85ef659d8272cfc",
+        "5718fec905ae4b9897a9afdd14be8f6266105bab",   # main, 18 Aug 2026
     ),
     # MRS Basis Set Conversion Toolbox — used by core.exporters to write the
     # various basis-set formats (LCModel / jMRUI / FSL-MRS / Osprey).
