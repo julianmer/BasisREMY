@@ -28,14 +28,20 @@ from pathlib import Path
 from basisremy.core.paths import ADAPTERS_DIR
 
 _WORKER = ADAPTERS_DIR / 'backends' / 'spant_worker.R'
-_DOCKER_IMAGE = 'basisremy-spant:latest'
+# The spant release this BasisREMY runs (CRAN, 2 Oct 2026); the image tag carries it, so a new
+# pin builds a new image
+SPANT_VERSION = '4.5.0'
+_DOCKER_IMAGE = f'basisremy-spant:{SPANT_VERSION}'
 # rocker/r-ver ships R with its build toolchain (multi-arch); spant's
 # compiled dependencies (nloptr, RNifti, ...) need cmake and libcurl on top.
 _DOCKERFILE = (
-    "FROM rocker/r-ver:4.5.1\n"
+    "FROM rocker/r-ver:4.6.2\n"
     "RUN apt-get update && apt-get install -y --no-install-recommends "
     "cmake libcurl4-openssl-dev libssl-dev && rm -rf /var/lib/apt/lists/*\n"
-    "RUN install2.r --error --skipinstalled spant\n"
+    "RUN install2.r --error --skipinstalled remotes\n"
+    f"RUN Rscript -e 'remotes::install_version(\"spant\", version = \"{SPANT_VERSION}\", "
+    "upgrade = \"never\")' "
+    f"&& Rscript -e 'stopifnot(packageVersion(\"spant\") == \"{SPANT_VERSION}\")'\n"
 )
 
 
@@ -107,18 +113,24 @@ def spant_version(rscript: str, timeout: float = 120.0) -> str | None:
 
 
 def ensure_spant(rscript: str, log=print, timeout: float = 3600.0) -> str:
-    """Install spant into the user's R library on first use; return its version."""
+    """Install the spant release BasisREMY runs (SPANT_VERSION) into the user's R library when
+    it is missing or another version; return its version."""
     version = spant_version(rscript)
-    if version:
+    if version == SPANT_VERSION:
         return version
-    log("Installing the Spant R package into your user library (one-time; "
-        "when R has to build it from source this takes 10-40 min)...")
+    log(f"Installing Spant {SPANT_VERSION} into your user library "
+        + (f"(you have {version}; " if version else "(one-time; ")
+        + "when R has to build it from source this takes 10-40 min)...")
     code = (
         'lib <- Sys.getenv("R_LIBS_USER"); '
         'dir.create(lib, recursive = TRUE, showWarnings = FALSE); '
         '.libPaths(c(lib, .libPaths())); '
         'options(Ncpus = max(1L, parallel::detectCores() - 1L)); '
-        'install.packages("spant", lib = lib, repos = "https://cloud.r-project.org")'
+        'repos <- "https://cloud.r-project.org"; '
+        'if (!requireNamespace("remotes", quietly = TRUE)) '
+        'install.packages("remotes", lib = lib, repos = repos); '
+        f'remotes::install_version("spant", version = "{SPANT_VERSION}", lib = lib, '
+        'repos = repos, upgrade = "never")'
     )
     try:
         proc = subprocess.run([rscript, '-e', code], capture_output=True,
@@ -126,12 +138,12 @@ def ensure_spant(rscript: str, log=print, timeout: float = 3600.0) -> str:
     except subprocess.TimeoutExpired:
         raise SpantUnavailable(
             f"Installing Spant did not finish within {timeout / 60:.0f} min. "
-            f"Install it yourself in R (install.packages('spant')) or use the "
+            f"Install it yourself in R (remotes::install_version('spant', '{SPANT_VERSION}')) or use the "
             f"Docker runtime.")
     version = spant_version(rscript)
-    if not version:
+    if version != SPANT_VERSION:
         raise SpantUnavailable(
-            "Installing the Spant R package failed:\n"
+            f"Installing the Spant R package ({SPANT_VERSION}) failed:\n"
             + (proc.stderr or proc.stdout or '').strip()[-1500:]
             + "\n\nWhen R builds Spant from source it needs CMake (for nloptr): "
             "macOS `brew install cmake`, Debian/Ubuntu `sudo apt install cmake`, "

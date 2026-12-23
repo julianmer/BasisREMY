@@ -288,6 +288,27 @@ class TestManager:
     def test_worker_script_ships(self):
         assert spant_manager._WORKER.is_file()
 
+    def test_spant_release_is_pinned(self):
+        """Docker and the local R run the same spant release; the image tag carries it, so a new
+        pin builds a new image (4.5.0: identical signals to 3.6.0 on every sequence, 23 Dec 2026)."""
+        v = spant_manager.SPANT_VERSION
+        assert v == '4.5.0'
+        assert spant_manager._DOCKER_IMAGE == f'basisremy-spant:{v}'
+        assert f'version = "{v}"' in spant_manager._DOCKERFILE
+        assert f'packageVersion("spant") == "{v}"' in spant_manager._DOCKERFILE
+
+    def test_local_r_gets_the_pinned_release(self, monkeypatch):
+        """Another installed spant version is replaced by the pinned one; the pinned one is kept."""
+        versions, calls = iter(['3.6.0', spant_manager.SPANT_VERSION]), []
+        monkeypatch.setattr(spant_manager, 'spant_version', lambda r: next(versions))
+        monkeypatch.setattr(spant_manager.subprocess, 'run',
+                            lambda cmd, **kw: calls.append(cmd) or spant_manager.subprocess.CompletedProcess(cmd, 0, "", ""))
+        assert spant_manager.ensure_spant('Rscript', log=lambda m: None) == spant_manager.SPANT_VERSION
+        assert len(calls) == 1 and 'install_version("spant", version = "4.5.0"' in calls[0][-1]
+        monkeypatch.setattr(spant_manager, 'spant_version', lambda r: spant_manager.SPANT_VERSION)
+        assert spant_manager.ensure_spant('Rscript', log=lambda m: None) == '4.5.0'
+        assert len(calls) == 1                                    # nothing installed
+
 
 # ============================================================ live (local R or Docker spant)
 _RUNTIME = _spant_runtime()
