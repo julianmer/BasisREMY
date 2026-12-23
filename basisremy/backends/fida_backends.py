@@ -658,7 +658,8 @@ class FidaSpinEchoShaped(FidaBackend):
         self.name, self.display_name = 'FidaSpinEchoShaped', 'Spin Echo shaped'
         self.file_selection = ['Path to Pulse']
         self.mandatory_params = _shaped_params({'Path to Pulse': 'standard:sinc-ref'}, 'spinecho')
-        for k in ('thkY', 'fovY', 'nY', 'Flip Angle'):
+        # sim_spinecho_shaped fixes its centre at 4.65 ppm itself: no field for it (23 Dec 2026)
+        for k in ('thkY', 'fovY', 'nY', 'Flip Angle', 'Sim Centre (ppm)'):
             self.mandatory_params.pop(k, None)
         self._refresh_metab_list()
 

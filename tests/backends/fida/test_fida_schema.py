@@ -149,6 +149,13 @@ def test_phase1_kinds_are_wired(cls, kind):
     assert b._kind == kind
 
 
+def test_spinecho_shaped_has_no_centre_field():
+    """sim_spinecho_shaped sets its centre to 4.65 ppm itself; the field did nothing."""
+    b = FidaSpinEchoShaped()
+    assert 'Sim Centre (ppm)' not in b.mandatory_params
+    assert 'Sim Centre (ppm)' not in b.get_params_for_mode()
+
+
 # ============================================================ parseREMY
 def test_parse_remy_only_returns_known_keys():
     b = FidaLaser()
