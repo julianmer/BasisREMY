@@ -149,6 +149,11 @@ def test_phase1_kinds_are_wired(cls, kind):
     assert b._kind == kind
 
 
+def test_acetate_offered_off_by_default():
+    """FID-A's master added sysAce to spinSystems.mat (14 Feb 2026); the pin follows it."""
+    assert FidaSpinEchoShaped().metabs['Ace'] is False
+
+
 def test_spinecho_shaped_has_no_centre_field():
     """sim_spinecho_shaped sets its centre to 4.65 ppm itself; the field did nothing."""
     b = FidaSpinEchoShaped()

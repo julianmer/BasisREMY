@@ -27,7 +27,7 @@ from basisremy.core.paths import externals_root
 REGISTRY: dict[str, tuple[str, str]] = {
     "fidA": (
         "https://github.com/CIC-methods/FID-A.git",
-        "0c3611c4c5529b8d138317183dc68b4577f7df02",
+        "bc9edd2f76ccaeeeeb6696ea7b5dc4a0ee1f73bd",   # master, 4 Dec 2026
     ),
     "jbss": (
         "https://github.com/arcj-hub/BasisSetSimulation.git",

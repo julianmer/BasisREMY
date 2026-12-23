@@ -36,7 +36,7 @@ from basisremy.core.pulse_library import siemens_refocusing
 # Default metabolite map (matches the entries available in
 # externals/fidA/simulationTools/metabolites/spinSystems.mat).
 _DEFAULT_FIDA_METABS = {
-    'Ala': False, 'Asc': True,  'Asp': False, 'Ch':  False, 'Cit': False,
+    'Ace': False, 'Ala': False, 'Asc': True,  'Asp': False, 'Ch':  False, 'Cit': False,
     'Cr':  True,  'EtOH': False,'GABA': True, 'GPC': True,  'GSH': True,
     'Glc': True,  'Gln': True,  'Glu': True,  'Gly': True,  'H2O': False,
     'Ins': True,  'Lac': True,  'Lip': False, 'NAA': True,  'NAAG': True,
