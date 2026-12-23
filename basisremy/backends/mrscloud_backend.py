@@ -404,6 +404,10 @@ class MRSCloudBackend(Backend):
         # vendor-specific is a Mode, not a vendor: default to Universal when the
         # vendor has bundled universal waveforms; GE has none, so it stays
         # Non-Universal. The stored System keeps the plain vendor either way.
+        # Universal_Philips / Universal_Siemens are MRSCloud's own vendor options and
+        # their pulses ship in its repository; its vendor pulses are not public
+        # (simMRS.json's example default 'Philips' needs them), so Universal is the
+        # mode that runs out of the box. Kept as the default (Julian, 23 Dec 2026).
         vendor = self.parseSystem(MRSinMRS.get('Manufacturer', None))
         plain  = self._VENDOR_TO_SPECIFIC.get(vendor, vendor)
         if plain in ('Philips', 'Siemens'):
@@ -881,8 +885,13 @@ class MRSCloudBackend(Backend):
         metabs       = list(params.get('Metabolites') or [])
         self.last_failures = {}   # metab -> reason, surfaced by the GUI
 
-        # MRSCloud's own runner fixes TE = 80 ms for HERMES / HERCULES; the
-        # adapter passes the requested TE through to load_parameters instead.
+        # MRSCloud's own runner fixes TE = 80 ms for HERMES / HERCULES
+        # (run_simulations_cloud.m; its README says 68 ms for HERMES, the code 80).
+        # The adapter passes the scan's TE through instead, which sim_signals.m's
+        # edited PRESS timing takes as it does for MEGA: a deliberate deviation, kept
+        # (Julian, 23 Dec 2026). Universal_Philips PRESS, 3 T, against TE 80: GABA
+        # DIFF1 r 0.947 / scale 0.93 at TE 68, r 0.886 / 1.08 at TE 100; GSH DIFF2
+        # r 0.989 / 1.06 and r 0.974 / 0.81 (out/mrscloud_hermes_te_2026-12-23.log).
         # Its edited sLASER (sim_signals_sLASER.m) steps through fixed 80 ms
         # timing whatever the TE, unless a design brings its own.
         if (sequence in ('MEGA', 'HERMES', 'HERCULES') and localization == 'sLASER'
