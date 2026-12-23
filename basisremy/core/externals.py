@@ -31,7 +31,7 @@ REGISTRY: dict[str, tuple[str, str]] = {
     ),
     "jbss": (
         "https://github.com/arcj-hub/BasisSetSimulation.git",
-        "ad9535eddff9eb2066e1fcdf9e34c5b60d6ae42d",
+        "d3d6288c5a5df53d39b08a062d41e2b9bd48f376",   # main, 11 Dec 2026
     ),
     "mrscloud": (
         "https://github.com/shui5/MRSCloud.git",

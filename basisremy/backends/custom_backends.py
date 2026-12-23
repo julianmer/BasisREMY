@@ -33,6 +33,10 @@ from basisremy.backends.base import Backend
 #                                                                                                  #
 #**************************************************************************************************#
 class CustomSLaser(Backend):
+    # jbss (d3d6288) shows the first Mz minimum of the pulse's inversion profile and asks
+    # whether to pick another point: this word keeps its suggestion, a number [µT] picks one
+    _SUGGESTED = 'suggested point'
+
     def __init__(self):
         super().__init__()
         self.name = 'CustomSLaser'
@@ -46,10 +50,10 @@ class CustomSLaser(Backend):
 
         # define possible metabolites
         self.metabs = {
+            'Ace': False,
             'Ala': False,
             'Asc': True,
             'Asp': False,
-            'Bet': False,
             'Ch': False,
             'Cit': False,
             'Cr': True,
@@ -81,6 +85,7 @@ class CustomSLaser(Backend):
             'Tyros': False,
             'bHB': False,
             'bHG': False,
+            'hTau': False,
         }
 
         # dropdown options (export-related options live in the Export dialog)
@@ -98,7 +103,7 @@ class CustomSLaser(Backend):
             "System": None,
             "Sequence": "sLASER",
             "Basis Name": "test.basis",
-            "B1max": 22.,
+            "B1max": self._SUGGESTED,   # jbss's suggested inversion point; a value = picked
             "Flip Angle": 180.,
             "RefTp": 4.5008,   # duration of the refocusing pulse
             "Samples": None,
@@ -116,7 +121,7 @@ class CustomSLaser(Backend):
             "nY": 64.,
 
             "TE": None,
-            "Sim Centre (ppm)": 2.67,   # rotating-frame centre (jbss's own script)
+            "Sim Centre (ppm)": 2.02,   # rotating-frame centre (jbss's own script)
             "Metabolites": [key for key, value in self.metabs.items() if value],
 
             "Tau 1": 15.,   # fake timing
@@ -124,6 +129,7 @@ class CustomSLaser(Backend):
 
             "Path to Pulse": "standard:goia-wurst",   # open pulse until a vendor file is picked
         }
+        self.words = {'B1max': self._SUGGESTED}
 
 
         # define dictionary of optional parameters
@@ -297,6 +303,9 @@ class CustomSLaser(Backend):
             "Make .basis": 'Yes',
         })
         params = self.parse2fidA(params)   # convert parameters to fidA format if needed
+
+        if str(params.get('B1max')).strip().lower() == self._SUGGESTED:
+            params['B1max'] = 0.0     # jbss_loadRFwaveform: 0 = its suggested point
 
         # GUI text fields arrive as strings; Octave would treat those as char
         # arrays (and silently do ASCII arithmetic), so coerce numerics first.

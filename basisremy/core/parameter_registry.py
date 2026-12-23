@@ -297,12 +297,14 @@ REGISTRY: dict[str, ParamInfo] = {
     "B1max": ParamInfo(
         label="B1 max",
         description=(
-            "Maximum B1 amplitude available at the scanner, in µT. "
-            "CustomSLaser scales the loaded AFP refocusing waveform to it "
-            "(jbss io_loadRFwaveform: w1max = γ·B1max)."
+            "Peak B1 of the AFP refocusing pulse, in µT. CustomSLaser: jbss "
+            "suggests the first full inversion of the pulse's profile ('suggested "
+            "point', its own default); a value picks another point "
+            "(w1max = γ·B1max). Pulses without phase modulation take the "
+            "amplitude from their area, as in jbss."
         ),
         units="µT",
-        typical="22 µT (jbss default)",
+        typical="suggested point (jbss default)",
     ),
     "Flip Angle": ParamInfo(
         label="Flip angle",

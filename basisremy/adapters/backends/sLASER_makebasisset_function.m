@@ -21,7 +21,7 @@
 %   system              - System name (string)
 %   seq_name            - Sequence name (string)
 %   basis_name          - Output basis set name (string)
-%   B1max               - Maximum B1 field [uT]
+%   B1max               - Maximum B1 field [uT]; 0 = jbss's suggested inversion point
 %   flip_angle          - Flip angle [deg]
 %   refTp               - Refocusing pulse duration [ms]
 %   Npts                - Number of spectral points
@@ -69,8 +69,8 @@ function METABS = sLASER_makebasisset_function(curfolder, pathtofida, system, se
     addpath(genpath(pathtofida), '-begin');
     addpath(fullfile(curfolder, 'dependencies'), '-begin');
 
-    % Load RF waveform
-    rfPulse = io_loadRFwaveform(Waveform, 'inv', 0, B1max);
+    % Load RF waveform: jbss's loader, headless (B1max 0 = jbss's suggested inversion point)
+    rfPulse = jbss_loadRFwaveform(Waveform, 'ref', 0, B1max);
     w1max = rfPulse.w1max;
 
     % Reference system setup
@@ -87,7 +87,8 @@ function METABS = sLASER_makebasisset_function(curfolder, pathtofida, system, se
     freqShift_hz = shift_in_ppm * (Bfield * 42.577478);
     ref.fids = ref.fids .* exp(-(1i * 2 * pi * freqShift_hz) .* ref.t).';
 
-    % Load spin systems
+    % Load spin systems (written by jbss's own run_generate_my_mets.m)
+    jbss_make_mets(curfolder);
     load(path_to_spinsystem);
 
     outputs = cell(1, size(spinSysList, 2));

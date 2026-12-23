@@ -105,3 +105,23 @@ class TestSLaserSLASER:
         ppm = np.fft.fftshift(np.fft.fftfreq(spec.size, 1 / 2000)) / (3.0 * 42.577) + 4.65
         assert ppm[np.argmax(spec)] == pytest.approx(2.01, abs=0.05)        # the axis is right
         assert spec[np.abs(ppm) < 0.1].max() < 0.05 * spec.max()             # nothing at 0 ppm
+
+    def test_suggested_point_runs_headless(self, basisremy, pulse_file, cleanup_docker_processes):
+        """jbss d3d6288 asks in a dialog whether to keep its suggested inversion point; headless,
+        'suggested point' keeps it and a B1max picks one. The spin systems come from jbss's own
+        run_generate_my_mets.m (23 Dec 2026)."""
+        import numpy as np
+        if not os.path.exists(pulse_file):
+            pytest.skip(f"Pulse file not found: {pulse_file}")
+        basisremy.backend.initialize_octave(prefer_docker=True, verbose=False)
+        base = {**basisremy.backend.mandatory_params, 'System': 'Philips', 'Samples': 2048,
+                'Bandwidth': 2000, 'Bfield': 3.0, 'nX': 4.0, 'nY': 4.0, 'TE': 35,
+                'Metabolites': ['NAA'], 'Path to Pulse': pulse_file}
+        assert (base['B1max'], base['Sim Centre (ppm)']) == ('suggested point', 2.02)
+        own = np.asarray(basisremy.backend.run_simulation(dict(base))['NAA']).ravel()
+        spec = np.abs(np.fft.fftshift(np.fft.fft(own)))
+        # the wrapper shifts every output to 4.65 ppm, whatever the simulation centre
+        ppm = np.fft.fftshift(np.fft.fftfreq(spec.size, 1 / 2000)) / (3.0 * 42.577) + 4.65
+        assert ppm[np.argmax(spec)] == pytest.approx(2.01, abs=0.05)
+        picked = np.asarray(basisremy.backend.run_simulation({**base, 'B1max': 22.0})['NAA']).ravel()
+        assert np.max(np.abs(picked - own)) > 0.01 * np.max(np.abs(own))   # B1max is used
