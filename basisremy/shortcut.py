@@ -10,7 +10,8 @@
 #          - Windows: BasisREMY.lnk in the Start Menu and on the Desktop.                          #
 #                                                                                                  #
 #          The launcher runs the same Python environment the command was started from, or          #
-#          ``uvx basisremy`` when started through uvx (whose cached environment can be removed).   #
+#          ``uvx basisremy`` when started through uvx (whose cached environment can be removed),   #
+#          with the PATH of now (and a conda environment's activation, which its Octave needs).    #
 #                                                                                                  #
 ####################################################################################################
 
@@ -39,6 +40,23 @@ def _launch_command() -> list[str]:
             raise RuntimeError("started through uvx, but 'uvx' is not on PATH")
         return [uvx, "basisremy"]
     return [sys.executable, "-m", "basisremy"]
+
+
+def _activation() -> str:
+    """Shell lines that give a conda environment's programs what activating it gives them: its
+    packages' own activation scripts (conda's Octave does not start without the OCTAVE_HOME its
+    script sets); none for another Python."""
+    if not (Path(sys.prefix) / "conda-meta").is_dir():
+        return ""
+    scripts = shlex.quote(str(Path(sys.prefix) / "etc" / "conda" / "activate.d"))
+    return (f"export CONDA_PREFIX={shlex.quote(sys.prefix)}\n"
+            f'for script in {scripts}/*.sh; do [ -r "$script" ] && . "$script"; done\n')
+
+
+def _home() -> str:
+    """The line that keeps a BASISREMY_HOME set now (the installer's folder), if one is."""
+    home = os.environ.get("BASISREMY_HOME")
+    return f"export BASISREMY_HOME={shlex.quote(home)}\n" if home else ""
 
 
 def _install_macos(cmd: list[str]) -> list[Path]:
@@ -73,6 +91,7 @@ def _install_macos(cmd: list[str]) -> list[Path]:
     exe = app / "Contents" / "MacOS" / "BasisREMY"
     exe.write_text("#!/bin/sh\n"
                    f"export PATH={shlex.quote(os.environ.get('PATH', ''))}\n"
+                   + _home() + _activation() +
                    f"exec {shlex.join(cmd)}\n")
     exe.chmod(0o755)
 
@@ -106,9 +125,35 @@ def _install_linux(cmd: list[str]) -> list[Path]:
     return [entry]
 
 
+# what a Windows shortcut to this Python starts, since a shortcut carries no environment: the
+# PATH of now (with the installer's Octave) and BASISREMY_HOME, then the GUI. pythonw has no
+# console, so what BasisREMY prints goes to a log beside the starter.
+_STARTER = """import os
+import runpy
+import sys
+
+if sys.stdout is None:
+    sys.stdout = sys.stderr = open({log!r}, "a", encoding="utf-8", buffering=1)
+os.environ["PATH"] = {path!r}
+{home}runpy.run_module("basisremy", run_name="__main__", alter_sys=True)
+"""
+
+
 def _install_windows(cmd: list[str]) -> list[Path]:
     folder = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "BasisREMY"
     folder.mkdir(parents=True, exist_ok=True)
+    if cmd[1:] == ["-m", "basisremy"]:   # this Python: its windowless twin runs the starter
+        home = os.environ.get("BASISREMY_HOME")
+        starter = folder / "BasisREMY.pyw"
+        starter.write_text(_STARTER.format(
+            log=str(folder / "BasisREMY.log"),
+            path=os.environ.get("PATH", ""),
+            home=f"os.environ.setdefault(\"BASISREMY_HOME\", {home!r})\n" if home else ""),
+            encoding="utf-8")
+        python = Path(cmd[0])
+        if python.with_name("pythonw.exe").exists():
+            python = python.with_name("pythonw.exe")
+        cmd = [str(python), str(starter)]
     ico = folder / "basisremy.ico"
     Image.open(ICON_PNG).save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 

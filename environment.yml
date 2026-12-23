@@ -1,0 +1,49 @@
+####################################################################################################
+# What pip cannot install, from conda: Python, Octave 11.3 and R, the versions
+# basisremy/docker/dockerfile and basisremy/core/spant_manager.py pin. Octave's control (4.3.0)
+# and signal (1.4.9) packages conda-forge builds for Octave 10 only: the installer builds them
+# with Octave's own pkg. spant's own dependencies come prebuilt from conda-forge, and spant
+# itself, which conda-forge does not package, from CRAN at SPANT_VERSION. BasisREMY and the rest
+# come by pip.
+# The installers (Install BasisREMY.command, Install BasisREMY.bat) build this environment.
+# Windows has no Octave on conda: its installer brings Octave's own build.
+####################################################################################################
+name: basisremy
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - uv                              # builds Vespa's PyGAMMA environment when it is first used
+  - sel(unix): octave=11.3.0
+  - sel(unix): compilers            # Octave builds control and signal, R builds spant
+  - sel(unix): make
+  - sel(win): m2-base               # R builds spant with MSYS2's shell and make, which read the
+  - sel(win): m2-make               # quotes R puts around make's arguments
+  - r-base
+  - r-remotes
+  # spant 4.5.0's imports; three of them conda-forge has not built for Apple Silicon, so on
+  # macOS they are built from CRAN with spant
+  - r-abind
+  - r-expm
+  - r-fields
+  - r-irlba
+  - r-jsonlite
+  - r-minpack.lm
+  - sel(linux): r-mmand
+  - sel(win): r-mmand
+  - r-nloptr
+  - r-numderiv
+  - r-pbapply
+  - r-plyr
+  - r-pracma
+  - r-rcpparmadillo                 # what the three build against
+  - r-rcppde
+  - r-rcppeigen
+  - sel(linux): r-ptw
+  - sel(win): r-ptw
+  - r-rnifti
+  - sel(linux): r-rniftyreg
+  - sel(win): r-rniftyreg
+  - r-signal
+  - r-stringr
