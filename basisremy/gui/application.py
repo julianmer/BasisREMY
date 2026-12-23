@@ -962,7 +962,8 @@ class BasisREMYApp:
             # in TE/Bandwidth here instead of crashing mid-simulation.
             if (key not in backend.dropdown
                     and key not in backend.file_selection
-                    and registry_get(key).units):
+                    and registry_get(key).units
+                    and value != backend.words.get(key)):
                 try:
                     float(value)
                 except (TypeError, ValueError):

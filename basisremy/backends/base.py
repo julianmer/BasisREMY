@@ -59,6 +59,10 @@ class Backend:
         # add file selection fields
         self.file_selection = []
 
+        # {key: word}: a non-numeric value a numeric field also accepts (spant's Linewidth
+        # 'per molecule')
+        self.words = {}
+
         # define dictionary of mandatory parameters
         self.mandatory_params = {}
 
@@ -236,8 +240,10 @@ class Backend:
         for k in self.metabs:
             if metabolite_identity(k) in carried:
                 self.metabs[k] = carried[metabolite_identity(k)]
+        # a word one engine takes in a numeric field (spant's 'per molecule') is no value here
         self.mandatory_params.update({k: v for k, v in backend.mandatory_params.items()
-                                      if k in self.mandatory_params and k not in _skip})
+                                      if k in self.mandatory_params and k not in _skip
+                                      and v != backend.words.get(k)})
         self.optional_params.update({k: v for k, v in backend.optional_params.items()
                                      if k in self.optional_params})
 

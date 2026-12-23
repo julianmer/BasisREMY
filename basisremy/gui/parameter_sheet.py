@@ -46,7 +46,7 @@ _LABEL = {
     'fovX': 'Simulated extent x', 'fovY': 'Simulated extent y', 'nX': 'Grid points x', 'nY': 'Grid points y',
     'Sim Centre (ppm)': 'Simulation centre', 'STEAM Variant': 'STEAM coherence selection',
     'Vendor Pulse File': 'Vendor pulse file', 'Pulse Phase': 'Pulse phase',
-    'Pulse Step': 'Pulse sampling', 'Carriers per Bandwidth': 'Carrier positions per bandwidth',
+    'Pulse Step': 'Pulse sampling', 'Carrier Positions': 'Carrier positions',
     'Points per Pulse': 'Points per pulse', 'Edit Filter': 'Filter after editing pulses',
 }
 _UNITS = {'Edit On': 'ppm', 'Edit Off': 'ppm', 'Edit Tp': 'ms', 'RefTp': 'ms', 'Edit Bandwidth (Hz)': 'Hz'}
@@ -55,7 +55,7 @@ _TIMING = ['TE', 'Tau 1', 'Tau 2', 'TE2', 'sLASER TE1', 'sLASER TE2', 'sLASER TE
 _ACQ = ['Bfield', 'Center Freq', 'Samples', 'Bandwidth', 'Nucleus', 'Linewidth', 'System']
 _EDIT_FIELDS = ['Edit On', 'Edit Off', 'Edit Tp', 'Edit Bandwidth (Hz)']
 # the engines' numerical settings: folded away under 'Advanced' in Engine settings
-_ADVANCED = ['Pulse Step', 'Carriers per Bandwidth', 'Points per Pulse', 'Edit Filter']
+_ADVANCED = ['Pulse Step', 'Carrier Positions', 'Points per Pulse', 'Edit Filter']
 # per engine: keys that are everyday settings elsewhere (MRSCloud's spatial points)
 _ADVANCED_BY_ENGINE = {'FSL-MRS': ['Spatial Points']}
 

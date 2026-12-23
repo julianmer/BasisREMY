@@ -170,24 +170,26 @@ class TestJob:
 
     def test_press_shaped_sampling_is_the_users(self, backend, tmp_path):
         from basisremy.core.pulse_library import resolve_pulse
-        assert {'Pulse Step', 'Carriers per Bandwidth'} <= set(
+        assert {'Pulse Step', 'Carrier Positions'} <= set(
             {**backend.mandatory_params, 'Sequence': 'PRESS shaped'})
         p = {**_BASE, 'Sequence': 'PRESS shaped', 'RefTp': 5.0, 'Flip Angle': 180,
              'Path to Pulse': str(resolve_pulse('standard:sinc-ref', str(tmp_path)))}
-        job = backend._build_job({**p, 'Pulse Step': '2', 'Carriers per Bandwidth': '60'}, 'naa')
+        job = backend._build_job({**p, 'Pulse Step': '2', 'Carrier Positions': '40'}, 'naa')
         assert job['fs_resamp_s'] == pytest.approx(2e-6)
-        assert job['xy_step_ppm'] == pytest.approx(job['xy_margin_ppm'] / 60)
-        for key in ('Pulse Step', 'Carriers per Bandwidth'):
+        assert job['xy_n'] == 40
+        for key in ('Pulse Step', 'Carrier Positions'):
             with pytest.raises(ValueError, match=key):          # blank: no silent default
                 backend._build_job({**p, key: ''}, 'naa')
             with pytest.raises(ValueError, match='above 0'):
                 backend._build_job({**p, key: 0}, 'naa')
+        with pytest.raises(ValueError, match='whole number'):
+            backend._build_job({**p, 'Carrier Positions': 2.5}, 'naa')
 
     def test_press_shaped_keeps_spants_level(self, backend, tmp_path, monkeypatch):
         """spant returns the mean over its carrier positions, and that is what BasisREMY gives
         (engines as published, 21 Dec 2026; it was rescaled to the mean over the slab). The
-        worker spans the molecule's shifts +- the pulse bandwidth, 30 positions per bandwidth."""
-        from basisremy.core.pulse_library import bandwidth_hz, make_standard, resolve_pulse
+        positions are spant's own, 10 over -4..10 ppm for every molecule (23 Dec 2026)."""
+        from basisremy.core.pulse_library import resolve_pulse
         jobs = []
         monkeypatch.setattr(spant_manager, 'preferred_runtime', lambda: 'local')
         monkeypatch.setattr(spant_manager, 'ensure_runtime', lambda runtime: 'stub')
@@ -196,14 +198,32 @@ class TestJob:
             'xy_pulse_ppm': np.linspace(-7.5, 12.0, 61).tolist()})
         params = {**_BASE, 'Sequence': 'PRESS shaped', 'RefTp': 5.0, 'Flip Angle': 180,
                   'Path to Pulse': resolve_pulse('standard:sinc-ref', str(tmp_path))}
-        bw = bandwidth_hz(make_standard('sinc-ref'), 5.0)
-        f0 = 42.577 * 3.0                              # Hz per ppm
         fid = backend.run_simulation(params)['naa']
-        job = jobs[-1]
-        assert job['pulse_bw_hz'] == pytest.approx(bw, abs=0.5)
-        assert job['xy_margin_ppm'] == pytest.approx(bw / f0, rel=1e-3)
-        assert job['xy_step_ppm'] == pytest.approx(bw / f0 / 30, rel=1e-3)
+        assert jobs[-1]['xy_n'] == 10
         assert fid[0].real == 1.0
+
+    def test_linewidth_per_molecule_is_spants_own(self, backend):
+        """'per molecule': each molecule keeps its own width from get_mol_paras (the worker gets
+        null); a value sets every metabolite; blank stays missing (23 Dec 2026)."""
+        assert backend.mandatory_params['Linewidth'] == 'per molecule'
+        assert backend.words == {'Linewidth': 'per molecule'}
+        press = {**_BASE, 'Sequence': 'PRESS'}
+        assert backend._build_job({**press, 'Linewidth': 'Per molecule'},
+                                  'naa')['linewidth_hz'] is None
+        assert backend._build_job({**press, 'Linewidth': '2'}, 'naa')['linewidth_hz'] == 2.0
+        for blank in (None, '', 'abc'):
+            with pytest.raises(ValueError, match='Linewidth'):
+                backend._build_job({**press, 'Linewidth': blank}, 'naa')
+
+    def test_per_molecule_is_not_carried_to_other_engines(self, backend):
+        from basisremy.backends.fida_backends import FidaIdeal
+        fida = FidaIdeal()
+        own = fida.mandatory_params['Linewidth']
+        fida.update_from_backend(backend)                 # spant -> FID-A: FID-A keeps its own
+        assert fida.mandatory_params['Linewidth'] == own
+        backend.mandatory_params['Linewidth'] = 1.5      # a number still moves across
+        fida.update_from_backend(backend)
+        assert fida.mandatory_params['Linewidth'] == 1.5
 
     def test_level_is_spants_own(self, backend, monkeypatch):
         """spant's signals as spant gives them: half those of FID-A, FSL-MRS and Vespa (ideal
@@ -371,6 +391,29 @@ class TestSpantLive:
         monkeypatch.setenv('BASISREMY_SPANT_RUNTIME', 'docker')
         docker = SpantBackend().run_simulation({**_BASE, 'Sequence': 'PRESS'})
         assert np.max(np.abs(docker['naa'] - local['naa'])) < 1e-9
+
+    def test_linewidth_per_molecule_is_spants_own(self):
+        """'per molecule': spant's own widths, NAA 0.5 Hz and Cr 2 Hz (get_mol_paras)."""
+        own = SpantBackend().run_simulation({**_BASE, 'Sequence': 'PRESS',
+                                             'Linewidth': 'per molecule',
+                                             'Metabolites': ['naa', 'cr']})
+        for m, lw in (('naa', 0.5), ('cr', 2.0)):
+            set_ = SpantBackend().run_simulation({**_BASE, 'Sequence': 'PRESS', 'Linewidth': lw,
+                                                  'Metabolites': [m]})[m]
+            assert np.max(np.abs(own[m] - set_)) < 1e-9 * np.max(np.abs(set_))
+        one = SpantBackend().run_simulation({**_BASE, 'Sequence': 'PRESS', 'Metabolites': ['cr']})
+        assert np.max(np.abs(own['cr'] - one['cr'])) > 0.01 * np.max(np.abs(one['cr']))
+
+    def test_press_shaped_carriers_are_spants_own(self, tmp_path):
+        """Default carrier positions are seq_press_2d_shaped's own: 10 over -4..10 ppm."""
+        from basisremy.core.pulse_library import resolve_pulse
+        b = SpantBackend()
+        p = {**b.mandatory_params, **_BASE, 'Sequence': 'PRESS shaped', 'RefTp': 5.0,
+             'Path to Pulse': str(resolve_pulse('standard:sinc-ref', str(tmp_path)))}
+        for n in (10, 12):
+            out = spant_manager.run_worker(b._build_job({**p, 'Carrier Positions': n}, 'naa'),
+                                           runtime=_RUNTIME)
+            assert out['ok'] and np.allclose(out['xy_pulse_ppm'], np.linspace(-4, 10, n))
 
     @pytest.mark.parametrize("seq,extra", [
         ('STEAM', {'TE': 20, 'TM': 10, 'STEAM Variant': 'Coherence filter'}),

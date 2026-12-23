@@ -16,14 +16,14 @@
 #   fs_hz         sampling frequency (spectral width) [Hz]
 #   n             number of complex points
 #   ref_ppm       ppm reference of the rotating frame (4.65)
-#   linewidth_hz  Lorentzian linewidth applied to every spin group (optional)
+#   linewidth_hz  Lorentzian linewidth for every metabolite spin group (optional;
+#                 null: each molecule's own width from get_mol_paras)
 #   te_s, te1_s, te2_s, te3_s, tm_s      sequence timings [s] (per sequence)
 #   steam_variant "ideal" | "cof" | "young"
 #   edit_on_ppm, edit_off_ppm, edit_bw_hz, edit_steps   MEGA-PRESS
 #   pulse_file, pulse_format ("pta" | "bruker" | "ascii"), pulse_dur_s,
 #   refoc_flip_deg, fs_resamp_s (pulse resampling step),
-#   xy_margin_ppm, xy_step_ppm (carrier positions: the molecules' shifts
-#   +- margin, steps of at most step)                     PRESS shaped
+#   xy_n (carrier positions over spant's own -4..10 ppm)  PRESS shaped
 #   metabolites   spant molecule names (get_mol_names())
 #
 # out.json
@@ -71,10 +71,8 @@ run_job <- function(job) {
   seq_key <- job$sequence
   xy <- NULL
   if (seq_key == "press_shaped") {
-    shifts <- unlist(lapply(mols, function(m) lapply(m$spin_groups, function(g) g$chem_shift)))
-    lo <- min(shifts) - job$xy_margin_ppm
-    hi <- max(shifts) + job$xy_margin_ppm
-    xy <- seq(lo, hi, length.out = ceiling((hi - lo) / job$xy_step_ppm) + 1)
+    # spant's own default range (seq_press_2d_shaped: 10 positions over -4..10 ppm)
+    xy <- seq(from = -4, to = 10, length.out = as.integer(job$xy_n %||% 10))
   }
   steam_variant <- job$steam_variant %||% "ideal"
   pul_seq <- switch(seq_key,

@@ -112,9 +112,10 @@ def test_recommended_values(br):
 def test_engine_sampling_is_recommended_where_it_applies(br, tmp_path):
     ss.apply(br, 'Spant', 'PRESS', {'ref': ss.SHAPED})              # PRESS shaped
     rec = ss.recommended(br.backend, 'PRESS')
-    assert rec['Pulse Step'][0] == 100.0 and rec['Carriers per Bandwidth'][0] == 30
+    assert rec['Pulse Step'][0] == 100.0 and rec['Carrier Positions'][0] == 10
     ss.apply(br, 'Spant', 'PRESS')                                  # ideal: no pulse to sample
-    assert 'Pulse Step' not in ss.recommended(br.backend, 'PRESS')
+    rec = ss.recommended(br.backend, 'PRESS')
+    assert 'Pulse Step' not in rec and rec['Linewidth'][0] == 'per molecule'
     ss.apply(br, 'FSL-MRS', 'PRESS')
     assert 'Points per Pulse' not in ss.recommended(br.backend, 'PRESS')
     b = br.backend

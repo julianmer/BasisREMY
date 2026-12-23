@@ -67,6 +67,9 @@ class SpantBackend(Backend):
     _SLASER_SPLIT_MS = (8.0, 11.0, 9.0)    # seq_slaser_ideal TE1 / TE2 / TE3
     _MEGA_SPLIT_MS = (15.0, 53.0)          # seq_mega_press_ideal TE1 / TE2 (TE 68)
     _PRESS_TE1_MS = 10.0                   # seq_press_ideal TE1 (TE2 = TE - TE1)
+    # spant gives each molecule its own linewidth (get_mol_paras: NAA, NAAG, Ins 0.5 Hz, msm
+    # 1 Hz, most others 2 Hz; Lorentzian); a number on the sheet sets every metabolite
+    _OWN_LW = 'per molecule'
 
     def __init__(self):
         super().__init__()
@@ -102,11 +105,12 @@ class SpantBackend(Backend):
             'RefTp':         5.0,         # PRESS shaped only [ms]
             'Flip Angle':    180.0,       # PRESS shaped only
             'Pulse Step':    self._PULSE_STEP_US,     # PRESS shaped only, advanced [us]
-            'Carriers per Bandwidth': self._CARRIERS_PER_BW,   # PRESS shaped only, advanced
-            'Linewidth':     1.0,
+            'Carrier Positions': self._CARRIERS,   # PRESS shaped only, advanced
+            'Linewidth':     self._OWN_LW,   # each molecule's own width, as spant has it
             'Metabolites':   [m for m, v in self.metabs.items() if v],
         }
         self.optional_params = {'Nucleus': '1H', 'TR': None}
+        self.words = {'Linewidth': self._OWN_LW}
         self.schema_affecting_keys = {'Sequence'}
 
     # ------------------------------------------------------------ schema
@@ -114,7 +118,7 @@ class SpantBackend(Backend):
     _SLASER_KEYS = ('sLASER TE1', 'sLASER TE2', 'sLASER TE3')
     _STEAM_KEYS = ('TM', 'STEAM Variant')
     _MEGA_KEYS = ('Edit On', 'Edit Off', 'Edit Bandwidth (Hz)')
-    _SHAPED_KEYS = ('Path to Pulse', 'RefTp', 'Flip Angle', 'Pulse Step', 'Carriers per Bandwidth')
+    _SHAPED_KEYS = ('Path to Pulse', 'RefTp', 'Flip Angle', 'Pulse Step', 'Carrier Positions')
 
     def get_params_for_mode(self, mode=None):
         params = dict(self.mandatory_params)
@@ -230,7 +234,8 @@ class SpantBackend(Backend):
             'fs_hz': bandwidth,
             'n': samples,
             'ref_ppm': 4.65,
-            'linewidth_hz': float(params.get('Linewidth') or 1.0),
+            'linewidth_hz': None if str(params.get('Linewidth')).strip().lower() == self._OWN_LW
+                            else self._num(params, 'Linewidth', f"Hz, or '{self._OWN_LW}'"),
             'metabolites': [metab],
         }
         if key == 'pulse_acquire':
@@ -253,26 +258,18 @@ class SpantBackend(Backend):
                     "or two-column ASCII) is required for PRESS shaped.")
             ext = os.path.splitext(str(pulse))[1].lower()
             fmt = 'pta' if ext == '.pta' else 'bruker' if ext in ('.exc', '.inv', '.rfc') else 'ascii'
-            from basisremy.core.pulse_library import bandwidth_hz
-            from basisremy.core.sequence_view import read_pulse
             dur_s = self._num(params, 'RefTp', 'pulse duration in ms') / 1e3
-            bw = bandwidth_hz(read_pulse(str(pulse), 'ref'), dur_s * 1e3)
-            if bw <= 0:
-                raise ValueError("spant: the refocusing pulse inverts no band (Mz < 0 nowhere); "
-                                 "check 'Path to Pulse' and 'RefTp'.")
-            bw_ppm = bw / ft_hz * 1e6
-            given = {'Pulse Step': self._PULSE_STEP_US, 'Carriers per Bandwidth':
-                     self._CARRIERS_PER_BW, **params}
+            given = {'Pulse Step': self._PULSE_STEP_US, 'Carrier Positions': self._CARRIERS,
+                     **params}
             step_us = self._num(given, 'Pulse Step', 'pulse sampling in us')
-            carriers = self._num(given, 'Carriers per Bandwidth', 'carrier positions per pulse '
-                                                                  'bandwidth')
-            if step_us <= 0 or carriers <= 0:
-                raise ValueError("spant: 'Pulse Step' and 'Carriers per Bandwidth' must be above 0.")
+            carriers = self._num(given, 'Carrier Positions', 'carrier positions over -4..10 ppm')
+            if step_us <= 0 or carriers < 1 or carriers != int(carriers):
+                raise ValueError("spant: 'Pulse Step' must be above 0 and 'Carrier Positions' a "
+                                 "whole number above 0.")
             job.update(pulse_file=os.path.abspath(str(pulse)), pulse_format=fmt,
-                       pulse_dur_s=dur_s, pulse_bw_hz=bw,
+                       pulse_dur_s=dur_s,
                        refoc_flip_deg=float(params.get('Flip Angle') or 180.0),
-                       xy_margin_ppm=bw_ppm, xy_step_ppm=bw_ppm / carriers,
-                       fs_resamp_s=step_us / 1e6)
+                       xy_n=int(carriers), fs_resamp_s=step_us / 1e6)
         elif key == 'steam':
             job.update(te_s=te / 1e3,
                        tm_s=self._num(params, 'TM', 'mixing time in ms') / 1e3,
@@ -304,12 +301,12 @@ class SpantBackend(Backend):
 
     # ------------------------------------------------------------ simulation
     # spant's seq_press_2d_shaped plays each refocusing pulse at carrier positions xy_pulse_ppm
-    # (its own: 10 from -4 to 10 ppm) and returns the plain mean. The worker spans the molecule's
-    # shifts +- the pulse bandwidth (each spin's slab and transition bands, as the other engines'
-    # 2 x slab grid; -4..10 cut Lac's: 1.027 x FID-A, 1.002 wider; 21 Dec 2026), 30 positions
-    # per bandwidth (10 over -4..10, 199 Hz apart at 3 T: the level followed where each slab fell
-    # between them, +-2 % per pulse; 40, 46 Hz apart: within 0.5 %; 19 Dec 2026)
-    _CARRIERS_PER_BW = 30
+    # and returns the plain mean. Its own default, kept: 10 from -4 to 10 ppm, the same for every
+    # molecule; the user may set more over that range. Universal PRESS, 3 T, TE 35, levels / Cr
+    # (FID-A 1): 10 positions NAA 0.968 PCh 1.012 Glu 0.943 GABA 0.928, 40 positions NAA 1.009
+    # PCh 1.006 Glu 0.983 GABA 0.942. Spanning each molecule's own shifts +- the bandwidth (21-23
+    # Dec 2026) made each level follow its range: PCh 0.759 (23 Dec 2026)
+    _CARRIERS = 10
     # spant resamples the pulse to fs_resamp (its own 100 us: 70 points for a 7 ms universal-ref,
     # singlets 1.6-2.5 % above FID-A; 10 us within 0.8 % at 2.3 x the time, 1 us exact at 14 x;
     # full panel 24 / 56 / 329 s; 21 Dec 2026). The default is spant's own, as published; the

@@ -410,8 +410,8 @@ def recommended(backend, sequence: str | None) -> dict:
     # the engines' numerical settings (measured with universal PRESS at 3 T, 21 Dec 2026)
     put('Pulse Step', 100.0, "spant's own 100 µs (10 µs: within 0.8 % of the full waveform at "
                              "2.3 x the time; 100 µs: 1.6-2.5 % high)")
-    put('Carriers per Bandwidth', 30, "30 per pulse bandwidth over each metabolite's shifts "
-                                      "+- the bandwidth (spant's own 10 over -4..10 ppm: +-2 %)")
+    put('Carrier Positions', 10, "spant's own: 10 over -4..10 ppm (40: singlets within 1 % of "
+                                 "FID-A's relative levels, about 1.1 x the time)")
     if fida:
         put('Points per Pulse', 100, "FID-A's shaped run scripts: rf_resample(RF, 100) (universal-ref "
                                      "3.2 %, sinc-ref 0.6 % below every sample, 1.6 x faster)")
@@ -426,6 +426,9 @@ def recommended(backend, sequence: str | None) -> dict:
             put('Linewidth', 1.0, "1 Hz (ours): no FSL-MRS sequence of its own sets one here")
         put('Spatial Points', 40, "FSL-MRS's own (WIN) sequences: 40 per slab axis (0.04 % between "
                                   "metabolites; 20: 1 %)")
+    if spant:
+        put('Linewidth', 'per molecule', "spant's own: each molecule's width (NAA, NAAG and Ins "
+                                         "0.5 Hz, most others 2 Hz)")
     put('Edit Filter', 'Keep order', "Passes what the editing pulse leaves untouched, as the "
                                      "scanner's crushers (FSL-MRS's own MEGA sequences: none)")
     for ax in ('X', 'Y'):      # a header slab of 3-4 cm against a fixed 3 cm grid left the

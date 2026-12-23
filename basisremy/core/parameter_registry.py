@@ -108,7 +108,8 @@ REGISTRY: dict[str, ParamInfo] = {
             "Lorentzian full-width at half-maximum (FWHM) applied to the simulated "
             "FIDs as exponential apodization. Sets the broadening of basis spectra. "
             "Vespa: the width of the chosen Lineshape, 3 Hz Gaussian by default as Vespa "
-            "exports its simulations."
+            "exports its simulations. spant: 'per molecule' gives each molecule its own width, "
+            "as spant simulates it (NAA, NAAG and Ins 0.5 Hz, most others 2 Hz)."
         ),
         units="Hz",
         typical="1 - 5 Hz",
@@ -491,15 +492,15 @@ REGISTRY: dict[str, ParamInfo] = {
         typical="1 - 100 µs",
         widget_hint="entry",
     ),
-    "Carriers per Bandwidth": ParamInfo(
-        label="Carrier positions per bandwidth",
+    "Carrier Positions": ParamInfo(
+        label="Carrier positions",
         description=(
             "spant, PRESS shaped: spant plays each refocusing pulse at a set of carrier "
-            "offsets and averages them. BasisREMY spaces them over each metabolite's "
-            "shifts +- the pulse bandwidth, this many per bandwidth. More is finer and slower."
+            "offsets from -4 to 10 ppm and averages them (its own default: 10). More is "
+            "finer and slower."
         ),
         units="points",
-        typical="10 - 60",
+        typical="10 - 40",
         widget_hint="entry",
     ),
     "Points per Pulse": ParamInfo(
