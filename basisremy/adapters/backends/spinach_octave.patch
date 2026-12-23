@@ -1,5 +1,5 @@
 diff --git a/kernel/assume.m b/kernel/assume.m
-index 1be25b3..883ca9c 100644
+index cc1b08c..e1d9e23 100644
 --- a/kernel/assume.m
 +++ b/kernel/assume.m
 @@ -89,7 +89,7 @@
@@ -11,7 +11,7 @@ index 1be25b3..883ca9c 100644
              error('Cavities, phonons, and transmons are not allowed under this assumption set.');
          end
  
-@@ -138,7 +138,7 @@
+@@ -143,7 +143,7 @@
      case {'esr','deer'}
  
          % Disallow particles that are not spins
@@ -20,7 +20,7 @@ index 1be25b3..883ca9c 100644
              error('Cavities, phonons, and transmons are not allowed under this assumption set.');
          end
          
-@@ -205,7 +205,7 @@
+@@ -219,7 +219,7 @@
      case {'deer-zz'}
  
          % Disallow particles that are not spins
@@ -29,16 +29,16 @@ index 1be25b3..883ca9c 100644
              error('Cavities, phonons, and transmons are not allowed under this assumption set.');
          end
          
-@@ -287,7 +287,7 @@
+@@ -309,7 +309,7 @@
          report(spin_system,'  all terms for all couplings.');
  
          % Do the reporting for bosonic modes
 -        if any(ismember({'C','V','T'},spin_system.comp.types),'all')
 +        if any(any(ismember({'C','V','T'},spin_system.comp.types)))
+ 
+             % List the retained mode interactions
              report(spin_system,'  laboratory frame simulation for bosonic modes,');
-             report(spin_system,'  exchange terms keep counter-rotating components,');
-             report(spin_system,'  all anharmonicity, Kerr, longitudinal, and dispersive terms retained,');
-@@ -333,7 +333,7 @@
+@@ -356,7 +356,7 @@
      case {'se_dnp_h+'}
  
          % Disallow particles that are not spins
@@ -47,7 +47,7 @@ index 1be25b3..883ca9c 100644
              error('Cavities, phonons, and transmons are not allowed under this assumption set.');
          end
          
-@@ -392,7 +392,7 @@
+@@ -420,7 +420,7 @@
      case {'se_dnp_h-'}
  
          % Disallow particles that are not spins
@@ -56,7 +56,7 @@ index 1be25b3..883ca9c 100644
              error('Cavities, phonons, and transmons are not allowed under this assumption set.');
          end
          
-@@ -451,7 +451,7 @@
+@@ -484,7 +484,7 @@
      case {'se_dnp_h0'}
  
          % Disallow particles that are not spins
@@ -65,7 +65,7 @@ index 1be25b3..883ca9c 100644
              error('Cavities, phonons, and transmons are not allowed under this assumption set.');
          end
          
-@@ -510,7 +510,7 @@
+@@ -548,7 +548,7 @@
      case 'qnmr'
  
          % Disallow particles that are not spins
@@ -75,10 +75,19 @@ index 1be25b3..883ca9c 100644
          end
          
 diff --git a/kernel/basis.m b/kernel/basis.m
-index d1f88a7..6d59806 100644
+index 72cb2a6..1eb9679 100644
 --- a/kernel/basis.m
 +++ b/kernel/basis.m
-@@ -50,7 +50,7 @@
+@@ -117,7 +117,7 @@
+             for k=1:numel(local_bas.(field{1}))
+                 if isnumeric(local_bas.(field{1}){k})
+                     [present,indices]=ismember(local_bas.(field{1}){k},spins);
+-                    if ~all(present,'all')
++                    if ~all(present(:))
+                         error(['bas.' field{1} '{' int2str(s) '} refers to spins outside substance ' int2str(s) '.']);
+                     end
+                     local_bas.(field{1}){k}=indices;
+@@ -297,7 +297,7 @@
  if strcmp(spin_system.bas.formalism,'sphten-liouv')
  
      % Disallow spherical tensor basis sets for large multiplicities
@@ -87,17 +96,8 @@ index d1f88a7..6d59806 100644
          error('multiplicities above 16 are not supported by sphten-liouv formalism.');
      end
  
-@@ -655,7 +655,7 @@ function grumble(spin_system,bas)
-     end
-     if strcmp(bas.approximation,'IK-DNP')
-         if (~isnumeric(bas.level))||(numel(bas.level)~=3)||...
--           any(mod(bas.level,1)~=0,'all')||any(bas.level<1,'all')
-+           any(any(mod(bas.level,1)~=0))||any(any(bas.level<1))
-             error('bas.level must be a vector with three positive integers.');
-         end
-         n_electrons=nnz(cellfun(@iselectron,spin_system.comp.isotopes));
 diff --git a/kernel/cache/st_product_table.m b/kernel/cache/st_product_table.m
-index 2c02d6f..f942ce2 100644
+index 3f3e991..6e078cf 100644
 --- a/kernel/cache/st_product_table.m
 +++ b/kernel/cache/st_product_table.m
 @@ -38,13 +38,17 @@
@@ -124,10 +124,10 @@ index 2c02d6f..f942ce2 100644
      
      % Get ST operators
      B=sin_tran(nlevels);
-@@ -69,7 +73,9 @@
-     end
+@@ -76,7 +80,9 @@
  
-     try % Try to save a cache record, but don't insist
+     % Try to save a cache record, but don't insist
+     try
 -        save(table_file,'pt_left','pt_right'); drawnow;
 +        tmp_file=[table_file '.' num2str(getpid()) '.tmp'];
 +        save(tmp_file,'pt_left','pt_right'); drawnow;
@@ -136,23 +136,23 @@ index 2c02d6f..f942ce2 100644
          warning('Spinach installation appears to be write-protected');
      end
 diff --git a/kernel/create.m b/kernel/create.m
-index 03a7b39..d1ebf1f 100644
+index 89928f9..2f431f6 100644
 --- a/kernel/create.m
 +++ b/kernel/create.m
-@@ -211,7 +211,7 @@
+@@ -230,7 +230,7 @@
  end
  
  % Get a unique job identifier by hashing the clock and the process identifier
--spin_system.sys.job_id=md5_hash([posixtime(datetime('now')) feature('getpid')]);
+-spin_system.sys.job_id=md5_hash([posixtime(datetime('now')) feature('getpid')]); %#ok<FEATGPID>
 +spin_system.sys.job_id=md5_hash([time() getpid()]);
  report(spin_system,['job identifier: ' spin_system.sys.job_id]);
  
  % Create a unique scratch subdirectory for the current job
 diff --git a/kernel/hamiltonian.m b/kernel/hamiltonian.m
-index ac4d08a..449c308 100644
+index 7a4588e..3ac8bfa 100644
 --- a/kernel/hamiltonian.m
 +++ b/kernel/hamiltonian.m
-@@ -254,7 +254,7 @@
+@@ -263,7 +263,7 @@
  end
  
  % Pack single-spin descriptor table
@@ -161,7 +161,7 @@ index ac4d08a..449c308 100644
           reshape(nS, [8*spin_system.comp.nspins 1]),...
           reshape(opL,[8*spin_system.comp.nspins 1]),...
           reshape(opS,[8*spin_system.comp.nspins 1]),...
-@@ -270,7 +270,7 @@
+@@ -279,7 +279,7 @@
  mask_a=(abs(D1.isotropic)       <spin_system.tols.liouv_zero);
  mask_b=(sum(abs(D1.irr_comp),2) <spin_system.tols.liouv_zero);
  mask_c=(sum(abs(D1.ist_coeff),2)<spin_system.tols.liouv_zero);
@@ -170,7 +170,7 @@ index ac4d08a..449c308 100644
  
  % Tightest possible variable clean-up
  clear('nL','nS','opL','opS','isotropic','ist_coeff','irr_comp',...
-@@ -569,7 +569,7 @@
+@@ -579,7 +579,7 @@
  end
      
  % Pack two-spin descriptor table
@@ -179,7 +179,7 @@ index ac4d08a..449c308 100644
           reshape(nS, [9*size(pair_list,1) 1]),...
           reshape(opL,[9*size(pair_list,1) 1]),...
           reshape(opS,[9*size(pair_list,1) 1]),...
-@@ -585,10 +585,10 @@
+@@ -595,10 +595,10 @@
  mask_a=(abs(D2.isotropic)       <spin_system.tols.liouv_zero);
  mask_b=(sum(abs(D2.irr_comp),2) <spin_system.tols.liouv_zero);
  mask_c=(sum(abs(D2.ist_coeff),2)<spin_system.tols.liouv_zero);
@@ -192,7 +192,7 @@ index ac4d08a..449c308 100644
  report(spin_system,[num2str(nterms) ' unique operators in the Hamiltonian descriptor.']);
  
  % Tightest possible variable clean-up
-@@ -640,7 +640,7 @@
+@@ -662,7 +662,7 @@
  end
  
  % Balance the descriptor
@@ -201,16 +201,7 @@ index ac4d08a..449c308 100644
  
  % Set up operator array
  oper=cell(size(descr,1),1);
-@@ -674,7 +674,7 @@ function parfor_progr()
- parfor n=1:nterms
-     
-     % Get descriptor line
--    descr_line=descr(n,:);
-+    descr_line=descr_rows(descr,n);
-     
-     % Compute operator from specification
-     if descr_line.nS==0
-@@ -1476,3 +1476,16 @@ function grumble(spin_system,operator_type)
+@@ -1541,3 +1541,16 @@ function grumble(spin_system,operator_type)
  % Yours sincerely,
  % Ilya Kuprov.
  
@@ -228,7 +219,7 @@ index ac4d08a..449c308 100644
 +for k=1:numel(f), D.(f{k})=[D1.(f{k}); D2.(f{k})]; end
 +end
 diff --git a/kernel/overloads/@opium/opium.m b/kernel/overloads/@opium/opium.m
-index 26074fa..a67a08d 100644
+index 8cad9f6..b0cf14b 100644
 --- a/kernel/overloads/@opium/opium.m
 +++ b/kernel/overloads/@opium/opium.m
 @@ -16,7 +16,7 @@
@@ -242,10 +233,10 @@ index 26074fa..a67a08d 100644
      properties
 diff --git a/kernel/overloads/@polyadic/absorb_prefix.m b/kernel/overloads/@polyadic/absorb_prefix.m
 new file mode 100644
-index 0000000..ce886e2
+index 0000000..332eba0
 --- /dev/null
 +++ b/kernel/overloads/@polyadic/absorb_prefix.m
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,53 @@
 +% Adds prefix matrices to a polyadic. Anything the polyadic
 +% multiplies will subsequently be multiplied by the prefix
 +% matrices. Syntax:
@@ -273,25 +264,16 @@ index 0000000..ce886e2
 +% Check consistency
 +grumble(p);
 +
-+% Absorb the prefix
-+if isscalar(a)
-+    
-+    % Multiply the first core
-+    for n=1:numel(p.cores)
-+        p.cores{n}{1}=a*p.cores{n}{1};
-+    end
-+    
-+else
-+    
-+    % Check the dimensions
-+    if size(a,2)~=size(p,1)
-+        error('matrix dimension mismatch.');
-+    end
++% Represent scalar prefix as a dimensioned scaled identity
++if ~isa(a,'polyadic')&&isscalar(a), a=opium(size(p,1),a); end
 +
-+    % Update prefix array
-+    p.prefix=[{a} p.prefix];
-+    
++% Check the dimensions
++if size(a,2)~=size(p,1)
++    error('matrix dimension mismatch.');
 +end
++
++% Update prefix array
++p.prefix=[{a} p.prefix];
 +
 +end
 +
@@ -310,10 +292,10 @@ index 0000000..ce886e2
 +
 diff --git a/kernel/overloads/@polyadic/absorb_suffix.m b/kernel/overloads/@polyadic/absorb_suffix.m
 new file mode 100644
-index 0000000..dfb7f46
+index 0000000..67e3910
 --- /dev/null
 +++ b/kernel/overloads/@polyadic/absorb_suffix.m
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,52 @@
 +% Adds suffix matrices to a polyadic. Anything the polyadic
 +% multiplies will first be multiplied by the suffix matri-
 +% ces. Syntax:
@@ -341,25 +323,16 @@ index 0000000..dfb7f46
 +% Check consistency
 +grumble(p);
 +
-+% Absorb the suffix
-+if isscalar(a)
-+    
-+    % Multiply the last core
-+    for n=1:numel(p.cores)
-+        p.cores{n}{end}=a*p.cores{n}{end};
-+    end
-+    
-+else
-+    
-+    % Check the dimensions
-+    if size(p,2)~=size(a,1)
-+        error('matrix dimension mismatch.');
-+    end
++% Represent scalar suffix as a dimensioned scaled identity
++if ~isa(a,'polyadic')&&isscalar(a), a=opium(size(p,2),a); end
 +
-+    % Update suffix array
-+    p.suffix=[p.suffix {a}];
-+    
++% Check the dimensions
++if size(p,2)~=size(a,1)
++    error('matrix dimension mismatch.');
 +end
++
++% Update suffix array
++p.suffix=[p.suffix {a}];
 +
 +end
 +
@@ -376,10 +349,10 @@ index 0000000..dfb7f46
 +% O'Sullivan's First Law
 +
 diff --git a/kernel/overloads/@polyadic/mtimes.m b/kernel/overloads/@polyadic/mtimes.m
-index 7e3b237..935c08b 100644
+index fae1f8e..aaa62ea 100644
 --- a/kernel/overloads/@polyadic/mtimes.m
 +++ b/kernel/overloads/@polyadic/mtimes.m
-@@ -152,7 +152,7 @@
+@@ -170,7 +170,7 @@
      else
          
          % Place B as a suffix of A
@@ -389,10 +362,10 @@ index 7e3b237..935c08b 100644
      end
      
 diff --git a/kernel/overloads/@polyadic/polyadic.m b/kernel/overloads/@polyadic/polyadic.m
-index 9fdba69..5e15ab9 100644
+index d18a0a8..db2f83a 100644
 --- a/kernel/overloads/@polyadic/polyadic.m
 +++ b/kernel/overloads/@polyadic/polyadic.m
-@@ -30,7 +30,7 @@
+@@ -34,7 +34,7 @@
  %
  % <https://spindynamics.org/wiki/index.php?title=polyadic.m>
  
@@ -403,10 +376,10 @@ index 9fdba69..5e15ab9 100644
      properties
 diff --git a/kernel/overloads/@polyadic/prefix.m b/kernel/overloads/@polyadic/prefix.m
 deleted file mode 100644
-index e486e3d..0000000
+index f634b3d..0000000
 --- a/kernel/overloads/@polyadic/prefix.m
 +++ /dev/null
-@@ -1,62 +0,0 @@
+@@ -1,53 +0,0 @@
 -% Adds prefix matrices to a polyadic. Anything the polyadic
 -% multiplies will subsequently be multiplied by the prefix
 -% matrices. Syntax:
@@ -434,25 +407,16 @@ index e486e3d..0000000
 -% Check consistency
 -grumble(p);
 -
--% Absorb the prefix
--if isscalar(a)
--    
--    % Multiply the first core
--    for n=1:numel(p.cores)
--        p.cores{n}{1}=a*p.cores{n}{1};
--    end
--    
--else
--    
--    % Check the dimensions
--    if size(a,2)~=size(p,1)
--        error('matrix dimension mismatch.');
--    end
+-% Represent scalar prefix as a dimensioned scaled identity
+-if ~isa(a,'polyadic')&&isscalar(a), a=opium(size(p,1),a); end
 -
--    % Update prefix array
--    p.prefix=[{a} p.prefix];
--    
+-% Check the dimensions
+-if size(a,2)~=size(p,1)
+-    error('matrix dimension mismatch.');
 -end
+-
+-% Update prefix array
+-p.prefix=[{a} p.prefix];
 -
 -end
 -
@@ -471,10 +435,10 @@ index e486e3d..0000000
 -
 diff --git a/kernel/overloads/@polyadic/suffix.m b/kernel/overloads/@polyadic/suffix.m
 deleted file mode 100644
-index d878306..0000000
+index a558647..0000000
 --- a/kernel/overloads/@polyadic/suffix.m
 +++ /dev/null
-@@ -1,61 +0,0 @@
+@@ -1,52 +0,0 @@
 -% Adds suffix matrices to a polyadic. Anything the polyadic
 -% multiplies will first be multiplied by the suffix matri-
 -% ces. Syntax:
@@ -502,25 +466,16 @@ index d878306..0000000
 -% Check consistency
 -grumble(p);
 -
--% Absorb the suffix
--if isscalar(a)
--    
--    % Multiply the last core
--    for n=1:numel(p.cores)
--        p.cores{n}{end}=a*p.cores{n}{end};
--    end
--    
--else
--    
--    % Check the dimensions
--    if size(p,2)~=size(a,1)
--        error('matrix dimension mismatch.');
--    end
+-% Represent scalar suffix as a dimensioned scaled identity
+-if ~isa(a,'polyadic')&&isscalar(a), a=opium(size(p,2),a); end
 -
--    % Update suffix array
--    p.suffix=[p.suffix {a}];
--    
+-% Check the dimensions
+-if size(p,2)~=size(a,1)
+-    error('matrix dimension mismatch.');
 -end
+-
+-% Update suffix array
+-p.suffix=[p.suffix {a}];
 -
 -end
 -
@@ -537,7 +492,7 @@ index d878306..0000000
 -% O'Sullivan's First Law
 -
 diff --git a/kernel/overloads/@rcv/rcv.m b/kernel/overloads/@rcv/rcv.m
-index c58fe50..212ee4e 100644
+index 88d2fda..6d1b456 100644
 --- a/kernel/overloads/@rcv/rcv.m
 +++ b/kernel/overloads/@rcv/rcv.m
 @@ -26,7 +26,7 @@
@@ -550,10 +505,10 @@ index c58fe50..212ee4e 100644
      properties
          row=int64([]);     % Row indices (int64)
 diff --git a/kernel/pulses/shaped_pulse_xy.m b/kernel/pulses/shaped_pulse_xy.m
-index dd3baa0..dcd62d4 100644
+index bf5f74a..9fbf6f7 100644
 --- a/kernel/pulses/shaped_pulse_xy.m
 +++ b/kernel/pulses/shaped_pulse_xy.m
-@@ -363,7 +363,7 @@ function grumble(drift,controls,amplitudes,slice_durs,rho,method)
+@@ -375,7 +375,7 @@ function grumble(drift,controls,amplitudes,slice_durs,rho,method)
      end
  end
  if (~isnumeric(slice_durs))||(~isreal(slice_durs))||...
@@ -563,10 +518,10 @@ index dd3baa0..dcd62d4 100644
  end
  if (~ischar(method))||(~ismember(method,{'expv-pwc','expv-pwl',...
 diff --git a/kernel/relaxation.m b/kernel/relaxation.m
-index 92d4509..9512e4d 100644
+index aba3204..ce37743 100644
 --- a/kernel/relaxation.m
 +++ b/kernel/relaxation.m
-@@ -101,7 +101,7 @@
+@@ -115,7 +115,7 @@
  
      % Catch zero correlation times
      for n=1:numel(spin_system.rlx.tau_c)
@@ -575,7 +530,7 @@ index 92d4509..9512e4d 100644
              error('zero rotational correlation times are not supported.');
          end
      end
-@@ -147,7 +147,7 @@
+@@ -161,7 +161,7 @@
  
      % Catch zero correlation times
      for n=1:numel(spin_system.rlx.tau_c)
@@ -584,11 +539,78 @@ index 92d4509..9512e4d 100644
              error('zero rotational correlation times are not supported.');
          end
      end
+diff --git a/kernel/spin.m b/kernel/spin.m
+index 04b648a..5f9d0d3 100644
+--- a/kernel/spin.m
++++ b/kernel/spin.m
+@@ -58,17 +58,15 @@
+ % Initialise the physical table and numerical projections once per process
+ if isempty(isotopes)&&(~is_ghost&&~is_mode||nargout>2)
+ 
+-    % Load the isotope table and check its schema
+-    source_file=fullfile(fileparts(mfilename('fullpath')), '..', 'etc', 'isotopes.mat');
+-    loaded=load(source_file,'isotopes'); isotopes=loaded.isotopes;
+-    if isotopes.Properties.UserData.schema~=1
+-        error('unsupported isotope table schema.');
+-    end
++    % Octave port (BasisREMY): Octave cannot load the MATLAB table in isotopes.mat;
++    % read the literature TSV it is built from, deriving gamma as build_isotopes.m does
++    source_file=fullfile(fileparts(mfilename('fullpath')), '..', 'etc', 'isotopes.tsv');
++    isotopes=read_isotopes_tsv(source_file);
+ 
+     % Index the cached nuclear properties
+-    row_map=dictionary(isotopes.isotope,(1:height(isotopes))');
++    row_map=containers.Map(isotopes.isotope,num2cell(1:numel(isotopes.isotope)));
+     gammas=isotopes.gamma; mults=2*isotopes.spin+1;
+-    usable=isfinite(gammas)&isfinite(mults)&isotopes.spin_status=="confirmed";
++    usable=isfinite(gammas)&isfinite(mults)&strcmp(isotopes.spin_status,'confirmed');
+ 
+ end
+ 
+@@ -108,7 +106,7 @@
+             error('electrons need at least two energy levels.');
+         end
+     else
+-        row_idx=lookup(row_map,string(name),FallbackValue=0);
++        if isKey(row_map,name), row_idx=row_map(name); else, row_idx=0; end
+         if row_idx==0
+             error('spin:unknown_isotope',[name ' - unknown isotope.']);
+         end
+@@ -141,6 +139,29 @@
+ 
+ end
+ 
++% Octave port (BasisREMY): the columns spin.m uses, from build_isotopes.m's TSV
++% with its own derivation of nuclear g factors and gamma (CODATA2022 constants)
++function iso=read_isotopes_tsv(source_file)
++lines=regexp(fileread(source_file),'\r?\n','split');
++lines=lines(2:end); lines=lines(~cellfun(@isempty,lines));
++C=cellfun(@(x)strsplit(x,char(9),'CollapseDelimiters',false),lines,'UniformOutput',false);
++if any(cellfun(@numel,C)~=23)
++    error('unsupported isotope table schema.');
++end
++C=vertcat(C{:});
++iso.isotope=C(:,1); iso.kind=C(:,2); iso.spin=str2double(C(:,9));
++iso.spin_status=C(:,10); iso.mag_moment=str2double(C(:,11));
++iso.gn=str2double(C(:,12)); iso.gamma=str2double(C(:,13));
++mu_n=5.0507837393e-27; hbar=6.62607015e-34/(2*pi);
++is_nucleus=strcmp(iso.kind,'nuclide');
++nonzero=is_nucleus&iso.spin>0;
++iso.gn(nonzero)=iso.mag_moment(nonzero)./iso.spin(nonzero);
++derived=nonzero&~isnan(iso.mag_moment)&isnan(iso.gamma);
++iso.gamma(derived)=iso.gn(derived)*mu_n/hbar;
++zero_spin=is_nucleus&iso.spin==0;
++iso.mag_moment(zero_spin)=0; iso.gamma(zero_spin)=0;
++end
++
+ % Consistency enforcement
+ function grumble(name)
+ if ~ischar(name)||isempty(name)||~isrow(name)
 diff --git a/kernel/state.m b/kernel/state.m
-index 9ce5abc..ac6a3b4 100644
+index 6203d04..dd2a2d4 100644
 --- a/kernel/state.m
 +++ b/kernel/state.m
-@@ -275,7 +275,7 @@ function grumble(spin_system,states,spins,method)
+@@ -132,7 +132,7 @@ function grumble(spin_system,states,spins,method)
  if isnumeric(states)&&(numel(states)~=spin_system.comp.nspins)
      error('numel(states) must match number of spins in the system.')
  end
@@ -598,23 +620,23 @@ index 9ce5abc..ac6a3b4 100644
  end
  if isnumeric(states)
 diff --git a/kernel/steady.m b/kernel/steady.m
-index cc3c8de..da4f046 100644
+index 91d4a08..244b388 100644
 --- a/kernel/steady.m
 +++ b/kernel/steady.m
-@@ -63,7 +63,7 @@
-             Psq=clean_up(spin_system,P*P,spin_system.tols.prop_chop);
+@@ -86,7 +86,7 @@
+             end
  
              % Compute the difference and close the loop
--            cheap_diff=max(abs(Psq-P),[],'all'); 
-+            cheap_diff=max(max(abs(Psq-P))); 
+-            cheap_diff=max(abs(Psq-P),[],'all');
++            cheap_diff=max(max(abs(Psq-P)));
              P=Psq; n_iter=n_iter+1;
  
-             % Detect algorithm stagnation
+             % Enforce the iteration limit
 diff --git a/kernel/step.m b/kernel/step.m
-index 6ae0ddf..97a7185 100644
+index f3e928c..9a23836 100644
 --- a/kernel/step.m
 +++ b/kernel/step.m
-@@ -207,7 +207,7 @@
+@@ -211,7 +211,7 @@
      if issparse(rho), rho=full(rho); end
  
      % Get the scaling factor
@@ -624,7 +646,7 @@ index 6ae0ddf..97a7185 100644
      % Catch zeros
      if scaling==0
 diff --git a/kernel/utilities/hdot.m b/kernel/utilities/hdot.m
-index 7745523..415e836 100644
+index fb75268..241675e 100644
 --- a/kernel/utilities/hdot.m
 +++ b/kernel/utilities/hdot.m
 @@ -26,7 +26,7 @@

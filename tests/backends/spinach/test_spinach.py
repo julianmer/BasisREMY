@@ -125,7 +125,7 @@ class TestSpinachSchema:
         for f in ('isworkernode.m', 'pad.m', 'contains.m', 'allfinite.m', 'md5_hash.m', 'gather.m'):
             assert (shims / f).is_file(), f
         assert externals.PATCHES['spinach'].endswith('spinach_octave.patch')
-        assert externals.SPARSE['spinach'] == ['kernel']
+        assert externals.SPARSE['spinach'] == ['kernel', 'etc']   # etc/isotopes.tsv (spin.m)
 
 
 class TestSpinachShapedSchema:

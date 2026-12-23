@@ -47,7 +47,7 @@ REGISTRY: dict[str, tuple[str, str]] = {
     # backend. Fetched sparsely (see SPARSE) and patched for Octave (PATCHES).
     "spinach": (
         "https://github.com/IlyaKuprov/Spinach.git",
-        "998fbc02777f4f7785757494b43dbb42a0954274",
+        "d56ab3b3c4aa893e13aec603ca0ddf5450b3c048",   # main, 20 Dec 2026
     ),
     # WIN MRS basis sets (Will Clarke, Oxford): FSL-MRS sequence descriptions
     # with the Siemens / Bruker pulse waveforms under sequences/<seq>/pulses.
@@ -69,7 +69,7 @@ REGISTRY: dict[str, tuple[str, str]] = {
 # MRSCloud's functions / pulses (mrscloud_backend) and basic's converter
 # (exporters) are enough.
 SPARSE: dict[str, list[str]] = {
-    "spinach": ["kernel"],
+    "spinach": ["kernel", "etc"],     # etc: isotopes.tsv, read by kernel/spin.m since 2.13
     "win_mrs_basis": ["sequences"],
     "fidA": ["inputOutput", "processingTools", "simulationTools", "rfPulseTools"],
     "mrscloud": ["functions", "pulses_universal", "run"],
