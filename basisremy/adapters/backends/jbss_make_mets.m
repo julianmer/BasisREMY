@@ -29,6 +29,8 @@ function jbss_make_mets(curfolder)
 end
 
 function run_script(path)
-    % the script starts with clear: its own workspace, not jbss_make_mets's
-    run(path);
+    % the script starts with clear: its own workspace, not jbss_make_mets's. source, not run:
+    % run changes into the script's folder, and Octave 11 then drops the relative entries
+    % from the load path ('./externals/...'), so later calls could not find jbss's functions
+    source(path);
 end

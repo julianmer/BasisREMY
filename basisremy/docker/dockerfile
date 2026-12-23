@@ -2,17 +2,23 @@
 # Octave plus the two Octave-Forge packages the simulators use, nothing else.
 # The Python side never runs inside the container — it drives octave-cli
 # through the /workspace bind mount (see docker_octave.py).
-FROM debian:bookworm-slim
+# Octave 11.3 (the newest release, as in the installer's conda-forge environment) is
+# in Debian testing: the base image and the package archive are frozen at one date
+# (snapshot.debian.org), so every build gets the same Octave, signal and control.
+FROM debian:forky-20261218-slim
 
 # bump when the image contents change: DockerOctave rebuilds an image whose
 # label does not match (that is how the old 16 GB image gets replaced)
-LABEL org.basisremy.octave-image="lean-2"
+LABEL org.basisremy.octave-image="lean-3"
+
+RUN printf 'Types: deb\nURIs: http://snapshot.debian.org/archive/debian/20261218T000000Z\nSuites: forky\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' \
+        > /etc/apt/sources.list.d/debian.sources
 
 # libopenblas0-pthread replaces Debian's reference BLAS through the
 # alternatives system: dense complex products run 5-8x faster (256x256:
 # 6.4 -> 1.2 ms, 1024x1024: 414 -> 54 ms on Apple silicon), which is where
 # the simulators spend their time.
-RUN apt-get update && \
+RUN apt-get -o Acquire::Check-Valid-Until=false update && \
     apt-get install -y --no-install-recommends \
         octave \
         octave-signal \
@@ -22,8 +28,8 @@ RUN apt-get update && \
         ca-certificates && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# load the packages in every session
-RUN octave-cli --no-gui --quiet --eval "pkg load signal control; savepath"
+# load the packages in every session; stop the build if the snapshot did not give 11.3.0
+RUN octave-cli --no-gui --quiet --eval "assert(strcmp(version(), '11.3.0')); pkg load signal control; savepath"
 
 ENV OCTAVE_EXECUTABLE=octave
 WORKDIR /workspace

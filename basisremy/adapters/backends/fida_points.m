@@ -6,7 +6,9 @@ function RF = fida_points(RF, npts, steam)
         steam = false;
     end
     if npts > 0 && (~steam || size(RF.waveform, 1) > 200)
-        pkg load signal;                     % rf_resample uses resample()
+        if ~exist('resample')                % rf_resample uses resample(); Octave 11's pkg load
+            pkg load signal;                 % moves signal and control to the front of the path
+        end                                  % even when loaded (control's step over Spinach's)
         RF = rf_resample(RF, npts);
     end
 end

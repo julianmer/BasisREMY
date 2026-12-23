@@ -39,7 +39,8 @@ function [fid_re, fid_im, npts, sw_out, cf_mhz] = spinach_run(metab, kind, spina
         % FID-A (io_readpta, rf_scaleGrad, bes, ...) below Spinach's kernel; BasisREMY's own
         % adapter directory above both (its headless io_loadRFwaveform must win over FID-A's),
         % and the shims in front of everything (they shadow Spinach's MATLAB-only helpers)
-        addpath(genpath(fida_root));
+        try, pkg load signal; catch, end      % before the kernel: a later pkg load puts signal
+        addpath(genpath(fida_root));          % and control in front of it (control's step)
         addpath(genpath(fullfile(spinach_root, 'kernel')));
         addpath(fileparts(mfilename('fullpath')));
         addpath(shims_dir, '-begin');

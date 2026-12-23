@@ -39,7 +39,7 @@ _KILL_AT_EXIT: set = set()      # (container, script prefix) pairs with an exit 
 #**************************************************************************************************#
 class DockerOctave:
     # must match the LABEL in docker/dockerfile; bump both to force a rebuild
-    IMAGE_VERSION = 'lean-2'
+    IMAGE_VERSION = 'lean-3'      # lean-3: Octave 11.3 (Debian snapshot 18 Dec 2026)
 
     # Default ``addpath`` prefix for the bundled adapter scripts, relative to
     # ``/workspace`` (the container working dir). ``__init__`` overrides this
