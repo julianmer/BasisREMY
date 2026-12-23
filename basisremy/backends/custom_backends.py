@@ -263,7 +263,7 @@ class CustomSLaser(Backend):
         # Initialize Octave if not already done
         if self.octave is None:
             print("Initializing Octave runtime...")
-            self.initialize_octave(prefer_docker=True)
+            self.initialize_octave()
 
         # Always setup paths (in case octave was initialized but paths weren't set)
         self.setup_octave_paths()

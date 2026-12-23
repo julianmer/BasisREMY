@@ -162,7 +162,19 @@ def _run_environment_check() -> int:
     except Exception as exc:  # noqa: BLE001
         print(f"  octave check    : could not run ({exc})")
     print(f"  docker octave   : {_mark(docker_ok)}")
-    print(f"  local octave    : {_mark(local_ok)}")
+    print(f"  local octave    : {_mark(local_ok)}  (with the signal package)")
+
+    # R for spant -------------------------------------------------------------
+    rscript = spant = None
+    try:
+        from basisremy.core import spant_manager
+
+        rscript = spant_manager.find_rscript()
+        spant = spant_manager.spant_version(rscript) if rscript else None
+        spant_ok = spant == spant_manager.SPANT_VERSION
+    except Exception:  # noqa: BLE001
+        spant_ok = False
+    print(f"  local R (spant) : {_mark(spant_ok)}  ({rscript or 'no Rscript'}, spant {spant or '-'})")
     print("=" * 40)
 
     if not gui_ok:

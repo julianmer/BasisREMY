@@ -806,7 +806,7 @@ class MRSCloudBackend(Backend):
         # Lazy Octave init
         if self.octave is None:
             print("Initializing Octave runtime...")
-            self.initialize_octave(prefer_docker=True)
+            self.initialize_octave()
         self.setup_octave_paths()
 
         # Internal scratch; MRSCloud writes a .mat per metabolite into save_dir, a folder of

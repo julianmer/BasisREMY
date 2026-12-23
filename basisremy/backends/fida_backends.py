@@ -289,7 +289,7 @@ class FidaBackend(Backend):
 
         if self.octave is None:
             print("Initializing Octave runtime...")
-            self.initialize_octave(prefer_docker=True)
+            self.initialize_octave()
         self.setup_octave_paths()
         self.ensure_workdir()
 
@@ -796,7 +796,7 @@ class FidaMegaPressShaped(FidaBackend):
     def run_simulation(self, params, progress_callback=None, stop_event=None):
         if self.octave is None:
             print("Initializing Octave runtime...")
-            self.initialize_octave(prefer_docker=True)
+            self.initialize_octave()
         self.setup_octave_paths()
         self.ensure_workdir()
 
@@ -879,7 +879,7 @@ class FidaMegaSpecialShaped(FidaBackend):
     def run_simulation(self, params, progress_callback=None, stop_event=None):
         if self.octave is None:
             print("Initializing Octave runtime...")
-            self.initialize_octave(prefer_docker=True)
+            self.initialize_octave()
         self.setup_octave_paths()
         self.ensure_workdir()
 
@@ -985,7 +985,7 @@ class FidaMegaPressIdeal(FidaBackend):
     def run_simulation(self, params, progress_callback=None, stop_event=None):
         if self.octave is None:
             print("Initializing Octave runtime...")
-            self.initialize_octave(prefer_docker=True)
+            self.initialize_octave()
         self.setup_octave_paths()
         self.ensure_workdir()
 

@@ -274,10 +274,13 @@ class TestManager:
         monkeypatch.setenv('BASISREMY_SPANT_RUNTIME', 'docker')
         assert spant_manager.preferred_runtime() == 'docker'
 
-    def test_docker_preferred_then_local(self, monkeypatch):
+    def test_installed_r_then_docker_then_local(self, monkeypatch):
         monkeypatch.delenv('BASISREMY_SPANT_RUNTIME', raising=False)
         monkeypatch.setattr(spant_manager, 'docker_available', lambda: True)
         monkeypatch.setattr(spant_manager, 'find_rscript', lambda: '/usr/bin/Rscript')
+        monkeypatch.setattr(spant_manager, 'spant_version', lambda r: spant_manager.SPANT_VERSION)
+        assert spant_manager.preferred_runtime() == 'local'
+        monkeypatch.setattr(spant_manager, 'spant_version', lambda r: None)
         assert spant_manager.preferred_runtime() == 'docker'
         monkeypatch.setattr(spant_manager, 'docker_available', lambda: False)
         assert spant_manager.preferred_runtime() == 'local'

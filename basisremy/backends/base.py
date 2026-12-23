@@ -180,12 +180,13 @@ class Backend:
         """
         return dict(self.mandatory_params)
 
-    def initialize_octave(self, prefer_docker=True, verbose=False):
+    def initialize_octave(self, prefer_docker=None, verbose=False):
         """
         Initialize Octave runtime if required by this backend.
 
         Args:
-            prefer_docker: If True, try Docker first, otherwise try local first
+            prefer_docker: If True, try Docker first, if False local first; None leaves it to
+                OctaveManager (local first unless BASISREMY_OCTAVE_RUNTIME=docker)
             verbose: Enable verbose output for debugging
 
         Returns:

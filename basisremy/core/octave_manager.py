@@ -19,7 +19,7 @@ import subprocess
 import shutil
 import time
 
-# Probe results (Docker socket pings, an `octave --eval` with a 5 s timeout)
+# Probe results (Docker socket pings, an `octave --eval` with a 30 s timeout)
 # are remembered for a short while: the GUI asks on every backend switch and
 # every Simulate click.
 _PROBE_TTL_S = 120.0
@@ -46,6 +46,12 @@ def docker_disabled() -> bool:
     return os.environ.get('BASISREMY_NO_DOCKER', '').lower() in ('1', 'true', 'yes')
 
 
+def prefers_docker() -> bool:
+    """Docker first only when ``BASISREMY_OCTAVE_RUNTIME=docker``: otherwise a local Octave
+    that works (the installer's) comes first and Docker is the fallback."""
+    return os.environ.get('BASISREMY_OCTAVE_RUNTIME', '').lower() == 'docker'
+
+
 def _cached(key):
     hit = _probe_cache.get(key)
     if hit and time.monotonic() - hit[0] < _PROBE_TTL_S:
@@ -65,18 +71,19 @@ def _remember(key, value):
 #                                         OctaveManager                                            #
 #**************************************************************************************************#
 #                                                                                                  #
-# Manages the Octave runtime environment. Attempts to use Docker first, then falls back to local   #
-# Octave installation if Docker is not available.                                                  #
+# Manages the Octave runtime environment. Uses a local Octave that loads the signal package first  #
+# (the installer's), and Docker as the fallback; BASISREMY_OCTAVE_RUNTIME=docker turns the order.  #
 #                                                                                                  #
 #**************************************************************************************************#
 class OctaveManager:
     """
-    Manages Octave runtime with Docker-first approach and local fallback.
+    Manages Octave runtime: a working local Octave first, Docker as the fallback.
 
     Priority order:
-    1. Try Docker (if available and running)
-    2. Fall back to local Octave installation
+    1. Try local Octave (if it runs and loads the signal package)
+    2. Fall back to Docker (if available and running)
     3. Raise error with helpful instructions if neither is available
+    BASISREMY_OCTAVE_RUNTIME=docker swaps 1 and 2.
     """
 
     def __init__(self, verbose=False):
@@ -157,7 +164,8 @@ class OctaveManager:
             return False
 
     def check_local_octave_availability(self):
-        """Check if Octave is installed locally."""
+        """Check for a local Octave that loads the signal package (jbss and FID-A's pulse
+        resampling need it): one without it does not count, and Docker stands in."""
         cached = _cached('local')
         if cached is not None:
             self.local_octave_available = cached
@@ -171,9 +179,9 @@ class OctaveManager:
             if octave_cmd:
                 # Try to run a simple command to verify it works
                 result = subprocess.run(
-                    [octave_cmd, '--eval', 'disp("test")'],
+                    [octave_cmd, '--eval', 'pkg load signal; disp("test")'],
                     capture_output=True,
-                    timeout=5,
+                    timeout=30,
                     text=True
                 )
                 if result.returncode == 0:
@@ -183,12 +191,13 @@ class OctaveManager:
             pass
         return False
 
-    def initialize_octave(self, prefer_docker=True, verbose=None):
+    def initialize_octave(self, prefer_docker=None, verbose=None):
         """
         Initialize Octave runtime with fallback logic.
 
         Args:
-            prefer_docker: If True, try Docker first. If False, try local first.
+            prefer_docker: If True, try Docker first. If False, try local first. None (the
+                default): local first, unless BASISREMY_OCTAVE_RUNTIME=docker.
             verbose: If provided, override the manager's verbose flag for this call.
 
         Returns:
@@ -201,6 +210,8 @@ class OctaveManager:
         if verbose is not None:
             self.verbose = bool(verbose)
         _check_working_directory()
+        if prefer_docker is None:
+            prefer_docker = prefers_docker()
 
         if prefer_docker:
             # Try Docker first
@@ -268,7 +279,7 @@ class OctaveManager:
         docker_checked = self.check_docker_availability()
         octave_checked = self.check_local_octave_availability()
 
-        instructions.append("OPTION 1: Use Docker (Recommended)")
+        instructions.append("OPTION 1: Use Docker")
         instructions.append("-" * 40)
         if not docker_checked:
             instructions.extend([
@@ -293,9 +304,10 @@ class OctaveManager:
         instructions.append("-" * 40)
         if not octave_checked:
             instructions.extend([
-                "Local Octave installation not found.",
+                "No local Octave that loads the signal package.",
                 "",
-                "To install Octave:",
+                "The BasisREMY installer (Install BasisREMY.command / .bat) brings one;",
+                "or install Octave and its signal package (pkg install -forge signal):",
                 "  • macOS: brew install octave",
                 "  • Linux: sudo apt-get install octave (Ubuntu/Debian)",
                 "           sudo yum install octave (RedHat/CentOS)",

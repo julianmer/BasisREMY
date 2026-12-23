@@ -137,3 +137,36 @@ def test_a_runtime_started_later_is_found(monkeypatch):
     m = om.OctaveManager()
     assert m.check_docker_availability() is False
     assert m.check_docker_availability() is True
+
+
+def test_installed_octave_first_docker_as_fallback(monkeypatch):
+    """A local Octave that works (the installer's) comes first, Docker stands in when there is
+    none, and BASISREMY_OCTAVE_RUNTIME=docker turns the order."""
+    from basisremy.core import octave_manager as om
+    monkeypatch.setattr(om, '_check_working_directory', lambda: None)
+    monkeypatch.setattr(om.OctaveManager, '_initialize_local', lambda self: 'local')
+    monkeypatch.setattr(om.OctaveManager, '_initialize_docker', lambda self: 'docker')
+    monkeypatch.setattr(om.OctaveManager, 'check_docker_availability', lambda self: True)
+    monkeypatch.delenv('BASISREMY_OCTAVE_RUNTIME', raising=False)
+    monkeypatch.setattr(om.OctaveManager, 'check_local_octave_availability', lambda self: True)
+    assert om.OctaveManager().initialize_octave() == 'local'
+    monkeypatch.setenv('BASISREMY_OCTAVE_RUNTIME', 'docker')
+    assert om.OctaveManager().initialize_octave() == 'docker'
+    monkeypatch.delenv('BASISREMY_OCTAVE_RUNTIME')
+    monkeypatch.setattr(om.OctaveManager, 'check_local_octave_availability', lambda self: False)
+    assert om.OctaveManager().initialize_octave() == 'docker'
+
+
+def test_local_octave_counts_only_with_signal(monkeypatch):
+    """jbss and FID-A's pulse resampling load the signal package: an Octave without it is
+    not taken, so Docker stands in."""
+    from basisremy.core import octave_manager as om
+    seen = {}
+
+    def run(cmd, **kw):
+        seen['cmd'] = cmd
+        return om.subprocess.CompletedProcess(cmd, 1, '', 'package signal is not installed')
+    monkeypatch.setattr(om.shutil, 'which', lambda name: '/usr/bin/octave-cli')
+    monkeypatch.setattr(om.subprocess, 'run', run)
+    assert om.OctaveManager()._probe_local_octave() is False
+    assert 'pkg load signal' in seen['cmd'][-1]

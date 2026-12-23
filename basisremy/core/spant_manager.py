@@ -6,9 +6,10 @@
 #                                                                                                  #
 # Created: 28/08/26                                                                                #
 #                                                                                                  #
-# Purpose: Runtime for the spant backend (R). Same shape as the Octave runtime: Docker first (a    #
-#          rocker/r-ver image with spant, built on first use), the user's own R installation as    #
-#          the fallback, an environment variable to force either. Both runtimes drive the same     #
+# Purpose: Runtime for the spant backend (R). Same shape as the Octave runtime: the user's own R   #
+#          first when it has the pinned spant (as the installer leaves it), then Docker (a         #
+#          rocker/r-ver image with spant, built on first use), then the user's R installing spant  #
+#          itself; an environment variable forces either. Both runtimes drive the same             #
 #          worker script (adapters/backends/spant_worker.R) through Rscript and JSON files, under  #
 #          a hard timeout — nothing has to be compiled against the user's R.                       #
 #                                                                                                  #
@@ -185,7 +186,7 @@ def installation_instructions() -> str:
     return "\n".join([
         "Spant runtime not available. BasisREMY runs Spant (R) either",
         "",
-        "OPTION 1 (preferred): Docker — install and start Docker Desktop / Engine;",
+        "OPTION 1: Docker — install and start Docker Desktop / Engine;",
         "  the Spant image is built automatically on first use.",
         "",
         "OPTION 2: your own R — install R, BasisREMY installs the Spant package",
@@ -198,18 +199,20 @@ def installation_instructions() -> str:
     ])
 
 
-def preferred_runtime(prefer_docker: bool = True) -> str:
-    """'docker' or 'local' — Docker first like the Octave runtime, the user's
-    own R as the fallback; $BASISREMY_SPANT_RUNTIME forces one."""
+def preferred_runtime() -> str:
+    """'docker' or 'local': the user's own R first when it has spant SPANT_VERSION (as the
+    installer leaves it), then Docker, then an R that installs spant on first use;
+    $BASISREMY_SPANT_RUNTIME forces one."""
     forced = os.environ.get('BASISREMY_SPANT_RUNTIME')
     if forced in ('docker', 'local'):
         return forced
-    order = ('docker', 'local') if prefer_docker else ('local', 'docker')
-    for runtime in order:
-        if runtime == 'docker' and docker_available():
-            return 'docker'
-        if runtime == 'local' and find_rscript():
-            return 'local'
+    rscript = find_rscript()
+    if rscript and spant_version(rscript) == SPANT_VERSION:
+        return 'local'
+    if docker_available():
+        return 'docker'
+    if rscript:
+        return 'local'
     raise SpantUnavailable(installation_instructions())
 
 
