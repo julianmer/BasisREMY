@@ -5,7 +5,7 @@
 # with Octave's own pkg. spant's own dependencies come prebuilt from conda-forge, and spant
 # itself, which conda-forge does not package, from CRAN at SPANT_VERSION. BasisREMY and the rest
 # come by pip.
-# The installers (Install BasisREMY.command, Install BasisREMY.bat) build this environment.
+# The installers (Install BasisREMY.command, .sh and .bat) build this environment.
 # Windows has no Octave on conda: its installer brings Octave's own build.
 ####################################################################################################
 name: basisremy

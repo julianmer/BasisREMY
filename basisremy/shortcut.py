@@ -6,7 +6,8 @@
 #          the desktop menus, so the GUI opens like a normal application.                          #
 #                                                                                                  #
 #          - macOS  : /Applications/BasisREMY.app (Finder, Launchpad, Spotlight, Dock).            #
-#          - Linux  : ~/.local/share/applications/basisremy.desktop (app grid / menu).             #
+#          - Linux  : ~/.local/share/applications/basisremy.desktop (app grid / menu), and the     #
+#                     start script ~/.local/share/basisremy/basisremy for a terminal (--browser).  #
 #          - Windows: BasisREMY.lnk in the Start Menu and on the Desktop.                          #
 #                                                                                                  #
 #          The launcher runs the same Python environment the command was started from, or          #
@@ -59,6 +60,16 @@ def _home() -> str:
     return f"export BASISREMY_HOME={shlex.quote(home)}\n" if home else ""
 
 
+def _start_script(cmd: list[str]) -> str:
+    """A shell script that starts BasisREMY as from this terminal: apps opened from a menu get a
+    bare PATH (/usr/bin:/bin:...), so it keeps the PATH of now to still find docker, octave,
+    Rscript, uvx, ...; its arguments go to BasisREMY."""
+    return ("#!/bin/sh\n"
+            f"export PATH={shlex.quote(os.environ.get('PATH', ''))}\n"
+            + _home() + _activation() +
+            f'exec {shlex.join(cmd)} "$@"\n')
+
+
 def _install_macos(cmd: list[str]) -> list[Path]:
     # /Applications is where Finder and Launchpad look; ~/Applications if not writable.
     folder = Path("/Applications")
@@ -86,13 +97,8 @@ def _install_macos(cmd: list[str]) -> list[Path]:
             "NSHighResolutionCapable": True,
         }, f)
 
-    # Apps opened from Finder get a bare PATH (/usr/bin:/bin:...), so keep the
-    # terminal's PATH to still find docker, octave, Rscript, uvx, ...
     exe = app / "Contents" / "MacOS" / "BasisREMY"
-    exe.write_text("#!/bin/sh\n"
-                   f"export PATH={shlex.quote(os.environ.get('PATH', ''))}\n"
-                   + _home() + _activation() +
-                   f"exec {shlex.join(cmd)}\n")
+    exe.write_text(_start_script(cmd))
     exe.chmod(0o755)
 
     if target.exists():
@@ -111,18 +117,23 @@ def _install_linux(cmd: list[str]) -> list[Path]:
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ICON_PNG, icon)
 
+    script = data / "basisremy" / "basisremy"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(_start_script(cmd))
+    script.chmod(0o755)
+
     entry = data / "applications" / "basisremy.desktop"
     entry.parent.mkdir(parents=True, exist_ok=True)
     entry.write_text("[Desktop Entry]\n"
                      "Type=Application\n"
                      "Name=BasisREMY\n"
                      "Comment=Generate MRS basis sets from raw MRS data\n"
-                     "Exec=" + " ".join(f'"{a}"' for a in cmd) + "\n"
+                     f'Exec="{script}"\n'
                      f"Icon={icon}\n"
                      "Terminal=false\n"
                      "Categories=Science;Education;\n")
     entry.chmod(0o755)
-    return [entry]
+    return [entry, script]
 
 
 # what a Windows shortcut to this Python starts, since a shortcut carries no environment: the

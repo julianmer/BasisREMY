@@ -1,6 +1,6 @@
 ####################################################################################################
-# Runs the two installers (Install BasisREMY.command, Install BasisREMY.bat) on GitHub's clean
-# macOS and Windows machines, as a double-click would, asks the installed BasisREMY what it finds,
+# Runs the three installers (Install BasisREMY.command, .sh and .bat) on GitHub's clean macOS,
+# Linux and Windows machines, as a user would, asks the installed BasisREMY what it finds,
 # and runs each engine's live tests on the installed Octave, R and Vespa environment, Docker off.
 # Started by hand, since each run downloads and builds everything. Each check is a step of its
 # own, so the run's page says which one fails or hangs.
@@ -17,20 +17,30 @@ env:
   BASISREMY_NO_DOCKER: "1"          # the installed runtimes only, which users without Docker have
 
 jobs:
-  macos:
-    runs-on: macos-latest
+  unix:
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            installer: Install BasisREMY.command
+            app: /Applications/BasisREMY.app/Contents/MacOS/BasisREMY
+          - os: ubuntu-latest
+            installer: Install BasisREMY.sh
+            app: ~/.local/share/basisremy/basisremy
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Install, as a double-click does
-        run: ./"Install BasisREMY.command"
+      - name: Install, as a user does
+        run: sh "./${{ matrix.installer }}"
 
       - name: The app's own environment, for the steps below
         run: |
-          sed '$d' /Applications/BasisREMY.app/Contents/MacOS/BasisREMY > "$RUNNER_TEMP/app.sh"   # all but its exec
+          sed '$d' ${{ matrix.app }} > "$RUNNER_TEMP/app.sh"   # all but its exec
           cat "$RUNNER_TEMP/app.sh"
 
       - name: What the app finds
