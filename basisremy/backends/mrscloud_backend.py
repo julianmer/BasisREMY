@@ -646,7 +646,11 @@ class MRSCloudBackend(Backend):
                      else make_standard(std))
             src = os.path.join(workdir, f'std_{std}_mrscloud.txt')
             pulse.write(src)
-            rel = lambda q: './' + os.path.relpath(q, os.path.abspath('.')).replace('\\', '/')  # noqa: E731
+            def rel(q):
+                try:
+                    return './' + os.path.relpath(q, os.path.abspath('.')).replace('\\', '/')
+                except ValueError:          # another drive (Windows): absolute, for a local Octave
+                    return q.replace('\\', '/')
             self.octave.feval('basisremy_goia_mat', rel(src), rel(dst), self._GOIA_VARS[name])
         else:
             src = resolve_pulse(spec, workdir)
@@ -707,8 +711,10 @@ class MRSCloudBackend(Backend):
         # at /workspace, so we MUST pass a path relative to the project root —
         # an absolute host path won't resolve inside the container.
         try:
-            rel = os.path.relpath(workdir, start=os.path.abspath('.'))
-            shim_path = './' + rel.replace('\\', '/')
+            try:
+                shim_path = './' + os.path.relpath(workdir, start=os.path.abspath('.')).replace('\\', '/')
+            except ValueError:              # another drive (Windows): absolute, for a local Octave
+                shim_path = workdir.replace('\\', '/')
             self._shim_path = shim_path
             self.octave.addpath(shim_path)
         except Exception as e:

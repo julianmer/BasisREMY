@@ -257,6 +257,11 @@ class OctaveManager:
         """Initialize local Octave installation."""
         try:
             from oct2py import Oct2Py
+            # octave-cli, the Octave the probe found: on Windows oct2py otherwise takes octave.exe,
+            # Octave's GUI launcher, which fails without Qt (and the sessions after it read this too)
+            cli = shutil.which('octave-cli')
+            if cli and not (os.environ.get('OCTAVE_EXECUTABLE') or os.environ.get('OCTAVE')):
+                os.environ['OCTAVE_EXECUTABLE'] = cli
             self.octave_instance = Oct2Py()
             self.runtime_type = 'local'
             print("✓ Using local Octave installation")
