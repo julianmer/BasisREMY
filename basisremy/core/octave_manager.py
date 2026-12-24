@@ -46,6 +46,19 @@ def docker_disabled() -> bool:
     return os.environ.get('BASISREMY_NO_DOCKER', '').lower() in ('1', 'true', 'yes')
 
 
+def _prefer_octave_cli() -> None:
+    """Point oct2py at octave-cli, the Octave the probe below finds. On Windows oct2py otherwise
+    takes octave.exe, Octave's GUI launcher, which hangs or fails without Qt; and oct2py starts
+    a session as soon as it is imported, so this runs when this module is imported, before
+    anything imports oct2py (the backends, the tests' conftest and OctaveManager import it here)."""
+    cli = shutil.which('octave-cli')
+    if cli and not (os.environ.get('OCTAVE_EXECUTABLE') or os.environ.get('OCTAVE')):
+        os.environ['OCTAVE_EXECUTABLE'] = cli
+
+
+_prefer_octave_cli()
+
+
 def prefers_docker() -> bool:
     """Docker first only when ``BASISREMY_OCTAVE_RUNTIME=docker``: otherwise a local Octave
     that works (the installer's) comes first and Docker is the fallback."""
@@ -257,11 +270,6 @@ class OctaveManager:
         """Initialize local Octave installation."""
         try:
             from oct2py import Oct2Py
-            # octave-cli, the Octave the probe found: on Windows oct2py otherwise takes octave.exe,
-            # Octave's GUI launcher, which fails without Qt (and the sessions after it read this too)
-            cli = shutil.which('octave-cli')
-            if cli and not (os.environ.get('OCTAVE_EXECUTABLE') or os.environ.get('OCTAVE')):
-                os.environ['OCTAVE_EXECUTABLE'] = cli
             self.octave_instance = Oct2Py()
             self.runtime_type = 'local'
             print("✓ Using local Octave installation")
