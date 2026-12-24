@@ -27,6 +27,7 @@ set "ENVIRONMENT=%BASISREMY_HOME%\env"
 rem the Octave and Octave packages of basisremy/docker/dockerfile, and the spant of
 rem basisremy/core/spant_manager.py
 set "OCTAVE=octave-11.3.0-w64"
+set "OCTAVE_SHA256=b0e1bc72a87abe4e2a0cf7e76b7727d8fde5c99ec049c1576f095280c3e48e5a"
 set "CONTROL=4.3.0"
 set "SIGNAL=1.4.9"
 for /f "tokens=2 delims='" %%v in ('findstr /b /c:"SPANT_VERSION = " basisremy\core\spant_manager.py') do set "SPANT=%%v"
@@ -44,9 +45,14 @@ echo 2/6  Python and R, into %ENVIRONMENT%
 if %errorlevel% neq 0 goto :stopped
 
 echo 3/6  Octave 11.3, which conda does not have for Windows, with control %CONTROL% and signal %SIGNAL%
-curl.exe -fL --progress-bar -o "%BASISREMY_HOME%\%OCTAVE%.zip" ^
+rem from GNU, or where GNU's server does not answer from its mirrors; either way GNU's own zip
+curl.exe -fL --retry 3 --progress-bar -o "%BASISREMY_HOME%\%OCTAVE%.zip" ^
     https://ftp.gnu.org/gnu/octave/windows/%OCTAVE%.zip
+if %errorlevel% neq 0 curl.exe -fL --retry 3 --progress-bar -o "%BASISREMY_HOME%\%OCTAVE%.zip" ^
+    https://ftpmirror.gnu.org/octave/windows/%OCTAVE%.zip
 if %errorlevel% neq 0 goto :stopped
+certutil -hashfile "%BASISREMY_HOME%\%OCTAVE%.zip" SHA256 | findstr /i /x "%OCTAVE_SHA256%" > nul
+if %errorlevel% neq 0 echo The download is not GNU's Octave zip. & goto :stopped
 if exist "%BASISREMY_HOME%\%OCTAVE%" rmdir /s /q "%BASISREMY_HOME%\%OCTAVE%"
 tar.exe -xf "%BASISREMY_HOME%\%OCTAVE%.zip" -C "%BASISREMY_HOME%"
 if %errorlevel% neq 0 goto :stopped
