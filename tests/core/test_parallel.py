@@ -248,6 +248,22 @@ def test_two_pulse_files_of_one_name_both_survive_staging(tmp_path):
     assert b._stage_into_workdir(str(tmp_path / 'ref' / 'pulse.pta')) == ref     # same file: kept
 
 
+def test_metabolite_threads_stage_one_pulse_once(tmp_path):
+    """The metabolites' threads stage the same pulse at once: on Windows one opened the copy
+    another was still writing (PermissionError); elsewhere a half-written copy compared unequal
+    and was staged again as pulse_1.txt."""
+    from concurrent.futures import ThreadPoolExecutor
+    b = _Fake()
+    b._workdir = str(tmp_path / 'work')
+    os.makedirs(b._workdir)
+    src = tmp_path / 'pulse.txt'
+    src.write_text('0.5 0.0\n' * 200000)
+    with ThreadPoolExecutor(16) as pool:
+        staged = set(pool.map(lambda _: b._stage_into_workdir(str(src)), range(64)))
+    assert staged == {os.path.join(b._workdir, 'pulse.txt')}
+    assert sorted(os.listdir(b._workdir)) == ['pulse.txt']
+
+
 def test_octave_runs_share_the_cpus(tmp_path, monkeypatch):
     """OpenBLAS started a thread per CPU in every Octave call: four parallel workers on a shared
     machine thrashed (a FID-A run: 25 s as it was, 11 s with 1 thread, same result)."""
