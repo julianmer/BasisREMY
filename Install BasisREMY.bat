@@ -60,9 +60,13 @@ rem does first; not that file, whose last line (octave.bat in parentheses) break
 rem installer where the PATH holds a parenthesis, as C:\Program Files (x86)\... does
 "%BASISREMY_HOME%\%OCTAVE%\usr\bin\bash.exe" --login -c echo < nul
 if %errorlevel% neq 0 goto :stopped
-rem it brings control 4.2.1 and signal 1.4.7: the Docker image's, built with its own compilers
-%RUN% octave-cli --no-gui --quiet --eval "pkg install -global https://github.com/gnu-octave/pkg-control/releases/download/control-%CONTROL%/control-%CONTROL%.tar.gz; pkg install -global https://github.com/gnu-octave/octave-signal/releases/download/%SIGNAL%/signal-%SIGNAL%.tar.gz; pkg load signal control; assert(strcmp(pkg('list', 'control'){1}.version, '%CONTROL%')); assert(strcmp(pkg('list', 'signal'){1}.version, '%SIGNAL%')); disp(version())"
-if %errorlevel% neq 0 goto :stopped
+rem it brings control 4.2.1 and signal 1.4.7: the Docker image's, built with its own compilers,
+rem first on the PATH, so that no other MinGW (Rtools, a runner's C:\mingw64) links them
+setlocal
+set "PATH=%BASISREMY_HOME%\%OCTAVE%\mingw64\bin;%BASISREMY_HOME%\%OCTAVE%\usr\bin;%PATH%"
+"%BASISREMY_HOME%\%OCTAVE%\mingw64\bin\octave-cli.exe" --no-gui --quiet --eval "pkg install -global https://github.com/gnu-octave/pkg-control/releases/download/control-%CONTROL%/control-%CONTROL%.tar.gz; pkg install -global https://github.com/gnu-octave/octave-signal/releases/download/%SIGNAL%/signal-%SIGNAL%.tar.gz; pkg load signal control; assert(strcmp(pkg('list', 'control'){1}.version, '%CONTROL%')); assert(strcmp(pkg('list', 'signal'){1}.version, '%SIGNAL%')); disp(version())"
+if %errorlevel% neq 0 endlocal & goto :stopped
+endlocal
 
 echo 4/6  spant %SPANT%, built by R
 rem R warns where a build fails; the check stops
