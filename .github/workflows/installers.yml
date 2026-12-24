@@ -154,8 +154,8 @@ jobs:
       - name: What the shortcut finds, started as the shortcut starts
         if: success() || failure()
         timeout-minutes: 10
-        shell: pwsh
-        run: |
+        shell: powershell                 # Windows PowerShell, as basisremy --install-shortcut uses:
+        run: |                            # PowerShell 7 finds no Start menu in the made-up profile
           $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'BasisREMY.lnk'))
           "$($s.TargetPath) $($s.Arguments)"
           $p = Start-Process -FilePath $s.TargetPath -ArgumentList "$($s.Arguments) --check" -Wait -PassThru
