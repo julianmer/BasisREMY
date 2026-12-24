@@ -11,7 +11,7 @@ from basisremy.core.basisremy import BasisREMY
 @pytest.mark.backend
 @pytest.mark.lcmodel
 @pytest.mark.slow
-@pytest.mark.requires_docker
+@pytest.mark.requires_octave_runtime
 class TestLCModelLASER:
     """Test LCModel backend with LASER sequence"""
     @pytest.fixture(scope="class")

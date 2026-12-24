@@ -20,7 +20,7 @@ def _assert_valid_fid(result, metab='NAA'):
 
 @pytest.mark.backend
 @pytest.mark.slow
-@pytest.mark.requires_docker
+@pytest.mark.requires_octave_runtime
 class TestFidaPhase1Kinds:
 
     def test_laser_ideal_afp(self, cleanup_docker_processes):

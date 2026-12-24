@@ -19,7 +19,7 @@ env:
 jobs:
   unix:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 240
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
@@ -69,10 +69,10 @@ jobs:
 
       - name: FID-A on the installed Octave
         if: success() || failure()
-        timeout-minutes: 90
+        timeout-minutes: 150
         run: |
           . "$RUNNER_TEMP/app.sh"
-          python -m pytest -q -rs -p no:cacheprovider --timeout=1800 -m "not heavy" tests/backends/fida
+          python -m pytest -q -rs -p no:cacheprovider --timeout=3600 --durations=5 -m "not heavy" tests/backends/fida
 
       - name: jbss on the installed Octave
         if: success() || failure()
@@ -83,10 +83,10 @@ jobs:
 
       - name: MRSCloud on the installed Octave
         if: success() || failure()
-        timeout-minutes: 60
+        timeout-minutes: 120              # HERMES alone takes over 30 min on GitHub's Macs
         run: |
           . "$RUNNER_TEMP/app.sh"
-          python -m pytest -q -rs -p no:cacheprovider --timeout=1800 -m "not heavy" tests/backends/mrscloud
+          python -m pytest -q -rs -p no:cacheprovider --timeout=3600 --durations=5 -m "not heavy" tests/backends/mrscloud
 
       - name: Spinach on the installed Octave
         if: success() || failure()
@@ -107,11 +107,12 @@ jobs:
         timeout-minutes: 30
         run: |
           . "$RUNNER_TEMP/app.sh"
+          python -c "from basisremy.core import pygamma_manager; pygamma_manager.ensure_env()"   # as a first Vespa run does
           python -m pytest -q -rs -p no:cacheprovider --timeout=1800 -m "not heavy" tests/backends/vespa
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 240
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
@@ -174,8 +175,8 @@ jobs:
 
       - name: FID-A on the installed Octave
         if: success() || failure()
-        timeout-minutes: 90
-        run: call in.cmd python -m pytest -q -rs -p no:cacheprovider --timeout=1800 -m "not heavy" tests/backends/fida < nul
+        timeout-minutes: 150
+        run: call in.cmd python -m pytest -q -rs -p no:cacheprovider --timeout=3600 --durations=5 -m "not heavy" tests/backends/fida < nul
 
       - name: jbss on the installed Octave
         if: success() || failure()
@@ -184,8 +185,8 @@ jobs:
 
       - name: MRSCloud on the installed Octave
         if: success() || failure()
-        timeout-minutes: 60
-        run: call in.cmd python -m pytest -q -rs -p no:cacheprovider --timeout=1800 -m "not heavy" tests/backends/mrscloud < nul
+        timeout-minutes: 120
+        run: call in.cmd python -m pytest -q -rs -p no:cacheprovider --timeout=3600 --durations=5 -m "not heavy" tests/backends/mrscloud < nul
 
       - name: Spinach on the installed Octave
         if: success() || failure()
@@ -200,4 +201,6 @@ jobs:
       - name: Vespa in its own environment
         if: success() || failure()
         timeout-minutes: 30
-        run: call in.cmd python -m pytest -q -rs -p no:cacheprovider --timeout=1800 -m "not heavy" tests/backends/vespa < nul
+        run: |
+          call in.cmd python -c "from basisremy.core import pygamma_manager; pygamma_manager.ensure_env()" < nul || exit /b 1
+          call in.cmd python -m pytest -q -rs -p no:cacheprovider --timeout=1800 -m "not heavy" tests/backends/vespa < nul

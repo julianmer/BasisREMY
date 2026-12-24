@@ -199,9 +199,8 @@ class TestPyGammaManager:
 
 @pytest.mark.backend
 @pytest.mark.slow
-@pytest.mark.requires_docker
 class TestVespaLive:
-    """Live PyGAMMA simulation through the real backend (Docker runtime)."""
+    """Live PyGAMMA simulation through the real backend (side-environment or Docker)."""
 
     def test_press_naa_cr(self):
         import numpy as np

@@ -15,7 +15,7 @@ from basisremy.core.basisremy import BasisREMY
 @pytest.mark.backend
 @pytest.mark.slaser
 @pytest.mark.slow
-@pytest.mark.requires_docker
+@pytest.mark.requires_octave_runtime
 class TestSLaserSLASER:
     """Test sLaser backend with sLASER sequence"""
 
