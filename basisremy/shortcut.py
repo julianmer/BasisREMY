@@ -173,6 +173,7 @@ def _install_windows(cmd: list[str]) -> list[Path]:
 
     # WindowStyle 7 = minimised: the console window stays out of the way.
     script = (
+        "$ErrorActionPreference = 'Stop'\n"   # an error stops it, and check=True reports it
         "$w = New-Object -ComObject WScript.Shell\n"
         "foreach ($d in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {\n"
         "  $p = Join-Path $d 'BasisREMY.lnk'\n"
