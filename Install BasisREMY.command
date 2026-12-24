@@ -47,7 +47,9 @@ echo "2/6  Python, Octave and R, into $ENVIRONMENT"
     --file environment.yml
 
 echo "3/6  Octave's control $CONTROL and signal $SIGNAL packages, built by Octave"
-run octave-cli --no-gui --quiet --eval "
+# conda-forge's macOS Octave keeps NUL bytes after its Fortran flags, which cut mkoctfile's
+# commands off before the file name: the flags without them, which mkoctfile takes from here
+run env FFLAGS="$(run mkoctfile -p FFLAGS 2>/dev/null)" octave-cli --no-gui --quiet --eval "
     pkg install -global https://github.com/gnu-octave/pkg-control/releases/download/control-$CONTROL/control-$CONTROL.tar.gz
     pkg install -global https://github.com/gnu-octave/octave-signal/releases/download/$SIGNAL/signal-$SIGNAL.tar.gz
     pkg load signal control
