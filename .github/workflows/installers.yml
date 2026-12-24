@@ -132,7 +132,9 @@ jobs:
       - name: A user folder with a space in its name
         if: matrix.user != 'as it is'
         run: |
-          mkdir "C:\Users\${{ matrix.user }}" || exit /b 1
+          rem with the folders a real profile has, where Windows puts the shortcuts
+          mkdir "C:\Users\${{ matrix.user }}\AppData\Roaming\Microsoft\Windows\Start Menu\Programs" || exit /b 1
+          mkdir "C:\Users\${{ matrix.user }}\Desktop" || exit /b 1
           echo USERPROFILE=C:\Users\${{ matrix.user }}>> "%GITHUB_ENV%"
 
       - name: Install, as a double-click does
