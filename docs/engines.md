@@ -1,19 +1,24 @@
 # Engines
 
-BasisREMY does not simulate itself. It hands the scan's parameters to one of seven published
-simulation engines and runs that engine as its authors published it, so that a basis set from
-BasisREMY is the one the engine gives when used on its own. Where BasisREMY differs from the
-engine on its own, this page says so.
+BasisREMY does not simulate itself. It hands the scan's parameters to one of six published
+simulation engines, or to an experimental seventh, and runs it with its own settings, so its
+basis sets match what the engine gives when used directly. Where BasisREMY differs, this page
+says so.
 
 | Engine | Runs in | Version | Code |
 |---|---|---|---|
 | [FID-A](https://github.com/CIC-methods/FID-A) | Octave | commit `bc9edd2` (master, 4 Dec 2026) | fetched on first use |
 | [Spinach](https://github.com/IlyaKuprov/Spinach) | Octave | commit `d56ab3b` (main, 20 Dec 2026), patched for Octave | fetched on first use |
 | [MRSCloud](https://github.com/shui5/MRSCloud) | Octave | commit `5718fec` (main, 18 Aug 2026) | fetched on first use |
-| [jbss](https://github.com/arcj-hub/BasisSetSimulation) (Custom) | Octave | commit `d3d6288` (main, 11 Dec 2026) | fetched on first use |
 | [spant](https://github.com/martin3141/spant) | R | 4.5.0 | installed into R |
 | [FSL-MRS](https://git.fmrib.ox.ac.uk/fsl/fsl_mrs) | Python | denmatsim 2.0.0 | in the package |
 | [Vespa](https://github.com/vespa-mrs/vespa) | Python (PyGAMMA) | Vespa's spin systems; PyGAMMA from PyPI | in the package; PyGAMMA on first use |
+| [BasisSetSimulation](https://github.com/arcj-hub/BasisSetSimulation) (Custom, experimental) | Octave | commit `d3d6288` (main, 11 Dec 2026) | fetched on first use |
+
+The experimental one is Jessica Archibald's
+[BasisSetSimulation](https://github.com/arcj-hub/BasisSetSimulation): semi-LASER basis sets
+with a shaped refocusing pulse, built on FID-A's and Osprey's functions. The GUI lists it as
+*Custom*.
 
 The Octave engines run on Octave 11.3, locally or in BasisREMY's Docker image. Each release of
 BasisREMY moves to the newest version of every engine.
@@ -24,7 +29,7 @@ As the GUI offers it (`basisremy.core.sequence_setup.ROUTES`). *ideal*: ideal pu
 a pulse waveform for at least one role; *own pulses*: MRSCloud's own pulse sets. In the edited
 sequences marked *ideal*, the editing pulse is the engine's own.
 
-| Sequence | FID-A | FSL-MRS | spant | Spinach | Vespa | MRSCloud | Custom (jbss) |
+| Sequence | FID-A | FSL-MRS | spant | Spinach | Vespa | MRSCloud | Custom |
 |---|---|---|---|---|---|---|---|
 | PRESS | ideal, shaped | ideal | ideal, shaped | ideal, shaped | ideal, shaped | own pulses |  |
 | sLASER | shaped | ideal | ideal | shaped |  | own pulses | shaped |
@@ -41,8 +46,8 @@ sequences marked *ideal*, the editing pulse is the engine's own.
 | Pulse-acquire | ideal, shaped |  | ideal |  |  |  |  |
 | Spin Echo train | ideal |  |  |  |  |  |  |
 
-A whole sequence file reaches two engines: a Pulseq `.seq` FID-A (PRESS, sLASER, STEAM and
-MEGA-PRESS), and an FSL-MRS sequence description any of FSL-MRS's sequences. The sequence
+Two engines also take a whole sequence file: FID-A a Pulseq `.seq` (PRESS, sLASER, STEAM and
+MEGA-PRESS), and FSL-MRS its own sequence description, for any of its sequences. The sequence
 designer writes `.seq` files; see [GUI](gui.md#the-sequence-designer).
 
 ## Defaults and levels

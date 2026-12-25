@@ -21,7 +21,7 @@ params.update({"Sequence": "PRESS", "Linewidth": 1,
                "Metabolites": ["NAA", "Cr", "PCr", "Glu", "Gln", "Ins", "GABA"]})
 
 basis = br.backend.run_simulation(params)              # {metabolite: complex FID}
-export(basis, "./output/PRESS_TE35_3T", "lcmodel_basis", params)
+export(basis, "./output/PRESS_TE35_3T", "lcmodel_basis", params)  # in the runtime folder
 ```
 
 ## The runtime folder
@@ -47,7 +47,7 @@ instance:
 | `Vespa` | Vespa | PRESS, shaped PRESS, STEAM and Spin Echo |
 | `Spant` | spant | PRESS, shaped PRESS, sLASER, STEAM, Spin Echo, MEGA-PRESS, pulse-acquire |
 | `MRSCloud` | MRSCloud | its own sequences and pulse sets |
-| `CustomSLaser` | jbss | semi-LASER with a refocusing waveform |
+| `CustomSLaser` | BasisSetSimulation (experimental) | semi-LASER with a refocusing waveform |
 
 [Engines](engines.md) has the full table. `br.backend.mandatory_params` must all be set
 before simulating; `br.backend.optional_params` hold the rest with the engine's defaults. A

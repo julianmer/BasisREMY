@@ -9,13 +9,12 @@ installer for your system:
 | Windows | `Install BasisREMY.bat` | the Start menu and the desktop |
 | Linux | `Install BasisREMY.sh` | the app menu |
 
-Each installs BasisREMY with Python, Octave and R into a folder of its own, without a password
-or an administrator: `~/.basisremy`, or `%USERPROFILE%\.basisremy` on Windows
-(`%SystemDrive%\BasisREMY\<user>` where the user name has a space). `BASISREMY_HOME` names
-another folder. Nothing else on the machine is touched, and Docker is not needed. Run an
-installer again and it installs anew.
+Each installs BasisREMY with Python, Octave and R into a folder of its own: `~/.basisremy`,
+or `%USERPROFILE%\.basisremy` on Windows (`%SystemDrive%\BasisREMY\<user>` where the user
+name has a space). `BASISREMY_HOME` names another folder. Run an installer again and it
+installs anew.
 
-What goes into that folder is `environment.yml`, from conda-forge, through micromamba:
+The installers build that folder from `environment.yml`, with micromamba and conda-forge:
 
 - Python, and BasisREMY from the downloaded folder;
 - Octave 11.3 with its control 4.3.0 and signal 1.4.9 packages, built by Octave itself (on
@@ -25,10 +24,10 @@ What goes into that folder is `environment.yml`, from conda-forge, through micro
 On a Mac the installer first asks for Apple's Command Line Tools if they are missing: Octave
 and R build their packages with them.
 
-## With pip or uv
+## For developers
 
-For the Python package alone, or on a machine without the installers, BasisREMY needs Python
-3.11 or newer:
+For scripts, servers, or work on BasisREMY itself, there is the Python package alone, for
+Python 3.11 or newer; everyone else needs only the installer above:
 
 ```bash
 pip install basisremy
@@ -40,22 +39,23 @@ or, with [uv](https://docs.astral.sh/uv/), the GUI without installing anything f
 uvx basisremy
 ```
 
-Simulating then needs an Octave for FID-A, Spinach, MRSCloud and jbss, and R for spant
-(see [Runtimes](#runtimes)); FSL-MRS runs in Python, and Vespa in an environment of its own.
+Simulating then needs an Octave for FID-A, Spinach, MRSCloud and BasisSetSimulation, and R
+for spant (see [Runtimes](#runtimes)); FSL-MRS runs in Python, and Vespa in an environment of
+its own.
 
 ## What comes on first use
 
-Other people's code BasisREMY runs, such as FID-A, Spinach, MRSCloud, jbss and the MRS Basis
-Set Conversion Toolbox, is not in the wheel. Each is fetched the first time it is used, at the
-exact commit BasisREMY pins (`basisremy.core.externals.REGISTRY`), into `BASISREMY_HOME` (else
-`~/.basisremy`), or used from `externals/` in a source checkout. This needs `git` and the
-network once. FSL-MRS's simulator (denmatsim) and Vespa's spin systems are in the package.
+Other people's code BasisREMY runs, such as FID-A, Spinach, MRSCloud, BasisSetSimulation and
+the MRS Basis Set Conversion Toolbox, is not in the wheel. Each is fetched the first time it
+is used, at the exact commit BasisREMY pins (`basisremy.core.externals.REGISTRY`), into
+`BASISREMY_HOME` (else `~/.basisremy`), or used from `externals/` in a source checkout. This
+needs `git` and the network once. FSL-MRS's simulator (denmatsim) and Vespa's spin systems are in the package.
 
 ## Runtimes
 
 | Engines | Runtime | How BasisREMY finds it |
 |---|---|---|
-| FID-A, Spinach, MRSCloud, jbss | Octave with the signal package, or Docker | `octave-cli` on `PATH` first, else Docker; `BASISREMY_OCTAVE_RUNTIME=docker` turns the order |
+| FID-A, Spinach, MRSCloud, BasisSetSimulation | Octave with the signal package, or Docker | `octave-cli` on `PATH` first, else Docker; `BASISREMY_OCTAVE_RUNTIME=docker` turns the order |
 | spant | R with spant, or Docker | an R with BasisREMY's spant version, else Docker, else any R (spant is installed into it); `BASISREMY_SPANT_RUNTIME=local` or `docker` forces one |
 | Vespa | PyGAMMA in an environment of its own, or Docker | the environment is built with uv on first use; `BASISREMY_PYGAMMA_RUNTIME=env` or `docker` forces one |
 | FSL-MRS | Python | in the package |

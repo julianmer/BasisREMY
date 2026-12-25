@@ -24,22 +24,8 @@ A tool for generating study-specific basis sets directly from raw MRS data, inte
 
 Download this repository, unpack it and double-click `Install BasisREMY.command` (Mac),
 `Install BasisREMY.bat` (Windows) or `Install BasisREMY.sh` (Linux). Each installs BasisREMY
-with Python, Octave and R into a folder of its own (`~/.basisremy`), without a password or an
-administrator, and Docker is not needed. BasisREMY then opens from Applications, the Start
-menu and the desktop, or the app menu.
-
-For the Python package alone, BasisREMY needs Python 3.11 or newer:
-
-```bash
-pip install basisremy
-```
-
-and with [uv](https://docs.astral.sh/uv/), `uvx basisremy` opens the GUI without installing
-anything first. Simulating then needs an Octave for FID-A, Spinach, MRSCloud and jbss, and R
-for spant, or Docker in their place; FSL-MRS and Vespa need neither. The simulation engines'
-own code is fetched on first use, at the version BasisREMY pins.
-[Install](https://julianmer.github.io/BasisREMY/install/) has the details, and
-`basisremy --check` says what this machine has.
+with Python, Octave and R into a folder of its own (`~/.basisremy`). BasisREMY then opens
+from Applications, the Start menu and the desktop, or the app menu.
 
 
 ## The GUI
@@ -72,6 +58,23 @@ and a pulse for each role, saved as a Pulseq `.seq` file that the engines run.
 engines that run it.* See [GUI](https://julianmer.github.io/BasisREMY/gui/).
 
 
+## For developers
+
+For scripts, servers, or work on BasisREMY itself, there is the Python package alone, for
+Python 3.11 or newer; everyone else needs only the installer above:
+
+```bash
+pip install basisremy
+```
+
+With [uv](https://docs.astral.sh/uv/), `uvx basisremy` opens the GUI without installing
+anything first. Simulating then needs an Octave for FID-A, Spinach and MRSCloud, and R
+for spant, or Docker in their place; FSL-MRS and Vespa need neither. The simulation engines'
+own code is fetched on first use, at the version BasisREMY pins.
+[Install](https://julianmer.github.io/BasisREMY/install/) has the details, and
+`basisremy --check` says what this machine has.
+
+
 ## Python
 
 ```python
@@ -97,14 +100,6 @@ export(basis, "./output/PRESS_TE35_3T", "lcmodel_basis", params)
 
 [examples/basic_usage.py](https://github.com/julianmer/BasisREMY/blob/main/examples/basic_usage.py)
 runs it end to end; see [Python](https://julianmer.github.io/BasisREMY/python/).
-
-
-## Engines
-
-FID-A, FSL-MRS, spant, Spinach, Vespa, MRSCloud and jbss, each run as its authors published
-it, so that a basis set from BasisREMY is the one the engine gives when used on its own.
-[Engines](https://julianmer.github.io/BasisREMY/engines/) lists what each runs, the version
-BasisREMY pins, and where BasisREMY differs on purpose.
 
 ---
 
