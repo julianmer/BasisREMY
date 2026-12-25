@@ -1,6 +1,6 @@
 """BasisREMY — study-specific MR spectroscopy basis set generation."""
 
-__version__ = "0.2.4"
+__version__ = "0.3.0"
 
 
 def prepare_runtime():
