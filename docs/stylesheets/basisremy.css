@@ -1,0 +1,18 @@
+/* The GUI's palette (basisremy/gui/application.py), so the site and the app look alike. */
+:root {
+  --md-primary-fg-color: #15627f;
+  --md-primary-fg-color--light: #2f93b8;
+  --md-primary-fg-color--dark: #0a3a4f;
+  --md-accent-fg-color: #2f93b8;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #0a1016;
+  --md-primary-fg-color: #121b24;
+  --md-typeset-a-color: #5cb6d8;
+}
+
+/* a name in a table stays whole */
+.md-typeset table code {
+  white-space: nowrap;
+}

@@ -1,0 +1,109 @@
+# Install
+
+Download [BasisREMY](https://github.com/julianmer/BasisREMY), unpack it and double-click the
+installer for your system:
+
+| System | Installer | BasisREMY then opens from |
+|---|---|---|
+| macOS | `Install BasisREMY.command` | Applications |
+| Windows | `Install BasisREMY.bat` | the Start menu and the desktop |
+| Linux | `Install BasisREMY.sh` | the app menu |
+
+Each installs BasisREMY with Python, Octave and R into a folder of its own, without a password
+or an administrator: `~/.basisremy`, or `%USERPROFILE%\.basisremy` on Windows
+(`%SystemDrive%\BasisREMY\<user>` where the user name has a space). `BASISREMY_HOME` names
+another folder. Nothing else on the machine is touched, and Docker is not needed. Run an
+installer again and it installs anew.
+
+What goes into that folder is `environment.yml`, from conda-forge, through micromamba:
+
+- Python, and BasisREMY from the downloaded folder;
+- Octave 11.3 with its control 4.3.0 and signal 1.4.9 packages, built by Octave itself (on
+  Windows, GNU's own Octave 11.3 zip, which conda-forge does not have);
+- R with spant at the version BasisREMY pins.
+
+On a Mac the installer first asks for Apple's Command Line Tools if they are missing: Octave
+and R build their packages with them.
+
+## With pip or uv
+
+For the Python package alone, or on a machine without the installers, BasisREMY needs Python
+3.11 or newer:
+
+```bash
+pip install basisremy
+```
+
+or, with [uv](https://docs.astral.sh/uv/), the GUI without installing anything first:
+
+```bash
+uvx basisremy
+```
+
+Simulating then needs an Octave for FID-A, Spinach, MRSCloud and jbss, and R for spant
+(see [Runtimes](#runtimes)); FSL-MRS runs in Python, and Vespa in an environment of its own.
+
+## What comes on first use
+
+Other people's code BasisREMY runs, such as FID-A, Spinach, MRSCloud, jbss and the MRS Basis
+Set Conversion Toolbox, is not in the wheel. Each is fetched the first time it is used, at the
+exact commit BasisREMY pins (`basisremy.core.externals.REGISTRY`), into `BASISREMY_HOME` (else
+`~/.basisremy`), or used from `externals/` in a source checkout. This needs `git` and the
+network once. FSL-MRS's simulator (denmatsim) and Vespa's spin systems are in the package.
+
+## Runtimes
+
+| Engines | Runtime | How BasisREMY finds it |
+|---|---|---|
+| FID-A, Spinach, MRSCloud, jbss | Octave with the signal package, or Docker | `octave-cli` on `PATH` first, else Docker; `BASISREMY_OCTAVE_RUNTIME=docker` turns the order |
+| spant | R with spant, or Docker | an R with BasisREMY's spant version, else Docker, else any R (spant is installed into it); `BASISREMY_SPANT_RUNTIME=local` or `docker` forces one |
+| Vespa | PyGAMMA in an environment of its own, or Docker | the environment is built with uv on first use; `BASISREMY_PYGAMMA_RUNTIME=env` or `docker` forces one |
+| FSL-MRS | Python | in the package |
+
+A local Octave counts only where it loads the signal package. Docker is the fallback: where a
+runtime is missing, BasisREMY builds its own image on first use (Octave 11.3, or R with
+spant). `BASISREMY_NO_DOCKER=1` turns Docker off.
+
+Other settings:
+
+| Variable | Effect |
+|---|---|
+| `BASISREMY_OCTAVE_WORKERS` | Octave processes that simulate metabolites in parallel (default: half the CPUs, at most 4) |
+| `BASISREMY_OCTAVE_TIMEOUT` | time limit in seconds for one Octave call in Docker (default: 7200) |
+| `BASISREMY_RSCRIPT` | the `Rscript` to use when R is not on `PATH` |
+| `BASISREMY_SEQUENCES_DIR` | where the sequence designer saves `.seq` files (default: `~/BasisREMY/sequences`) |
+| `BASISREMY_VERBOSE` | `1` for detailed Octave runtime messages |
+
+## What this machine has
+
+```bash
+basisremy --check
+```
+
+says what BasisREMY finds here (Python, the GUI, Docker, a local Octave with signal, a local R
+with spant) and starts nothing.
+
+## The GUI as an app
+
+```bash
+basisremy --install-shortcut
+```
+
+makes the GUI an app with BasisREMY's icon, for the Python it was installed in: in
+Applications on macOS, in the app menu on Linux, and in the Start menu and on the desktop on
+Windows. The installers do this as their last step. See `basisremy/shortcut.py`.
+
+## On a server
+
+Without a display, `basisremy` serves the GUI at `http://localhost:8080` for a browser
+(`--browser` does the same anywhere, `--port` picks another port). From your own machine,
+`ssh -L 8080:localhost:8080 user@server` and open that address.
+
+## Developing
+
+```bash
+git clone --recurse-submodules https://github.com/julianmer/BasisREMY.git
+cd BasisREMY
+uv sync --extra dev
+uv run basisremy
+```

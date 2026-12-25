@@ -1,0 +1,68 @@
+# GUI
+
+```bash
+basisremy
+```
+
+The GUI opens in a window of its own (pywebview), or in the browser with `--browser`. It walks
+through three steps, shown as a stepper at the top: **Data**, **Parameters** and **Simulate**.
+A finished step can be clicked to go back to it. The light or dark theme follows the system,
+and the toggle in the top-right corner changes it.
+
+![BasisREMY's workflow](https://raw.githubusercontent.com/julianmer/BasisREMY/main/basisremy/assets/imgs/basisremy_workflow_v2.png)
+
+## Data
+
+Drop a scan onto the upload area, or click it to browse. **Continue** reads the file and fills
+in the acquisition parameters; **Skip** leaves them to you. BasisREMY reads the headers
+through [MIOX](https://pypi.org/project/pymiox/) and REMY: Philips SPAR, Siemens TWIX and RDA,
+DICOM, GE P-files, Bruker method and 2dseq, and NIfTI-MRS. Unless you chose an engine, it
+picks the fastest one that runs the scan's sequence.
+
+## Parameters
+
+One layout for every engine: the **Engine** and the **Sequence**, optionally a **Sequence
+file** (a pulse file, or a whole sequence), then the timings, the acquisition values and the
+metabolites. Each value is marked by where it comes from:
+
+| Mark | Meaning |
+|---|---|
+| from the data file | read from the scan |
+| recommended / default | a design value no header holds (the echo split, for instance) or the engine's own default; hovering names the source |
+| set by you | changed by hand |
+| missing | not in the file and with no default: **Simulate basis set** stays blocked until it is filled |
+
+Every input has a **(?)** that explains it. The **Engine settings** card holds what is
+particular to an engine, its numerical settings folded under **Advanced**. An engine that
+cannot run the chosen sequence says why, and which engines can; see [Engines](engines.md).
+
+## Simulate
+
+A progress bar follows the simulation, then an interactive plot shows the spectra. **Export
+basis…** writes the basis set, by default into `~/BasisREMY/output/`, in one of:
+
+| Format | Written as |
+|---|---|
+| LCModel | one `.basis` file, or a folder of `.RAW` files |
+| jMRUI | a folder of `.txt` files |
+| FSL-MRS | a folder of `.json` files |
+| Osprey | one `.mat` file |
+| FID-A | a folder of `.mat` files |
+| INSPECTOR | one `.mat` file |
+| ProFit | one `.mat` file |
+| MARSS | a folder of `.mat` files |
+| MRSCloud | a folder of `.mat` files |
+| SpinWizard / JET | a folder of two-column text files |
+
+The [MRS Basis Set Conversion Toolbox](https://github.com/igweckay/MRS-Basis-Set-Conversion-Toolbox)
+writes the formats. A `_sidecar.json` with the parameters and their provenance goes next to
+every export.
+
+## The sequence designer
+
+The wand next to **Sequence file** opens the designer: the sequence, its timings and a pulse
+for each role (excitation, refocusing, editing), each ideal, a standard shape, or a pulse file
+in any format, or the scan's own pulse where the header stores it. The timeline shows the
+design, which is saved as a Pulseq `.seq` file into `~/BasisREMY/sequences/` and selected
+straight away. The engine chips say which engines run the design as it is, which with
+differences, and which not at all.

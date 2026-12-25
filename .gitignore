@@ -63,3 +63,6 @@ externals/win_mrs_basis/
 
 # Paper / poster material (local only)
 paper/
+
+# documentation site built by zensical (mkdocs.yml)
+site/
