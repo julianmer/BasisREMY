@@ -32,14 +32,24 @@ metabolites. Each value is marked by where it comes from:
 | set by you | changed by hand |
 | missing | not in the file and with no default: **Simulate basis set** stays blocked until it is filled |
 
+![The Parameters step for a Big GABA PRESS scan at 3 T, on FSL-MRS](images/gui/parameters.png)
+
+*The Parameters step for a Big GABA PRESS scan (TE 35 ms, 3 T): the engine BasisREMY picked,
+the values read from the file, and the echo split and linewidth it recommends.*
+
 Every input has a **(?)** that explains it. The **Engine settings** card holds what is
 particular to an engine, its numerical settings folded under **Advanced**. An engine that
 cannot run the chosen sequence says why, and which engines can; see [Engines](engines.md).
 
 ## Simulate
 
-A progress bar follows the simulation, then an interactive plot shows the spectra. **Export
-basis…** writes the basis set, by default into `~/BasisREMY/output/`, in one of:
+A progress bar follows the simulation, then an interactive plot shows the spectra.
+
+![The basis set of that scan, simulated by FSL-MRS](images/gui/simulate.png)
+
+*The basis set of that scan, simulated by FSL-MRS; each metabolite can be shown or hidden.*
+
+**Export basis…** writes the basis set, by default into `~/BasisREMY/output/`, in one of:
 
 | Format | Written as |
 |---|---|
@@ -66,3 +76,8 @@ in any format, or the scan's own pulse where the header stores it. The timeline 
 design, which is saved as a Pulseq `.seq` file into `~/BasisREMY/sequences/` and selected
 straight away. The engine chips say which engines run the design as it is, which with
 differences, and which not at all.
+
+![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](images/gui/designer.png)
+
+*PRESS at TE 35 ms with ideal excitation and BasisREMY's standard sinc refocusing pulse; the
+chips show the engines that run it.*
