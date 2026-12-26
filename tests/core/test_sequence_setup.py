@@ -89,6 +89,9 @@ def test_recommended_values(br):
     # spant's own 8 : 11 : 9 split (seq_slaser_ideal), scaled to TE
     assert (p['sLASER TE1'], p['sLASER TE2'], p['sLASER TE3']) == pytest.approx(
         (32 * 8 / 28, 32 * 11 / 28, 32 * 9 / 28), abs=1e-3)
+    br.backend.mandatory_params['TE'] = 37.5796          # a header TE: the rounded parts still add up
+    ss.apply_recommended(br.backend, 'sLASER', keep=set())
+    assert abs(p['sLASER TE1'] + p['sLASER TE2'] + p['sLASER TE3'] - 37.5796) <= 1e-6
 
     ss.apply(br, 'FSL-MRS', 'MEGA-PRESS')
     rec = ss.recommended(br.backend, 'MEGA-PRESS')

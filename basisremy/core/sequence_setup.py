@@ -394,9 +394,10 @@ def recommended(backend, sequence: str | None) -> dict:
             put('Tau 1', round(13.1 * te / 68.0, 3), f"{_SALEH}: TE1 13.1 ms at TE 68, scaled to TE")
     if te is not None:
         if spant:
-            for k, part in (('sLASER TE1', 8), ('sLASER TE2', 11), ('sLASER TE3', 9)):
-                put(k, round(te * part / 28, 3), "spant's seq_slaser_ideal: 8 : 11 : 9 ms, "
-                                                 "scaled to TE")
+            te1, te2 = round(te * 8 / 28, 3), round(te * 11 / 28, 3)
+            for k, v in (('sLASER TE1', te1), ('sLASER TE2', te2),
+                         ('sLASER TE3', round(te - te1 - te2, 6))):     # the three add up to TE
+                put(k, v, "spant's seq_slaser_ideal: 8 : 11 : 9 ms, scaled to TE")
         else:
             for k, frac in (('sLASER TE1', 0.25), ('sLASER TE2', 0.5), ('sLASER TE3', 0.25)):
                 put(k, te * frac, "Symmetric spacing (TE/4, TE/2, TE/4): the scan's own is not "
