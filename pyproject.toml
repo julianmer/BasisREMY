@@ -82,7 +82,6 @@ basisremy = [
     "assets/imgs/basisremy_mouse_all_colors/png/basisremy_mouse_light_gray.png",
     # App icon (window, Dock/taskbar and the --install-shortcut launcher).
     "assets/imgs/basisremy_icon.png",
-    "assets/*.md",
     # First-party Octave adapter scripts (run inside Octave/Docker at runtime).
     "adapters/backends/*.patch",
     "adapters/backends/spinach_shims/*.m",

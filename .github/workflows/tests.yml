@@ -54,11 +54,11 @@ jobs:
 
       # Spinach is fetched on first use (sparse clone of a pinned commit, see
       # core/externals.py); keep it between runs so the live tests do not
-      # download it every time.
+      # download it every time. The key follows the pins and the Octave patch.
       - uses: actions/cache@v4
         with:
           path: externals/spinach
-          key: spinach-998fbc02777f4f7785757494b43dbb42a0954274-${{ hashFiles('basisremy/adapters/backends/spinach_octave.patch') }}
+          key: spinach-${{ hashFiles('basisremy/core/externals.py', 'basisremy/adapters/backends/spinach_octave.patch') }}
 
       - uses: astral-sh/setup-uv@v5
         with:
