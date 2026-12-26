@@ -175,6 +175,8 @@ class SpinachBackend(_SpinachRuntime):
             return None
         if 'mega' in p or 'hermes' in p or 'herc' in p:
             return None      # an edited scan is not the plain sequence of its localisation
+        if 'special' in p:                  # SPECIAL: a spin echo at TE after the add/subtract
+            return 'Spin Echo'              # (before 'semi': semi-adiabatic SPECIAL)
         if 'slaser' in p or 'semi' in p:
             return None      # semi-LASER is not LASER (four refocusing pulses, not six)
         if re.search(r'(?<!sup)press', p) or 'svs_se' in p:   # svs_se: Siemens product PRESS
@@ -183,8 +185,6 @@ class SpinachBackend(_SpinachRuntime):
             return 'STEAM'
         if 'laser' in p:
             return 'LASER'
-        if 'special' in p:                  # SPECIAL: a spin echo at TE after the add/subtract
-            return 'Spin Echo'
         if 'spin' in p or re.search(r'(^|[^a-z])se([^a-z]|$)', p):
             return 'Spin Echo'
         return None

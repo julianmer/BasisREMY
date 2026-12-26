@@ -158,7 +158,7 @@ class SpantBackend(Backend):
             return 'MEGA-PRESS'
         if 'steam' in s:
             return 'STEAM'
-        if 'slaser' in s or 'semi' in s:
+        if ('slaser' in s or 'semi' in s) and 'special' not in s:   # not semi-adiabatic SPECIAL
             return 'sLASER'
         if 'laser' in s:
             return None          # no full LASER in spant; 'laser' contains 'se'

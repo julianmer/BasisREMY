@@ -78,6 +78,7 @@ class TestSchema:
         ('Bruker:CSI (Pulse-acquire)', 'Pulse-acquire'), ('fid_13C', None),
         ('MEGA-sLASER', None), ('eja_svs_mslaser (MEGA-sLASER)', None), ('mega_special', None),
         ('mega_steam', None), ('STEAM_unsuppressed', 'STEAM'), ('unsuppressed_water_ref', None),
+        ('IR_Semi_adi_SPECIAL_trigger', None),                       # semi-adiabatic SPECIAL
     ])
     def test_map_sequence_in(self, backend, protocol, expected):
         assert backend.map_sequence_in(protocol) == expected

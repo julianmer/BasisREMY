@@ -113,6 +113,7 @@ class TestSpinachSchema:
         assert b.parseProtocol('steam_te20') == 'STEAM'
         assert b.parseProtocol('LASER_TE72') == 'LASER'
         assert b.parseProtocol('sLASER') is None           # semi-LASER is not LASER
+        assert b.parseProtocol('IR_Semi_adi_SPECIAL_trigger') == 'Spin Echo'   # semi-adiabatic SPECIAL
         assert b.parseProtocol('') is None
         assert b.map_sequence_in('MEGA-PRESS') is None     # an edited scan is not plain PRESS
         assert b.parseProtocol('SV_STEAM_unsuppressed') == 'STEAM'   # 'suppressed' is not PRESS
