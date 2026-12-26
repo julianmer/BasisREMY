@@ -5,10 +5,11 @@
 # Purpose: What can BasisREMY be used for? For every local test dataset and every simulation       #
 #          entry (engine x pulse model) measure three levels: the file reads, the fields that      #
 #          entry marks mandatory are all filled from the header ("complete"), and one metabolite   #
-#          simulates - with no typing ("auto") or after the blanks were filled with the            #
-#          completion rules below ("completed"); a blank no rule fills (a vendor pulse file) is    #
-#          "needs-input" and is not simulated. Rows go to a CSV that the poster table and the      #
-#          per-field panel are rendered from.                                                      #
+#          simulates - with no typing ("auto"), with only values the GUI fills in itself as        #
+#          recommended (sequence_setup.recommended, "recommended"), or after the other blanks      #
+#          were filled with the completion rules below ("completed"); a blank no rule fills (a     #
+#          vendor pulse file) is "needs-input" and is not simulated. Rows go to a CSV that the     #
+#          poster table and the per-field panel are rendered from.                                 #
 #                                                                                                  #
 #          python -m tests.validation.capability [--no-sim] [--engines FID-A,spant] [--out x.csv]  #
 #          --all-data adds every other scan under example_data (BigGABA, spec2nii tests, ...),     #
@@ -33,6 +34,7 @@ import numpy as np
 
 from basisremy.core.basisremy import BasisREMY
 from basisremy.core.metabolite_identity import translate_metabolites
+from basisremy.core import sequence_setup
 
 ROOT = 'example_data/BasisREMY_testDatasets'      # Julian's test datasets (Datasets_BasisREMY_Oct2026.xlsx)
 OLD_ROOT = 'example_data/REMY_tests'              # the earlier set: only what ROOT lacks (NIfTI-MRS, Dataset_99)
@@ -327,7 +329,7 @@ def evaluate(ds, entry, simulate=True):
            'mrsi': 'MRSI' if is_mrsi(ds) else 'SVS',
            'engine': label, 'pulse_model': model, 'backend': backend, 'read': False,
            'sequence': '', 'protocol': '', 'supported': False, 'shown': '', 'blanks': '', 'filled': '',
-           'level': '', 'error': '', 'seconds': 0.0}
+           'recommended': '', 'level': '', 'error': '', 'seconds': 0.0}
     t0 = time.time()
     try:
         br = BasisREMY(backend)                     # fresh instance: no carry-over
@@ -370,9 +372,12 @@ def evaluate(ds, entry, simulate=True):
     if not simulate:
         row.update(level='complete' if not blanks else 'blank', seconds=time.time() - t0)
         return row
+    rec = sequence_setup.recommended(b, row['sequence'])    # what the GUI pre-fills itself
+    by_gui = [k for k in blanks if k in rec and _blank(params.get(k))]
+    params.update({k: rec[k][0] for k in by_gui})
     params, filled = complete(params, blanks, row['sequence'], ds['vendor'])
-    row['filled'] = ';'.join(filled)
-    left = [k for k in blanks if k not in filled]
+    row['filled'], row['recommended'] = ';'.join(filled), ';'.join(by_gui)
+    left = [k for k in blanks if k not in filled and k not in by_gui]
     if design and (left or not seq_params):         # the wand: the recommended design as a .seq
         try:
             params, filled, left, shown, blanks = _apply_design(br, design, params, m, row['sequence'],
@@ -383,7 +388,8 @@ def evaluate(ds, entry, simulate=True):
         b = br.backend
         if not seq_params:                          # the sheet before was another sequence's
             row['shown'], row['blanks'] = ';'.join(shown), ';'.join(blanks)
-        row['filled'] = ';'.join(filled)
+        row['filled'], row['recommended'] = ';'.join(filled), ''   # the design path completes anew
+        by_gui = []
     if left:                                        # the GUI blocks Simulate here too
         row.update(level='needs-input', error=f"no fill for {';'.join(left)}", seconds=time.time() - t0)
         return row
@@ -394,7 +400,7 @@ def evaluate(ds, entry, simulate=True):
         out = b.run_simulation(params)
         ok = bool(out) and all(                     # an all-zero or NaN FID is no basis function
             len(v) > 0 and np.isfinite(v).all() and np.abs(v).max() > 0 for v in out.values())
-        row['level'] = ('auto' if not filled else 'completed') if ok else 'failed'
+        row['level'] = ('completed' if filled else 'recommended' if by_gui else 'auto') if ok else 'failed'
         if not ok:                                  # MRSCloud records per-metabolite failures
             fails = getattr(b, 'last_failures', None) or {}
             row['error'] = '; '.join(f'{k}: {v}' for k, v in fails.items())[:160] or 'empty result'
@@ -428,7 +434,8 @@ def _apply_design(br, kind, params, header, sequence, vendor, filled):
 
 
 FIELDS = ['dataset', 'format', 'vendor', 'mrsi', 'engine', 'pulse_model', 'backend', 'read', 'sequence',
-          'protocol', 'supported', 'shown', 'blanks', 'filled', 'level', 'error', 'seconds']
+          'protocol', 'supported', 'shown', 'blanks', 'filled', 'recommended', 'level', 'error',
+          'seconds']
 
 
 def main(argv=None):
@@ -478,7 +485,8 @@ def main(argv=None):
                 w.writerow(row); f.flush()
                 print(f"{row['dataset'][:34]:34s} {row['engine']:8s} {row['pulse_model']:5s} "
                       f"{row['sequence']:11s} {row['level']:11s} blanks=[{row['blanks']}] "
-                      f"filled=[{row['filled']}] {row['error'][:60]} ({row['seconds']:.0f} s)", flush=True)
+                      f"filled=[{row['filled']}] rec=[{row['recommended']}] {row['error'][:60]} "
+                      f"({row['seconds']:.0f} s)", flush=True)
 
 
 if __name__ == '__main__':
