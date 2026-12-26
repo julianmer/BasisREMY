@@ -21,12 +21,22 @@ import itertools
 import numpy as np
 import os
 import scipy.io
+import sys
 import time
 
 # One counter per process, not per instance: every backend has its own DockerOctave, and two
 # of them in one process (two engines from two threads) wrote the same run_<pid>_0.m.
 _CALLS = itertools.count()
 _KILL_AT_EXIT: set = set()      # (container, script prefix) pairs with an exit hook
+
+
+def _host_user():
+    """'uid:gid' of this user on Linux, where a container running as root leaves root-owned files
+    in the bind-mounted runtime folder that a local Octave cannot overwrite later (Docker Desktop
+    on macOS and Windows hands them to the user already); None elsewhere."""
+    if sys.platform.startswith('linux') and hasattr(os, 'getuid'):
+        return f"{os.getuid()}:{os.getgid()}"
+    return None
 
 
 #**************************************************************************************************#
@@ -163,6 +173,8 @@ class DockerOctave:
             volumes[str(ADAPTERS_DIR)] = {'bind': '/workspace/adapters', 'mode': 'ro'}
             self.ADAPTERS_MOUNT = 'adapters'
 
+        user = _host_user()
+
         # Check if the container exists
         try:
             self.container = self.client.containers.get(container_name)
@@ -186,7 +198,9 @@ class DockerOctave:
             # Octave — recreate it on the current image as well
             current_image = self.client.images.get('basisremy-octave:latest').id
             image_ok = self.container.image.id == current_image
-            if not (mounts_ok and image_ok):
+            # one created as root by an older BasisREMY: recreate it as this user (Linux)
+            user_ok = (self.container.attrs.get('Config', {}).get('User') or None) == user
+            if not (mounts_ok and image_ok and user_ok):
                 print(
                     f"Recreating Docker container '{container_name}' to refresh "
                     + ("the Octave image..." if mounts_ok
@@ -211,15 +225,28 @@ class DockerOctave:
             except Exception:
                 pass
             print(f"Creating new Docker container '{container_name}' with Octave...")
+            if user:
+                # hand back what containers of older BasisREMY versions, which ran as root,
+                # wrote into the runtime folder
+                try:
+                    self.client.containers.run(
+                        'basisremy-octave:latest',
+                        ['find', '/workspace', '-user', '0', '-exec', 'chown', user, '{}', '+'],
+                        volumes={self.project_root: {'bind': '/workspace', 'mode': 'rw'}},
+                        user='0', remove=True)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"  (files of older root containers left as they are: {exc})")
             # Mount the project directory (plus the bundled adapters) into the
             # container; working dir is /workspace so relative paths resolve.
+            # On Linux it runs as this user, so what Octave writes stays the user's.
             self.container = self.client.containers.run(
                 'basisremy-octave:latest',
                 name=container_name,
                 command='tail -f /dev/null',
                 volumes=volumes,
                 working_dir='/workspace',
-                detach=True
+                detach=True,
+                **({'user': user, 'environment': {'HOME': '/tmp'}} if user else {})
             )
             print(f"✓ Docker container '{container_name}' created successfully")
 

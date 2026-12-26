@@ -4,6 +4,7 @@ Tests for core.octave_manager module
 
 import pytest
 import os
+import sys
 from basisremy.core.octave_manager import OctaveManager
 
 
@@ -170,3 +171,29 @@ def test_local_octave_counts_only_with_signal(monkeypatch):
     monkeypatch.setattr(om.subprocess, 'run', run)
     assert om.OctaveManager()._probe_local_octave() is False
     assert 'pkg load signal' in seen['cmd'][-1]
+
+
+@pytest.mark.requires_docker
+@pytest.mark.docker
+@pytest.mark.skipif(not sys.platform.startswith('linux'), reason="root-owned files are Linux's")
+def test_docker_octave_writes_as_the_user(tmp_path, monkeypatch):
+    """On Linux the Octave container ran as root: what it wrote into the runtime folder (jbss's
+    my_mets) was root's, and a local Octave could not overwrite it later. It runs as the user
+    now, and files an older root container left are handed back when the container is made."""
+    import docker
+    from basisremy.docker.docker_octave import DockerOctave
+    client = docker.from_env()
+    client.containers.run('basisremy-octave:latest', ['touch', '/workspace/old.txt'],
+                          volumes={str(tmp_path): {'bind': '/workspace', 'mode': 'rw'}},
+                          user='0', remove=True)
+    assert (tmp_path / 'old.txt').stat().st_uid == 0
+    monkeypatch.chdir(tmp_path)
+    octave = DockerOctave()
+    try:
+        octave.container.exec_run(
+            ['octave-cli', '--eval', "fid = fopen('new.txt', 'w'); fclose(fid);"],
+            workdir='/workspace')
+        assert (tmp_path / 'new.txt').stat().st_uid == os.getuid()
+        assert (tmp_path / 'old.txt').stat().st_uid == os.getuid()
+    finally:
+        octave.stop_container()
