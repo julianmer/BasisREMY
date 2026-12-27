@@ -213,7 +213,14 @@ class BasisREMY:
             {k: v for k, v in opt.items() if v is not None})
         self.from_file[self.backend.name] = given
         self._cover_slab()
+        self._set_nucleus()
         self._last_mrsinmrs = MRSinMRS
+
+    def _set_nucleus(self):
+        """An engine with molecules of several nuclei (spant) lists those of the sheet's nucleus."""
+        b = self.backend
+        if hasattr(b, 'set_nucleus'):
+            b.set_nucleus({**b.optional_params, **b.mandatory_params}.get('Nucleus'))
 
     def _cover_slab(self, keep=()):
         """Set the simulated extent for the slab where it still is the engine's default, as the
@@ -274,10 +281,13 @@ class BasisREMY:
         self.backend.optional_params.update({k: v for k, v in opt.items()
                                              if v is not None})
         self.backend.optional_params.update(optionalParams)
+        self._set_nucleus()
+        if 'Metabolites' in userParams:
+            self.backend.mandatory_params['Metabolites'] = userParams['Metabolites']
 
         # run fidA simulation (mandatory params win on key clashes)
         sim_params = {**self.backend.optional_params, **self.backend.mandatory_params}
-        self.backend.require_proton(sim_params)
+        self.backend.require_nucleus(sim_params)
         self.backend.require_one_field(sim_params)
         basis = self.backend.run_simulation(sim_params)
 

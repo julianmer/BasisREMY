@@ -2,7 +2,7 @@
 
 import pytest
 
-from basisremy.core.field import reconcile_field, gamma_mhz_per_t
+from basisremy.core.field import centre_ppm, gamma_mhz_per_t, nucleus_of, reconcile_field
 
 
 def test_frequency_wins_over_rounded_b0():
@@ -25,3 +25,9 @@ def test_nucleus_changes_gamma():
 @pytest.mark.parametrize('bad', [{}, {'Center Freq': ''}, {'B0': 'missing input'}])
 def test_blank_stays_blank(bad):
     assert reconcile_field(bad) == {}
+
+
+def test_nucleus_label_and_centre():
+    assert nucleus_of({}) == '1H' and nucleus_of({'Nucleus': ''}) == '1H'
+    assert nucleus_of({'Nucleus': ' 31p '}) == '31P' and nucleus_of({'Nucleus': '23NA'}) == '23Na'
+    assert centre_ppm('1H') == 4.65 and centre_ppm('31P') == 0.0

@@ -273,7 +273,7 @@ ENTRIES = [
                                                   'HERMES': {'Sequence': 'HERMES', 'Localization': 'PRESS'}}),
     ('Vespa',    'ideal', 'Vespa',               {'PRESS': {'Sequence': 'PRESS'}, 'STEAM': {'Sequence': 'STEAM'}, 'Spin Echo': {'Sequence': 'Spin Echo'}}),
     ('Vespa',    'real',  'Vespa',               {'PRESS': {'Sequence': 'PRESS shaped'}}),
-    ('spant',    'ideal', 'Spant',               {'PRESS': {'Sequence': 'PRESS'}, 'STEAM': {'Sequence': 'STEAM'}, 'sLASER': {'Sequence': 'sLASER'}, 'MEGA-PRESS': {'Sequence': 'MEGA-PRESS'}, 'Spin Echo': {'Sequence': 'Spin Echo'}}),
+    ('spant',    'ideal', 'Spant',               {'PRESS': {'Sequence': 'PRESS'}, 'STEAM': {'Sequence': 'STEAM'}, 'sLASER': {'Sequence': 'sLASER'}, 'MEGA-PRESS': {'Sequence': 'MEGA-PRESS'}, 'Spin Echo': {'Sequence': 'Spin Echo'}, 'Pulse-acquire': {'Sequence': 'Pulse-acquire'}}),
     ('spant',    'real',  'Spant',               {'PRESS': {'Sequence': 'PRESS shaped'}}),
     ('Spinach',  'ideal', 'Spinach',             {'PRESS': {'Sequence': 'PRESS'}, 'STEAM': {'Sequence': 'STEAM'}, 'LASER': {'Sequence': 'LASER'}, 'SPECIAL': {'Sequence': 'Spin Echo'}, 'Spin Echo': {'Sequence': 'Spin Echo'}}),
     ('Spinach',  'real',  'SpinachPressShaped',  {'PRESS': {}}),
@@ -347,7 +347,8 @@ def evaluate(ds, entry, simulate=True):
         row.update(level='unsupported', seconds=time.time() - t0)
         return row
     nucleus = str(m.get('Nucleus') or '1H')
-    if nucleus != '1H':                             # the engines' spin systems are 1H
+    if nucleus not in b.nuclei or (nucleus != '1H' and row['sequence'] not in getattr(
+            b, '_X_SEQUENCES', ())):                # spin systems of that nucleus (spant: 31P)
         row.update(level='unsupported', error=f'nucleus {nucleus}', seconds=time.time() - t0)
         return row
     if backend == 'MRSCloud' and 'bruker' in str(m.get('Manufacturer')).lower():

@@ -272,12 +272,19 @@ def test_reading_a_header_keeps_the_metabolite_selection():
     br._last_mrsinmrs = None
 
 
-def test_only_proton_scans_are_simulated():
-    from basisremy.backends.base import Backend
-    Backend.require_proton({'Nucleus': '1H'})
-    Backend.require_proton({'Nucleus': None})
-    with pytest.raises(ValueError, match='31P'):
-        Backend.require_proton({'Nucleus': '31P'})
+def test_only_nuclei_with_spin_systems_are_simulated():
+    from basisremy.backends.fida_backends import FidaIdeal
+    from basisremy.backends.spant_backend import SpantBackend
+    fida, spant = FidaIdeal(), SpantBackend()
+    for b in (fida, spant):
+        b.require_nucleus({'Nucleus': '1H'})
+        b.require_nucleus({'Nucleus': None})
+    with pytest.raises(ValueError, match='31P; FID-A simulates 1H only. spant simulates 31P'):
+        fida.require_nucleus({'Nucleus': '31P'})
+    spant.require_nucleus({'Nucleus': '31P'})
+    spant.require_nucleus({'Nucleus': '31p'})
+    with pytest.raises(ValueError, match='13C; Spant simulates 1H and 31P only'):
+        spant.require_nucleus({'Nucleus': '13C'})
 
 
 def test_bfield_and_center_freq_must_name_one_field():
@@ -288,6 +295,26 @@ def test_bfield_and_center_freq_must_name_one_field():
     Backend.require_one_field({'Bfield': 3.0, 'Center Freq': 4.65})           # a ppm centre
     with pytest.raises(ValueError, match='disagree'):
         Backend.require_one_field({'Bfield': 7.0, 'Center Freq': 127.7})
+    Backend.require_one_field({'Bfield': 7.0, 'Center Freq': 120.645, 'Nucleus': '31P'})
+    with pytest.raises(ValueError, match='disagree'):
+        Backend.require_one_field({'Bfield': 7.0, 'Center Freq': 298.0, 'Nucleus': '31P'})
+
+
+def test_spant_lists_the_molecules_of_the_scans_nucleus():
+    """A 31P scan gives spant's 31P library (all on); a 1H scan after it the 1H one again."""
+    from basisremy.backends.spant_backend import SpantBackend
+    br = BasisREMY('Spant')
+    hdr = {'TE': 35, 'B0': 7.0, 'NumberOfDatapoints': 2048, 'SpectralWidth': 5000,
+           'Protocol': 'fid'}
+    br.apply_remy({**hdr, 'Nucleus': '31P'})
+    b = br.backend
+    assert set(b.metabs) == set(SpantBackend._METABS_31P)
+    assert b.mandatory_params['Metabolites'] == list(SpantBackend._METABS_31P)
+    assert b.mandatory_params['Center Freq'] == pytest.approx(7.0 * 17.235)
+    br.apply_remy(hdr)
+    assert set(b.metabs) == set(SpantBackend._METABS_DEFAULT)
+    assert 'naa' in b.mandatory_params['Metabolites']
+    br._last_mrsinmrs = None
 
 
 def test_press_split_adds_up_to_te():

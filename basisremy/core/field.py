@@ -25,6 +25,24 @@ def gamma_mhz_per_t(nucleus):
                                GAMMA_MHZ_PER_T['1H'])
 
 
+# The ppm at 0 Hz of a nucleus' rotating frame, as FSL-MRS (PPM_SHIFT) and NIfTI-MRS have it:
+# water for 1H, the reference compound itself (PCr for 31P) for 13C and 31P
+CENTRE_PPM = {'1H': 4.65, '2H': 4.8, '13C': 0.0, '31P': 0.0}
+
+
+def nucleus_of(params):
+    """The sheet's nucleus as its label ('1H' when blank; '31p' is '31P')."""
+    n = str(params.get('Nucleus') or '').strip()
+    if not n:
+        return '1H'
+    return next((k for k in GAMMA_MHZ_PER_T if k.upper() == n.upper()), n)
+
+
+def centre_ppm(nucleus):
+    """The ppm at 0 Hz for a nucleus label (1H: 4.65)."""
+    return CENTRE_PPM.get(nucleus, CENTRE_PPM['1H'])
+
+
 def _number(value):
     try:
         v = float(value)

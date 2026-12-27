@@ -37,6 +37,9 @@ def _spant_runtime():
 
 _BASE = {'Samples': 2048, 'Bandwidth': 2000, 'Bfield': 3.0, 'TE': 35,
          'Linewidth': 1.0, 'Metabolites': ['naa']}
+# a 31P scan at 7 T (spant's 31P shifts span -16.2 .. 6.8 ppm = 2.8 kHz)
+_P31 = {'Samples': 4096, 'Bandwidth': 5000, 'Bfield': 7.0, 'TE': 10, 'Nucleus': '31P',
+        'Linewidth': 'per molecule', 'Metabolites': ['pcr_31p']}
 
 
 # ============================================================ schema
@@ -259,6 +262,46 @@ class TestJob:
         with pytest.raises(ValueError, match='Sequence'):
             backend._build_job({**_BASE, 'Sequence': 'HERMES'}, 'naa')
 
+    def test_1h_job_names_no_nucleus(self, backend):
+        job = backend._build_job({**_BASE, 'Sequence': 'PRESS'}, 'naa')
+        assert 'nuc' not in job and job['ref_ppm'] == 4.65
+        assert job['ft_hz'] == pytest.approx(42.577e6 * 3.0)
+
+    @pytest.mark.parametrize("seq", ['Pulse-acquire', 'Spin Echo'])
+    def test_31p_job(self, backend, seq):
+        """31P: spant's nuc, 0 Hz at PCr (0 ppm), the 31P frequency from the field."""
+        job = backend._build_job({**_P31, 'Sequence': seq}, 'pcr_31p')
+        assert job['nuc'] == '31P' and job['ref_ppm'] == 0.0
+        assert job['ft_hz'] == pytest.approx(17.235e6 * 7.0)
+        assert ('te_s' in job) == (seq == 'Spin Echo')
+
+    @pytest.mark.parametrize("seq", ['PRESS', 'STEAM', 'sLASER', 'MEGA-PRESS', 'PRESS shaped'])
+    def test_31p_only_with_spants_nucleus_sequences(self, backend, seq):
+        with pytest.raises(ValueError, match='31P runs with Pulse-acquire or Spin Echo only'):
+            backend._build_job({**_P31, 'Sequence': seq}, 'pcr_31p')
+
+    def test_molecules_must_be_of_the_scans_nucleus(self, backend):
+        with pytest.raises(ValueError, match='naa is not a 31P molecule'):
+            backend._build_job({**_P31, 'Sequence': 'Pulse-acquire'}, 'naa')
+        with pytest.raises(ValueError, match='pcr_31p is not a 1H molecule'):
+            backend._build_job({**_BASE, 'Sequence': 'Pulse-acquire'}, 'pcr_31p')
+
+    def test_other_nuclei_raise(self, backend):
+        with pytest.raises(ValueError, match='13C'):
+            backend._build_job({**_P31, 'Nucleus': '13C', 'Sequence': 'Pulse-acquire'}, 'pcr_31p')
+
+    def test_set_nucleus_swaps_the_library(self, backend):
+        assert backend.dropdown['Nucleus'] == ['1H', '31P']
+        backend.set_nucleus('31P')
+        assert set(backend.metabs) == set(SpantBackend._METABS_31P)
+        assert backend.mandatory_params['Metabolites'] == list(SpantBackend._METABS_31P)
+        backend.metabs['gpe_31p'] = False          # a user's choice stays while the nucleus does
+        backend.set_nucleus('31p')
+        assert backend.metabs['gpe_31p'] is False
+        backend.set_nucleus(None)
+        assert set(backend.metabs) == set(SpantBackend._METABS_DEFAULT)
+        assert 'naa' in backend.mandatory_params['Metabolites']
+
 
 # ============================================================ runtime discovery
 class TestManager:
@@ -451,3 +494,60 @@ class TestSpantLive:
         result = b.run_simulation({**_BASE, 'Sequence': seq, **extra})
         assert 'naa' in result and np.max(np.abs(result['naa'])) > 0
         assert abs(self._peak_ppm(result['naa'], 2000, 3.0) - 2.01) < 0.05
+
+    # ---- 31P (spant's 31P library, seq_pulse_acquire / seq_spin_echo_ideal with nuc)
+    @staticmethod
+    def _peak_ppm_31p(fid, bw=5000, bfield=7.0):
+        spec = np.abs(np.fft.fftshift(np.fft.fft(fid)))
+        ppm = np.linspace(-bw / 2, bw / 2, fid.size) / (17.235 * bfield)     # 0 Hz at PCr
+        return ppm[np.argmax(spec)]
+
+    def test_31p_pulse_acquire_lines_at_spants_shifts(self):
+        b = SpantBackend()
+        out = b.run_simulation({**_P31, 'Sequence': 'Pulse-acquire',
+                                'Metabolites': ['pcr_31p', 'pi_31p', 'gpc_31p', 'pch_31p']})
+        assert not b.last_failures
+        for m, ppm in (('pcr_31p', 0.0), ('pi_31p', 4.84), ('gpc_31p', 2.94), ('pch_31p', 6.23)):
+            assert abs(self._peak_ppm_31p(out[m]) - ppm) < 0.02, m
+
+    def test_31p_spin_echo_atp(self):
+        """ATP's three groups (gamma -2.53, alpha -7.56, beta -16.18 ppm), J-coupled."""
+        b = SpantBackend()
+        fid = b.run_simulation({**_P31, 'Sequence': 'Spin Echo',
+                                'Metabolites': ['atp_31p']})['atp_31p']
+        spec = np.abs(np.fft.fftshift(np.fft.fft(fid)))
+        ppm = np.linspace(-2500, 2500, fid.size) / (17.235 * 7.0)
+        for shift in (-2.53, -7.56, -16.18):
+            near = np.abs(ppm - shift) < 0.3
+            assert spec[near].max() > 0.2 * spec.max(), shift
+
+    @pytest.mark.parametrize("seq,call", [
+        ('Pulse-acquire', 'seq_pulse_acquire'),
+        ('Spin Echo', 'seq_spin_echo_ideal, TE = 0.01'),
+    ])
+    def test_31p_matches_spant_alone(self, tmp_path, seq, call):
+        """BasisREMY's 31P basis is spant's own: sim_basis called by hand as spant documents it
+        (nuc = "31P", 0 Hz at 0 ppm), conjugated as every spant signal is (_fid)."""
+        import subprocess
+        ft = 17.235e6 * 7.0
+        out = '/data/out.csv' if _RUNTIME == 'docker' else str(tmp_path / 'out.csv')
+        (tmp_path / 'alone.R').write_text(
+            'suppressPackageStartupMessages(library(spant))\n'
+            f'acq <- def_acq_paras(ft = {ft!r}, fs = 5000, N = 4096, ref = 0, nuc = "31P")\n'
+            f'b <- sim_basis(list(get_mol_paras("pi_31p")), {call.split(",")[0]}, acq, '
+            f'nuc = "31P"{"," + call.split(",", 1)[1] if "," in call else ""})\n'
+            'm <- basis2mrs_data(b); if (is_fd(m)) m <- fd2td(m)\n'
+            f'd <- as.vector(m$data); write.csv(data.frame(re = Re(d), im = Im(d)), "{out}")\n')
+        if _RUNTIME == 'docker':
+            cmd = ['docker', 'run', '--rm', '-v', f'{tmp_path}:/data', spant_manager._DOCKER_IMAGE,
+                   'Rscript', '/data/alone.R']
+        else:
+            cmd = [spant_manager.find_rscript(), str(tmp_path / 'alone.R')]
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        assert proc.returncode == 0, proc.stderr[-800:]
+        ref = np.loadtxt(tmp_path / 'out.csv', delimiter=',', skiprows=1, usecols=(1, 2))
+        alone = ref[:, 0] + 1j * ref[:, 1]
+        ours = SpantBackend().run_simulation({**_P31, 'Sequence': seq,
+                                              'Metabolites': ['pi_31p']})['pi_31p']
+        assert np.max(np.abs(alone)) > 0
+        assert np.max(np.abs(np.conj(alone) - ours)) < 1e-9 * np.max(np.abs(alone))

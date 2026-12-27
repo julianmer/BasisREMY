@@ -34,6 +34,7 @@ import numpy as np
 from nicegui import app, background_tasks, run, ui
 
 # own
+from basisremy.core.field import centre_ppm, gamma_mhz_per_t, nucleus_of
 from basisremy.core.parameter_registry import get as registry_get, metabolite_full_name
 from basisremy.gui.local_file_picker import LocalFilePicker
 from basisremy.gui.ui_state import get_state, set_state
@@ -891,6 +892,8 @@ class BasisREMYApp:
         elif key in backend.optional_params:
             backend.optional_params[key] = value
         self._user_set.add(key)
+        if key == "Nucleus" and hasattr(backend, "set_nucleus"):
+            backend.set_nucleus(value)      # spant: the molecules of that nucleus
         if key in getattr(backend, "schema_affecting_keys", set()):
             self._rebuild_soon()
             return
@@ -1062,7 +1065,7 @@ class BasisREMYApp:
         backend = self.BasisREMY.backend
         try:
             sheet = {**backend.optional_params, **backend.mandatory_params}
-            backend.require_proton(sheet)
+            backend.require_nucleus(sheet)
             backend.require_one_field(sheet)
         except ValueError as exc:
             ui.notify(str(exc), type="negative")
@@ -1312,6 +1315,8 @@ class BasisREMYApp:
         self.ax.tick_params(colors=axis_col)
 
         mp = self._sim_params
+        nucleus = nucleus_of(mp)
+        gamma, centre = gamma_mhz_per_t(nucleus) * 1e6, centre_ppm(nucleus)
         cf_raw = mp.get("Center Freq")
         if cf_raw in (None, "", "missing input"):
             b0_raw = mp.get("Bfield")
@@ -1319,16 +1324,16 @@ class BasisREMYApp:
                 b0 = float(b0_raw)
             except (TypeError, ValueError):
                 b0 = 3.0
-            cf = 42.577e6 * b0
+            cf = gamma * b0
         else:
             cf = float(cf_raw)
             if cf < 20:
                 # ppm rotating-frame centre (FID-A shaped backends), not a
                 # Larmor frequency — derive the Larmor frequency from B0
                 try:
-                    cf = 42.577e6 * float(mp.get("Bfield") or 3.0)
+                    cf = gamma * float(mp.get("Bfield") or 3.0)
                 except (TypeError, ValueError):
-                    cf = 42.577e6 * 3.0
+                    cf = gamma * 3.0
             elif cf < 1000:
                 cf *= 1e6  # MHz → Hz
         bw = float(mp["Bandwidth"])
@@ -1349,13 +1354,13 @@ class BasisREMYApp:
                 try:
                     ydata = np.real(np.fft.fftshift(np.fft.fft(data)))
                     npts = data.size
-                    ppm_axis = np.linspace(-bw / 2, bw / 2, npts) / cf * 1e6 + 4.65
+                    ppm_axis = np.linspace(-bw / 2, bw / 2, npts) / cf * 1e6 + centre
                     self.ax.plot(ppm_axis, ydata, color=self.metab_colors[metab])
                 except Exception as e:  # noqa: BLE001
                     print(f"Warning: Could not plot {metab}: {e}")
                     continue
 
-        self.ax.set_xlim(10, 0)
+        self.ax.set_xlim(*((10, 0) if nucleus == "1H" else (10, -20)))  # 31P: ATP to -16 ppm
         try:
             self.ax.figure.tight_layout(pad=0.4)
         except Exception:  # noqa: BLE001

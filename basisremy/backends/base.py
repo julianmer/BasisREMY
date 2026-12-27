@@ -293,14 +293,19 @@ class Backend:
         # a backend-specific sequence name if needed
         raise NotImplementedError("This method should be overridden by subclasses.")
 
-    @staticmethod
-    def require_proton(params):
-        """Raise for a nucleus other than 1H: the engines' spin systems are 1H, so any
-        other scan would come back as a proton basis set at the wrong frequency."""
-        nucleus = str(params.get('Nucleus') or '1H').strip().upper()
-        if nucleus != '1H':
-            raise ValueError(
-                f"The scan's nucleus is {nucleus}; only 1H basis sets are simulated so far.")
+    # the nuclei whose spin systems the engine ships; spant adds 31P
+    nuclei = ('1H',)
+
+    def require_nucleus(self, params):
+        """Raise for a nucleus the engine has no spin systems for: the scan would come back as
+        a basis set of another nucleus at the wrong frequency."""
+        from basisremy.core.field import nucleus_of
+        nucleus = nucleus_of(params)
+        if nucleus not in self.nuclei:
+            engine = getattr(self, 'category', None) or self.name
+            hint = '' if nucleus != '31P' else ' spant simulates 31P (Pulse-acquire and Spin Echo).'
+            raise ValueError(f"The scan's nucleus is {nucleus}; {engine} simulates "
+                             f"{' and '.join(self.nuclei)} only.{hint}")
 
     @staticmethod
     def press_split(te, tau1, tau2, who='PRESS'):
@@ -336,9 +341,11 @@ class Backend:
         cf = cf / 1e6 if cf > 1000 else cf           # Hz -> MHz
         if cf < 20 or b0 <= 0:                       # a ppm centre (FID-A shaped), not a frequency
             return
-        if abs(cf - 42.577 * b0) > 0.005 * cf:
+        from basisremy.core.field import gamma_mhz_per_t, nucleus_of
+        gamma = gamma_mhz_per_t(nucleus_of(params))
+        if abs(cf - gamma * b0) > 0.005 * cf:
             raise ValueError(
-                f"Bfield ({b0:g} T = {42.577 * b0:.2f} MHz) and Center Freq ({cf:g} MHz) "
+                f"Bfield ({b0:g} T = {gamma * b0:.2f} MHz) and Center Freq ({cf:g} MHz) "
                 f"disagree: set both to the same field.")
 
     def run_simulation(self, params, progress_callback=None, stop_event=None):

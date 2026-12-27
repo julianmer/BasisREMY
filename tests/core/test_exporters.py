@@ -150,6 +150,15 @@ def params(request):
 
 class TestExportFormats:
 
+    @pytest.mark.parametrize('fmt', SUPPORTED_FORMATS)
+    def test_other_nuclei_are_not_exported_yet(self, tmp_path, fmt):
+        """The toolbox's writers label every set 1H at 4.65 ppm: a 31P set is refused, and
+        nothing is written."""
+        with pytest.raises(ValueError, match='Export of 31P basis sets is not available yet'):
+            export(_synthetic_basis(), str(tmp_path / 'out'), fmt,
+                   {**_PARAMS_LEGACY, 'Bfield': 7.0, 'Center Freq': 120.645, 'Nucleus': '31P'})
+        assert not os.listdir(tmp_path)
+
     def test_lcmodel_basis(self, tmp_path, params):
         out = export(_synthetic_basis(), str(tmp_path / 'basis.basis'),
                      'lcmodel_basis', params)

@@ -106,6 +106,10 @@ def export(basis: dict[str, np.ndarray],
     if fmt not in SUPPORTED_FORMATS:
         raise ValueError(f"Unknown export format '{fmt}'. Supported: {SUPPORTED_FORMATS}")
     params = dict(params or {})
+    from basisremy.core.field import nucleus_of
+    if nucleus_of(params) != "1H":     # the writers label every set 1H, at 1H's 4.65 ppm
+        raise ValueError(f"Export of {nucleus_of(params)} basis sets is not available yet: "
+                         f"the conversion toolbox in this version writes 1H only.")
 
     basis = _normalize_basis(basis)
     hdr = _make_header(params, basis)

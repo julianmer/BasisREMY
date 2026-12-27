@@ -15,7 +15,9 @@
 #   ft_hz         transmitter frequency [Hz]
 #   fs_hz         sampling frequency (spectral width) [Hz]
 #   n             number of complex points
-#   ref_ppm       ppm reference of the rotating frame (4.65)
+#   ref_ppm       ppm reference of the rotating frame (4.65; 31P: 0, PCr)
+#   nuc           nucleus excited and detected, "31P" (optional, 1H when absent;
+#                 pulse_acquire and spin_echo only, spant's sequences with nuc)
 #   linewidth_hz  Lorentzian linewidth for every metabolite spin group (optional;
 #                 null: each molecule's own width from get_mol_paras)
 #   te_s, te1_s, te2_s, te3_s, tm_s      sequence timings [s] (per sequence)
@@ -49,7 +51,7 @@ run_job <- function(job) {
   suppressPackageStartupMessages(library(spant))
 
   acq <- def_acq_paras(ft = job$ft_hz, fs = job$fs_hz, N = as.integer(job$n),
-                       ref = job$ref_ppm %||% 4.65)
+                       ref = job$ref_ppm %||% 4.65, nuc = job$nuc %||% "1H")
 
   # ---- molecules (spant's own spin-system library) ------------------------
   requested <- as.character(job$metabolites)
@@ -103,6 +105,12 @@ run_job <- function(job) {
                          BW = job$edit_bw_hz %||% 110,
                          steps = as.integer(job$edit_steps %||% 50)),
     pulse_acquire = list())
+  # another nucleus goes to spant's own nuc argument (sim_basis passes it on to the sequence)
+  if (!is.null(job$nuc)) {
+    if (!seq_key %in% c("pulse_acquire", "spin_echo"))
+      stop("spant simulates ", job$nuc, " with pulse_acquire or spin_echo only")
+    seq_args$nuc <- job$nuc
+  }
 
   # ---- simulate and pull the time-domain signals out --------------------
   simulate <- function(extra) {

@@ -48,6 +48,15 @@ class SpantBackend(Backend):
         'cr_ch2_rt': False, 'cr_ch3_rt': False, 'naag_ch3': False,
         'm_cr_ch2': False,
     }
+    # spant's 31P molecules (get_mol_names(), *_31p; PCr at 0 ppm): the list for a 31P scan
+    _METABS_31P = {
+        'atp_31p': True, 'pcr_31p': True, 'pi_31p': True, 'gpc_31p': True, 'gpe_31p': True,
+        'pch_31p': True, 'pe_31p': True, 'nadh_31p': True, 'nadp_31p': True,
+    }
+    # spant's sequences that take a nucleus (seq_pulse_acquire, seq_spin_echo_ideal: nuc);
+    # every other one excites and detects 1H
+    nuclei = ('1H', '31P')
+    _X_SEQUENCES = ('Pulse-acquire', 'Spin Echo')
 
     _SEQ_KEY = {
         'PRESS':         'press',
@@ -81,6 +90,7 @@ class SpantBackend(Backend):
         self.dropdown = {
             'Sequence':      list(self._SEQ_KEY),
             'STEAM Variant': list(self._STEAM_VARIANTS),
+            'Nucleus':       list(self.nuclei),
         }
         self.file_selection = ['Path to Pulse']
         # Scan-physics values have NO defaults — they come from REMY or the user.
@@ -111,7 +121,19 @@ class SpantBackend(Backend):
         }
         self.optional_params = {'Nucleus': '1H', 'TR': None}
         self.words = {'Linewidth': self._OWN_LW}
-        self.schema_affecting_keys = {'Sequence'}
+        self.schema_affecting_keys = {'Sequence', 'Nucleus'}
+
+    def set_nucleus(self, nucleus):
+        """spant's molecules of the scan's nucleus: its 31P library for a 31P scan, its 1H one
+        otherwise. A change of nucleus starts from that library's own selection."""
+        from basisremy.core.field import nucleus_of
+        is_31p = nucleus_of({'Nucleus': nucleus}) == '31P'
+        want = self._METABS_31P if is_31p else self._METABS_DEFAULT
+        if set(self.metabs) == set(want):
+            return
+        self.metabs = dict(want)
+        self._default_metabs = dict(want)
+        self.mandatory_params['Metabolites'] = [m for m, v in want.items() if v]
 
     # ------------------------------------------------------------ schema
     _PRESS_KEYS = ('Tau 1', 'Tau 2')
@@ -197,7 +219,8 @@ class SpantBackend(Backend):
         }
         cf = num(first('Center Freq'))   # MHz everywhere in BasisREMY
         if cf is None and mandatory['Bfield'] is not None:
-            cf = 42.577 * mandatory['Bfield']
+            from basisremy.core.field import gamma_mhz_per_t, nucleus_of
+            cf = gamma_mhz_per_t(nucleus_of(MRSinMRS)) * mandatory['Bfield']
         mandatory['Center Freq'] = cf
         optional = {'TR': num(first('TR')), 'Nucleus': first('Nucleus')}
         return mandatory, optional
@@ -222,22 +245,35 @@ class SpantBackend(Backend):
         if key is None:
             raise ValueError(
                 f"spant: Sequence must be one of {list(self._SEQ_KEY)} (got {seq!r}).")
+        from basisremy.core.field import centre_ppm, gamma_mhz_per_t, nucleus_of
+        nucleus = nucleus_of(params)
+        if nucleus not in self.nuclei:
+            self.require_nucleus(params)
+        if nucleus != '1H' and seq not in self._X_SEQUENCES:
+            raise ValueError(f"spant: {nucleus} runs with {' or '.join(self._X_SEQUENCES)} only "
+                             f"(spant's sequences that take a nucleus), not {seq}.")
+        if (metab.lower().endswith('_31p')) != (nucleus == '31P'):
+            raise ValueError(f"spant: {metab} is not a {nucleus} molecule; pick the scan's "
+                             f"nucleus' molecules.")
         samples = int(self._num(params, 'Samples', 'points'))
         bandwidth = self._num(params, 'Bandwidth', 'spectral width in Hz')
         if not self._blank(params.get('Center Freq')):
             ft_hz = self._num(params, 'Center Freq', 'MHz') * 1e6
         else:
-            ft_hz = 42.577e6 * self._num(params, 'Bfield', 'field strength in T')
+            ft_hz = (gamma_mhz_per_t(nucleus) * 1e6
+                     * self._num(params, 'Bfield', 'field strength in T'))
         job = {
             'sequence': key,
             'ft_hz': ft_hz,
             'fs_hz': bandwidth,
             'n': samples,
-            'ref_ppm': 4.65,
+            'ref_ppm': centre_ppm(nucleus),      # 0 Hz at 4.65 for 1H, at PCr (0) for 31P
             'linewidth_hz': None if str(params.get('Linewidth')).strip().lower() == self._OWN_LW
                             else self._num(params, 'Linewidth', f"Hz, or '{self._OWN_LW}'"),
             'metabolites': [metab],
         }
+        if nucleus != '1H':
+            job['nuc'] = nucleus
         if key == 'pulse_acquire':
             return job
         te = self._num(params, 'TE', 'echo time in ms')

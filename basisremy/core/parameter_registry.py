@@ -98,8 +98,8 @@ REGISTRY: dict[str, ParamInfo] = {
     ),
     "Nucleus": ParamInfo(
         label="Nucleus",
-        description="Observed NMR-active nucleus. The bundled spin systems are 1H; other nuclei "
-                    "(31P first) need their own spin-system tables and are not simulated yet.",
+        description="Observed NMR-active nucleus. The engines' spin systems are 1H; spant also "
+                    "ships 31P ones and simulates 31P with Pulse-acquire and Spin Echo.",
         typical="1H",
     ),
     "Linewidth": ParamInfo(
@@ -670,6 +670,16 @@ METABOLITE_NAMES: dict[str, str] = {
     "mm14": "Macromolecule (1.4 ppm)",
     "mm17": "Macromolecule (1.7 ppm)",
     "mm20": "Macromolecule (2.0 ppm)",
+    # spant's 31P molecules, with spant's own full names
+    "atp_31p": "Adenosine triphosphate (31P)",
+    "gpc_31p": "Glycerophosphocholine (31P)",
+    "gpe_31p": "Glycerol phosphorylethanolamine (31P)",
+    "nadh_31p": "Nicotinamide adenine dinucleotide, reduced (31P)",
+    "nadp_31p": "Nicotinamide adenine dinucleotide, oxidized (31P)",
+    "pch_31p": "Phosphorylcholine (31P)",
+    "pcr_31p": "Phosphocreatine (31P)",
+    "pe_31p": "Phosphorylethanolamine (31P)",
+    "pi_31p": "Inorganic phosphate (31P)",
 }
 
 
