@@ -373,6 +373,7 @@ class BasisREMY:
             # homogenize keys to be strings
             MRSinMRS = {str(k): str(v[0]) if isinstance(v, list) and len(v) == 1 else v for k, v in
                         dict(MRSinMRS).items()}
+            miox_reader.protocol_fallback(MRSinMRS)
 
             # NIfTI-MRS stores times in seconds; BasisREMY works in
             # milliseconds like every vendor reader above.
@@ -412,6 +413,7 @@ class BasisREMY:
         # sequence-design values the header holds (mixing time, editing, RF pulses)
         design = design_fields.extract(MRSinMRS, vendor_selection, dtype_selection)
         MRSinMRS.pop('_ascconv', None)
+        pulseq = MRSinMRS.pop(miox_reader.PULSEQ, None)
 
         # check for missing MRSinMRS Values that might have different names across versions
         field_done = False
@@ -446,6 +448,8 @@ class BasisREMY:
         # table knows, so the backends' sequence parsers see it.
         MRSinMRS_unif.update(self.resolve_protocol(MRSinMRS_unif, MRSinMRS, vendor_selection))
         MRSinMRS_unif.update(design)
+        if pulseq:
+            MRSinMRS_unif[miox_reader.PULSEQ] = pulseq
 
         # Cache for later backend switches
         self._last_mrsinmrs = MRSinMRS_unif

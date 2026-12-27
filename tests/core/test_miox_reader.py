@@ -104,3 +104,48 @@ def test_siemens_dicom_keeps_the_header_frequency(example_data_dir, monkeypatch)
         got = br.runREMY(path)
         assert float(got['Center Freq']) == pytest.approx(123.26312, abs=1e-4), reader
         assert float(got['B0']) == pytest.approx(123.26312 / 42.577, rel=1e-6), reader
+
+
+class _Meta(dict):
+    """A MIOX meta stand-in: a dict with the vendor header as an attribute."""
+    def __init__(self, vendor, **std):
+        super().__init__(std)
+        self.vendor = vendor
+
+
+def _twix_datasets(phoenix, dicom=None):
+    from types import SimpleNamespace
+    return [SimpleNamespace(meta=_Meta({'Dicom': dicom or {}, 'Config': {}, 'Phoenix': phoenix}))]
+
+
+def test_pulseq_twix_leaves_te_and_protocol_blank():
+    """A Pulseq scan's twix protocol is the interpreter's: TE 20 ms and 'pulseq_v1_4' are
+    placeholders (the tutorial's .seq has TE 119.98 ms), so they stay blank and say why."""
+    phoenix = {'tSequenceFileName': '"%CustomerSeq%\\pulseq_v1_4"', 'tProtocolName': '"pulseq+AF8-v1+AF8-4"',
+               'alTE[0]': 20000}
+    raw = miox_reader._twix(_twix_datasets(phoenix, {'tProtocolName': 'pulseq_v1_4'}))[0]
+    assert not any(k in raw for k in ('TE', 'TE_Time', 'tProtocolName', 'SequenceFileName'))
+    assert '.seq' in raw[miox_reader.PULSEQ]
+    product = {'tSequenceFileName': '"%SiemensSeq%\\svs_se"', 'alTE[0]': 30000}
+    raw = miox_reader._twix(_twix_datasets(product, {'tProtocolName': 'svs_se_30'}))[0]
+    assert raw['TE'] == 30.0 and raw['tProtocolName'] == 'svs_se_30' and miox_reader.PULSEQ not in raw
+
+
+def test_anonymised_siemens_dicom_takes_the_protocol_header_name():
+    """An anonymiser blanked the DICOM ProtocolName; the Siemens protocol header still names it."""
+    from types import SimpleNamespace
+    import numpy as np
+    for name, phoenix_name, want in (('', '""svs_edit_859G_LEFT""', 'svs_edit_859G_LEFT'),
+                                     ('svs_se_30', '""other""', 'svs_se_30')):     # DICOM's own first
+        meta = _Meta({'MrPhoenixProtocol': {'tProtocolName': phoenix_name}, 'dicom': {'NumberOfAverages': 1}},
+                     ProtocolName=name, SpectrometerFrequency=[123.2], ResonantNucleus=['1H'], EchoTime=0.03)
+        d = SimpleNamespace(meta=meta, dwelltime=5e-4, shape=(1, 1, 1, 512), affine=np.diag([20.0, 20, 20, 1]))
+        assert miox_reader._siemens_dicom([d])[0]['Sequence'] == want
+
+
+def test_phoenix_text_and_protocol_fallback():
+    assert miox_reader._phoenix_text('"pulseq+AF8-v1+AF8-4"') == 'pulseq_v1_4'
+    assert miox_reader._phoenix_text('""svs_edit""') == 'svs_edit'
+    assert miox_reader.protocol_fallback({'SequenceName': '<Bruker:STEAM>'})['ProtocolName'] == '<Bruker:STEAM>'
+    assert miox_reader.protocol_fallback({'SequenceName': 'x', 'ProtocolName': 'svs_se_30'})['ProtocolName'] \
+        == 'svs_se_30'

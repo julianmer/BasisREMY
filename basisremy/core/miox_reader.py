@@ -16,7 +16,27 @@
 #*************#
 import re
 
+# set on a Pulseq scan: its TE and protocol name are the interpreter's placeholders
+PULSEQ = 'Pulseq scan'
+PULSEQ_NOTE = ("This is a Pulseq scan: its TE and sequence are in the scan's .seq file, not in the "
+               "raw data. Select the .seq as the Pulseq sequence file in the Data step.")
 
+
+def protocol_fallback(raw):
+    """NIfTI-MRS: the sequence name where there is no protocol name (spec2nii writes none for
+    Bruker data, only SequenceName, the method)."""
+    if not str(raw.get('ProtocolName') or '').strip() and raw.get('SequenceName'):
+        raw['ProtocolName'] = raw['SequenceName']
+    return raw
+
+
+def _phoenix_text(value):
+    """A Siemens protocol string: quotes stripped, '+AF8-' (UTF-7) characters decoded."""
+    s = str(value or '').strip().strip('"')
+    try:
+        return s.encode('ascii').decode('utf-7') if '+' in s else s
+    except (UnicodeError, ValueError):
+        return s
 
 
 def read(path, suffix):
@@ -85,6 +105,11 @@ def _twix(datasets):
     for key in ('TE', 'TR'):
         if key in raw:                                     # XA: an array, first entry
             raw[key] = float(str(raw[key]).replace(',', '.').split()[0]) / 1e3
+    if 'pulseq' in _phoenix_text(phoenix.get('tSequenceFileName', raw.get('SequenceFileName'))).lower():
+        # the Pulseq interpreter's protocol: TE and name are placeholders, the .seq holds them
+        for key in ('TE', 'TE_Time', 'tProtocolName', 'ProtocolName', 'SequenceFileName'):
+            raw.pop(key, None)
+        raw[PULSEQ] = PULSEQ_NOTE
     return raw, 'Siemens', '.dat'
 
 
@@ -102,6 +127,8 @@ def _siemens_dicom(datasets):
         if m.get(name) is not None:
             raw[key] = float(m[name]) * 1e3
     raw['_ascconv'] = dict(v.get('MrPhoenixProtocol', {}))
+    if not str(raw['Sequence'] or '').strip():             # anonymised: the protocol header keeps it
+        raw['Sequence'] = _phoenix_text(raw['_ascconv'].get('tProtocolName'))
     raw['SW'] = 1 / raw['dwelltime']             # the dwell of the stored points (XA and VA-VE)
     averages = v.get('csa_image', {}).get('NumberOfAverages', dcm.get('NumberOfAverages'))
     if averages is None:                                   # XA: the tag sits in a nested sequence
@@ -160,6 +187,7 @@ def _nifti_style(datasets):
     """NIfTI-MRS keys (ms, as the NIfTI branch makes them) for a format REMY has no column for."""
     d = datasets[0]
     raw = {str(k): str(x[0]) if isinstance(x, list) and len(x) == 1 else x for k, x in d.meta.items()}
+    protocol_fallback(raw)
     for key in ('EchoTime', 'RepetitionTime', 'InversionTime', 'MixingTime'):
         if key in raw:
             try:

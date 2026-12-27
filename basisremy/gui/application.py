@@ -786,6 +786,9 @@ class BasisREMYApp:
                 else:
                     keep_engine(self.BasisREMY, MRSinMRS)
                 self._user_set, self._want = set(), {}
+                from basisremy.core.miox_reader import PULSEQ
+                if MRSinMRS.get(PULSEQ) and not self.seq_file:
+                    ui.notify(MRSinMRS[PULSEQ], type="warning", multi_line=True)
             if self.seq_file and not self._apply_sequence_file():
                 if picked:
                     self._build_tab2()     # the sheet shows the new file's values all the same

@@ -122,7 +122,7 @@ def _write_rda(path, points=512):
     return str(path)
 
 
-def _write_nifti_mrs(path, points=512, dwell=5e-4):
+def _write_nifti_mrs(path, points=512, dwell=5e-4, extra=None):
     import json
     import nibabel as nib
     import numpy as np
@@ -132,7 +132,7 @@ def _write_nifti_mrs(path, points=512, dwell=5e-4):
     img.header['intent_name'] = b'mrs_v0_8'
     img.header.set_xyzt_units('mm', 'sec')
     ext = {'SpectrometerFrequency': [123.2], 'ResonantNucleus': ['1H'], 'EchoTime': 0.03,
-           'RepetitionTime': 2.0}
+           'RepetitionTime': 2.0, **(extra or {})}
     img.header.extensions.append(nib.nifti1.Nifti1Extension(44, json.dumps(ext).encode()))
     nib.save(img, str(path))
     return str(path)
@@ -155,6 +155,17 @@ def test_reads_a_file_written_here(br, tmp_path, monkeypatch, kind, reader):
     assert float(got['TE']) == pytest.approx(30.0)
     assert float(got['Center Freq']) == pytest.approx(123.2, abs=1e-4)
     assert float(got['B0']) == pytest.approx(123.2 / 42.577, rel=1e-6)
+
+
+@pytest.mark.remy
+def test_nifti_mrs_without_a_protocol_name_uses_the_sequence_name(br, tmp_path):
+    """spec2nii writes no ProtocolName for Bruker data, only SequenceName (the method)."""
+    got = br.runREMY(import_fpath=_write_nifti_mrs(tmp_path / 'bruker.nii.gz',
+                                                   extra={'SequenceName': '<Bruker:STEAM>'}))
+    assert 'Bruker:STEAM' in got['Protocol']
+    got = br.runREMY(import_fpath=_write_nifti_mrs(tmp_path / 'both.nii.gz', extra={
+        'SequenceName': 'press3d1', 'ProtocolName': 'svs_se_30'}))
+    assert got['Protocol'].startswith('svs_se_30')        # the protocol name stays first
 
 
 def test_a_file_without_a_header_is_not_read(br, tmp_path):
