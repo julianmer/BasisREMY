@@ -71,7 +71,7 @@ class TestSchema:
     def test_params_per_sequence(self, backend, seq, shown, hidden):
         backend.mandatory_params['Sequence'] = seq
         params = backend.get_params_for_mode()
-        assert shown <= set(params)
+        assert shown | {'Nucleus'} <= set(params)       # the sheet shows the Nucleus dropdown
         assert not (hidden & set(params))
 
     @pytest.mark.parametrize("protocol,expected", [
@@ -92,6 +92,8 @@ class TestSchema:
         assert m['Samples'] == 4096 and m['Bandwidth'] == 4000 and m['TE'] == 35
         assert m['Bfield'] == 2.89 and m['Sequence'] == 'PRESS'
         assert m['Center Freq'] == pytest.approx(42.577 * 2.89)
+        m, _ = backend.parseREMY({'B0': 7.0, 'Nucleus': '31P'})
+        assert m['Nucleus'] == '31P' and m['Center Freq'] == pytest.approx(17.235 * 7.0)
         m, _ = backend.parseREMY({'TE': 35})
         assert m['Bfield'] is None and m['Center Freq'] is None
 

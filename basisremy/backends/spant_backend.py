@@ -100,6 +100,7 @@ class SpantBackend(Backend):
             'Bandwidth':     None,
             'Bfield':        None,
             'Center Freq':   None,        # MHz (γ·B0 when blank)
+            'Nucleus':       '1H',        # 31P: spant's 31P molecules (a header's own wins)
             'TE':            None,
             'Tau 1':         None,        # PRESS: TE1, both blank → spant's 10 ms
             'Tau 2':         None,        # PRESS: TE2, both blank → TE − 10 ms
@@ -119,7 +120,7 @@ class SpantBackend(Backend):
             'Linewidth':     self._OWN_LW,   # each molecule's own width, as spant has it
             'Metabolites':   [m for m, v in self.metabs.items() if v],
         }
-        self.optional_params = {'Nucleus': '1H', 'TR': None}
+        self.optional_params = {'TR': None}
         self.words = {'Linewidth': self._OWN_LW}
         self.schema_affecting_keys = {'Sequence', 'Nucleus'}
 
@@ -216,13 +217,14 @@ class SpantBackend(Backend):
             'Bfield':    num(first('B0', 'Bfield')),
             'TE':        num(first('TE')),
             'Sequence':  self.parseProtocol(first('Protocol')),
+            'Nucleus':   first('Nucleus'),
         }
         cf = num(first('Center Freq'))   # MHz everywhere in BasisREMY
         if cf is None and mandatory['Bfield'] is not None:
             from basisremy.core.field import gamma_mhz_per_t, nucleus_of
             cf = gamma_mhz_per_t(nucleus_of(MRSinMRS)) * mandatory['Bfield']
         mandatory['Center Freq'] = cf
-        optional = {'TR': num(first('TR')), 'Nucleus': first('Nucleus')}
+        optional = {'TR': num(first('TR'))}
         return mandatory, optional
 
     # ------------------------------------------------------------ job
