@@ -19,7 +19,10 @@ The installers build that folder from `environment.yml`, with micromamba and con
 - Python, and BasisREMY from the downloaded folder;
 - Octave 11.3 with its control 4.3.0 and signal 1.4.9 packages, built by Octave itself (on
   Windows, GNU's own Octave 11.3 zip, which conda-forge does not have);
-- R with spant at the version BasisREMY pins.
+- R with spant at the version BasisREMY pins;
+- git, and with it the code of the engines and of the conversion toolbox, at the versions
+  BasisREMY pins (see [below](#what-comes-on-first-use)), so that the first simulation needs
+  no network.
 
 On a Mac the installer first asks for Apple's Command Line Tools if they are missing: Octave
 and R build their packages with them.
@@ -50,6 +53,14 @@ the MRS Basis Set Conversion Toolbox, is not in the wheel. Each is fetched the f
 is used, at the exact commit BasisREMY pins (`basisremy.core.externals.REGISTRY`), into
 `BASISREMY_HOME` (else `~/.basisremy`), or used from `externals/` in a source checkout. This
 needs `git` and the network once. FSL-MRS's simulator (denmatsim) and Vespa's spin systems are in the package.
+
+The installers fetch all of it while installing. With the Python package alone,
+
+```bash
+basisremy --fetch-engines
+```
+
+does the same at any time.
 
 ## Runtimes
 

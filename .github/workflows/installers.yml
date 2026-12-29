@@ -50,6 +50,14 @@ jobs:
           grep -q "local octave    : OK" found.txt
           grep -q "local R (spant) : OK" found.txt
 
+      - name: The engines' code, fetched by the installer
+        if: success() || failure()
+        run: |
+          ls "$HOME/.basisremy/externals"
+          for e in fidA jbss mrscloud basic spinach; do
+            test -n "$(ls "$HOME/.basisremy/externals/$e")" || exit 1
+          done
+
       - name: Octave, signal and control
         if: success() || failure()
         timeout-minutes: 10
@@ -152,6 +160,12 @@ jobs:
           type found.txt
           findstr /C:"local octave    : OK" found.txt || exit /b 1
           findstr /C:"local R (spant) : OK" found.txt || exit /b 1
+
+      - name: The engines' code, fetched by the installer
+        if: success() || failure()
+        run: |
+          dir "${{ matrix.home }}\externals" || exit /b 1
+          for %%e in (fidA jbss mrscloud basic spinach) do dir /b "${{ matrix.home }}\externals\%%e" | findstr . > nul || exit /b 1
 
       - name: What the shortcut finds, started as the shortcut starts
         if: success() || failure()

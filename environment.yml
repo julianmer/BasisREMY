@@ -15,6 +15,7 @@ dependencies:
   - python=3.13
   - pip
   - uv                              # builds Vespa's PyGAMMA environment when it is first used
+  - git                             # fetches the engines' code (basisremy/core/externals.py)
   - sel(unix): octave=11.3.0
   - sel(unix): compilers            # Octave builds control and signal, R builds spant
   - sel(unix): make

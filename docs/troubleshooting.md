@@ -63,8 +63,9 @@ the signal package, a local R with spant) and starts nothing.
 
 **"git is required to fetch simulation backends but was not found on PATH."**
 :   The code of FID-A, Spinach, MRSCloud, BasisSetSimulation, and the conversion toolbox is
-    fetched with git the first time it is used. Install git and try again; this also needs
-    the network once.
+    fetched with git: by the installer, or, with the Python package alone, the first time it
+    is used. Install git and try again; `basisremy --fetch-engines` fetches all of it at once.
+    This also needs the network once.
 
 **"Failed to fetch …" or "The pinned commit … could not be fetched"**
 :   The network was down, or the repository could not be reached. Try again later: BasisREMY

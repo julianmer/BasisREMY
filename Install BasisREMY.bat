@@ -10,10 +10,10 @@ rem
 rem  Purpose: BasisREMY on Windows by a double-click: an environment of its own under
 rem           %USERPROFILE%\.basisremy (%SystemDrive%\BasisREMY\<user>, where the user name has a
 rem           space) with Python and R (environment.yml), Octave's own Windows build beside it,
-rem           BasisREMY from this folder, and the GUI as a Start-menu and desktop shortcut.
-rem           Nothing else on the PC is touched, and no administrator is asked. Docker is not
-rem           needed; BasisREMY uses it only where these runtimes fail. Run again, it installs
-rem           anew.
+rem           BasisREMY from this folder, the engines' code, and the GUI as a Start-menu and
+rem           desktop shortcut. Nothing else on the PC is touched, and no administrator is asked.
+rem           Docker is not needed; BasisREMY uses it only where these runtimes fail. Run again,
+rem           it installs anew.
 rem
 rem ################################################################################################
 setlocal
@@ -34,17 +34,17 @@ for /f "tokens=2 delims='" %%v in ('findstr /b /c:"SPANT_VERSION = " basisremy\c
 set "RUN="%MAMBA%" run --root-prefix "%BASISREMY_HOME%\micromamba" --prefix "%ENVIRONMENT%""
 if not exist "%BASISREMY_HOME%\bin" mkdir "%BASISREMY_HOME%\bin"
 
-echo 1/6  micromamba, which fetches the environment
+echo 1/7  micromamba, which fetches the environment
 curl.exe -fL --progress-bar -o "%MAMBA%" ^
     https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-win-64.exe
 if %errorlevel% neq 0 goto :stopped
 
-echo 2/6  Python and R, into %ENVIRONMENT%
+echo 2/7  Python and R, into %ENVIRONMENT%
 "%MAMBA%" create --yes --root-prefix "%BASISREMY_HOME%\micromamba" --prefix "%ENVIRONMENT%" ^
     --file environment.yml
 if %errorlevel% neq 0 goto :stopped
 
-echo 3/6  Octave 11.3, which conda does not have for Windows, with control %CONTROL% and signal %SIGNAL%
+echo 3/7  Octave 11.3, which conda does not have for Windows, with control %CONTROL% and signal %SIGNAL%
 rem from GNU, or where GNU's server does not answer from its mirrors; either way GNU's own zip
 curl.exe -fL --retry 3 --progress-bar -o "%BASISREMY_HOME%\%OCTAVE%.zip" ^
     https://ftp.gnu.org/gnu/octave/windows/%OCTAVE%.zip
@@ -74,16 +74,20 @@ set "PATH=%BASISREMY_HOME%\%OCTAVE%\mingw64\bin;%BASISREMY_HOME%\%OCTAVE%\usr\bi
 if %errorlevel% neq 0 endlocal & goto :stopped
 endlocal
 
-echo 4/6  spant %SPANT%, built by R
+echo 4/7  spant %SPANT%, built by R
 rem R warns where a build fails; the check stops
 %RUN% Rscript -e "remotes::install_version('spant', version = '%SPANT%', upgrade = 'never', repos = 'https://cloud.r-project.org'); stopifnot(packageVersion('spant') == '%SPANT%')"
 if %errorlevel% neq 0 goto :stopped
 
-echo 5/6  BasisREMY
+echo 5/7  BasisREMY
 %RUN% pip install .
 if %errorlevel% neq 0 goto :stopped
 
-echo 6/6  the app
+echo 6/7  the engines' code, at the versions BasisREMY pins
+%RUN% basisremy --fetch-engines
+if %errorlevel% neq 0 echo Not all of it could be fetched (see above): BasisREMY fetches the rest when it is first used.
+
+echo 7/7  the app
 %RUN% basisremy --install-shortcut
 if %errorlevel% neq 0 goto :stopped
 %RUN% basisremy --check

@@ -68,6 +68,27 @@ def test_application_class_loads():
     assert app_cls.__name__ == "BasisREMYApp"
 
 
+def test_fetch_engines_fetches_all_but_the_win_sequences(monkeypatch, capsys):
+    """``basisremy --fetch-engines``: every engine's code and the conversion toolbox, each
+    tried even where one fails, which the exit code then says."""
+    from basisremy.core import externals
+    launcher = importlib.import_module("basisremy.__main__")
+    asked = []
+
+    def ensure(name):
+        asked.append(name)
+        if name == 'spinach':
+            raise externals.ExternalFetchError("no network")
+        return f"/somewhere/{name}"
+    monkeypatch.setattr(externals, 'ensure', ensure)
+    assert launcher._fetch_engines() == 1
+    assert asked == ['fidA', 'jbss', 'mrscloud', 'basic', 'spinach']
+    assert "spinach: no network" in capsys.readouterr().out
+    monkeypatch.setattr(externals, 'ensure', lambda name: f"/somewhere/{name}")
+    assert launcher._fetch_engines() == 0
+    assert launcher._build_parser().parse_args(['--fetch-engines']).fetch_engines
+
+
 def test_version_is_single_sourced():
     """pyproject must not carry its own version string — basisremy.__version__
     is the single source (via [tool.setuptools.dynamic])."""

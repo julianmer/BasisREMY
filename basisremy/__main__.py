@@ -191,6 +191,25 @@ def _run_environment_check() -> int:
     return 0
 
 
+def _fetch_engines() -> int:
+    """Fetch now what is otherwise fetched on first use: the engines' code and the conversion
+    toolbox (core/externals.py; the WIN sequences, which no engine needs, stay on demand). The
+    installers call this, so that a missing git or network shows while installing. 1 when one
+    could not be fetched; it is then tried again on first use."""
+    from basisremy.core import externals
+
+    failed = 0
+    for name in externals.REGISTRY:
+        if name == 'win_mrs_basis':
+            continue
+        try:
+            print(f"  {name}: {externals.ensure(name)}", flush=True)
+        except externals.ExternalFetchError as exc:
+            print(f"  {name}: {exc}", flush=True)
+            failed = 1
+    return failed
+
+
 def _build_parser() -> argparse.ArgumentParser:
     from basisremy import __version__
 
@@ -217,6 +236,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Port for the UI server (default: 8080).",
     )
     parser.add_argument(
+        "--fetch-engines", action="store_true",
+        help="Fetch the simulation engines' code and the conversion toolbox now and exit "
+             "(otherwise each is fetched when first used; needs git and the network).",
+    )
+    parser.add_argument(
         "--install-shortcut", action="store_true",
         help="Add a BasisREMY app icon to the desktop menus (macOS Applications, "
              "Linux app menu, Windows Start Menu and Desktop) and exit.",
@@ -237,6 +261,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         return _run_environment_check()
+
+    if args.fetch_engines:
+        return _fetch_engines()
 
     try:
         _start_gui(browser=args.browser, port=args.port)
