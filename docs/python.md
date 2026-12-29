@@ -59,4 +59,5 @@ parameter the scan did not give stays empty: BasisREMY never fills it in silentl
 
 --8<-- "build/docs/formats.md"
 
-and a `_sidecar.json` with the parameters and provenance next to it.
+and a sidecar JSON file with the parameters the basis set was simulated with; see
+[Export](export.md). [Parameters](parameters.md) lists the parameter names.

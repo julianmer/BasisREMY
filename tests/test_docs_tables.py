@@ -4,7 +4,9 @@
 #                                                                                                  #
 # Purpose: docs_tables.py — the documentation's tables are read from the code, and the pages it    #
 #          checks (environment variables, the Octave version) agree with the code. A change that   #
-#          leaves a page behind fails here, before the site is built.                              #
+#          leaves a page behind fails here, before the site is built. The engines of the Engine    #
+#          settings table are written out in docs_tables.py: here they are checked against the     #
+#          backends themselves.                                                                    #
 #                                                                                                  #
 ####################################################################################################
 
@@ -31,6 +33,7 @@ def tables():
 
 def test_pages_agree_with_the_code(tables):
     tables.check_env_vars()
+    tables.check_export_formats()
     tables.check_octave_version()
 
 
@@ -68,3 +71,38 @@ def test_versions_table_names_the_pins(tables):
 def test_formats_block_is_the_exporters(tables):
     from basisremy.core.exporters import SUPPORTED_FORMATS
     assert tables.formats_block().split() == ['```', *SUPPORTED_FORMATS, '```']
+
+
+def test_parameter_tables_follow_the_sheet(tables):
+    sheet, out = tables.sheet_constants(), tables.parameter_tables()
+    for group, keys in (('timings', sheet['_TIMING']), ('acquisition', sheet['_ACQ']),
+                        ('advanced', sheet['_ADVANCED']), ('pulses', sheet['_PULSE_FIELDS'])):
+        assert out[group].count('\n') == len(keys) + 2, group
+        assert all(f'| `{k}` |' in out[group] for k in keys), group
+    assert '| **TE1 (first echo) [ms]** | `Tau 1` |' in out['timings']     # the sheet's own label
+    assert out['advanced'].splitlines()[2].endswith('| spant |')            # Pulse Step
+
+
+def test_engine_settings_are_the_backends(tables):
+    """What each engine's sheet shows in its Engine settings card, over every route and mode."""
+    from basisremy.core import sequence_setup as ss
+    from basisremy.core.basisremy import BasisREMY
+    sheet = tables.sheet_constants()
+    other = set(sheet['_TIMING']) | set(sheet['_ACQ']) | sheet['_ELSEWHERE']
+    br, shown = BasisREMY(), {}
+    for engine, sequences in ss.ROUTES.items():
+        for routes in sequences.values():
+            for route in routes:
+                br.set_backend(route.backend)
+                b = br.backend
+                for mode in route.modes or (b.current_mode,):
+                    if b.current_mode != mode:
+                        b.set_mode(mode)
+                    for k, v in route.sheet.items():
+                        (b.mandatory_params if k in b.mandatory_params
+                         or k not in b.optional_params else b.optional_params)[k] = v
+                    for k in set(b.get_params_for_mode()) - other:
+                        shown.setdefault(k, set()).add(engine)
+    for key, engines in shown.items():
+        assert engines <= set(tables.ENGINE_SETTINGS.get(key, ())), (key, engines)
+    assert set(tables.ENGINE_SETTINGS) == set(shown)     # none that no sheet shows

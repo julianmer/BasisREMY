@@ -16,8 +16,8 @@ and the toggle in the top-right corner changes it.
 Drop a scan onto the upload area, or click it to browse. **Continue** reads the file and fills
 in the acquisition parameters; **Skip** leaves them to you. BasisREMY reads the headers
 through [MIOX](https://pypi.org/project/pymiox/) and REMY: Philips SPAR, Siemens TWIX and RDA,
-DICOM, GE P-files, Bruker method and 2dseq, and NIfTI-MRS. Unless you chose an engine, it
-picks the fastest one that runs the scan's sequence.
+DICOM, GE P-files, Bruker method and 2dseq, and NIfTI-MRS ([Data formats](data.md)). Unless
+you chose an engine, it picks the fastest one that runs the scan's sequence.
 
 A scan acquired with Pulseq holds placeholders for its TE and its protocol name, so BasisREMY
 leaves both empty and asks for the scan's `.seq` file. **Add Pulseq sequence (.seq)** takes
@@ -41,8 +41,9 @@ metabolites. Each value is marked by where it comes from:
 *The Parameters step for a Big GABA PRESS scan (TE 35 ms, 3 T): the engine BasisREMY picked,
 the values read from the file, and the echo split and linewidth it recommends.*
 
-Every input has a **(?)** that explains it. The **Engine settings** card holds what is
-particular to an engine, its numerical settings folded under **Advanced**. An engine that
+Every input has a **(?)** that explains it; [Parameters](parameters.md) lists them all. The
+**Engine settings** card holds what is particular to an engine, its numerical settings folded
+under **Advanced**. An engine that
 cannot run the chosen sequence says why, and which engines can; see [Engines](engines.md).
 
 ## Simulate
@@ -69,8 +70,8 @@ A progress bar follows the simulation, then an interactive plot shows the spectr
 | SpinWizard / JET | a folder of two-column text files |
 
 The [MRS Basis Set Conversion Toolbox](https://github.com/igweckay/MRS-Basis-Set-Conversion-Toolbox)
-writes the formats. A `_sidecar.json` with the parameters and their provenance goes next to
-every export.
+writes the formats. A sidecar JSON file with the parameters the basis set was simulated with
+goes with every export; see [Export](export.md).
 
 ## The sequence designer
 
@@ -79,7 +80,8 @@ for each role (excitation, refocusing, editing), each ideal, a standard shape, o
 in any format, or the scan's own pulse where the header stores it. The timeline shows the
 design, which is saved as a Pulseq `.seq` file into `~/BasisREMY/sequences/` and selected
 straight away. The engine chips say which engines run the design as it is, which with
-differences, and which not at all.
+differences, and which not at all. [Sequence designer and pulses](designer.md) has the
+details.
 
 ![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](images/gui/designer.png)
 

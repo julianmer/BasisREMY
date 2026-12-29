@@ -8,13 +8,16 @@
 #                                                                                                  #
 # Purpose: The parts of the documentation that are read from the code, so that they cannot drift   #
 #          from it: which engine runs which sequence (sequence_setup.ROUTES), the engines'         #
-#          versions (externals.REGISTRY, SPANT_VERSION, the vendored denmatsim) and the export     #
-#          formats (exporters.SUPPORTED_FORMATS). Written to build/docs/, from where the pages     #
-#          include them; .github/workflows/docs.yml runs this before the site is built.            #
+#          versions (externals.REGISTRY, SPANT_VERSION, the vendored denmatsim), the export        #
+#          formats (exporters.SUPPORTED_FORMATS) and the sheet's inputs with the help texts the    #
+#          GUI shows (parameter_registry, the groups of gui/parameter_sheet.py). Written to        #
+#          build/docs/, from where the pages include them; .github/workflows/docs.yml runs this    #
+#          before the site is built.                                                               #
 #                                                                                                  #
 #          It also stops the build where a page and the code disagree: an environment variable     #
-#          the code reads that docs/install.md does not list (or the reverse), or another Octave   #
-#          version than the one BasisREMY's image is built with.                                   #
+#          the code reads that docs/install.md does not list (or the reverse), an export format    #
+#          missing from docs/export.md, or another Octave version than the one BasisREMY's image   #
+#          is built with.                                                                          #
 #                                                                                                  #
 #          Run from anywhere:  python docs_tables.py   (needs Python alone, no dependencies)       #
 #                                                                                                  #
@@ -31,7 +34,8 @@ ROOT = Path(__file__).resolve().parent
 OUT = ROOT / 'build' / 'docs'
 sys.path.insert(0, str(ROOT))
 
-from basisremy.core import externals, sequence_setup as ss, spant_manager     # noqa: E402
+from basisremy.core import externals, parameter_registry, sequence_setup as ss  # noqa: E402
+from basisremy.core import spant_manager                                        # noqa: E402
 
 # column order of the sequence table (the engines' own names, sequence_setup.ENGINE_LABEL)
 ENGINES = ['FID-A', 'FSL-MRS', 'Spant', 'Spinach', 'Vespa', 'MRSCloud', 'Custom']
@@ -129,6 +133,79 @@ def formats_block() -> str:
 
 
 #**************************************************************************************************#
+#                                       the sheet's inputs                                         #
+#**************************************************************************************************#
+# The Engine settings card: the engines whose sheet shows each input. The backends say this only
+# when they run, and the site is built without their dependencies, so it is written out here and
+# tests/test_docs_tables.py checks it against the backends themselves.
+ENGINE_SETTINGS = {
+    'Sim Centre (ppm)': ['FID-A', 'Spinach', 'Custom'],
+    'fovX': ['FID-A', 'Spinach', 'Custom'], 'fovY': ['FID-A', 'Spinach', 'Custom'],
+    'nX': ['FID-A', 'Spinach', 'Custom'], 'nY': ['FID-A', 'Spinach', 'Custom'],
+    'Spatial Points': ['MRSCloud', 'FSL-MRS'],
+    'Lineshape': ['Vespa'],
+    'STEAM Variant': ['Spant'],
+    'B1max': ['Custom'], 'Basis Name': ['Custom'],
+    'Points per Pulse': ['FID-A', 'Spinach', 'FSL-MRS'],
+    'Pulse Step': ['Spant'], 'Carrier Positions': ['Spant'],
+    'Edit Filter': ['FSL-MRS'],
+}
+_SHEET = ('_LABEL', '_UNITS', '_TIMING', '_ACQ', '_EDIT_FIELDS', '_ADVANCED',
+          '_ADVANCED_BY_ENGINE', '_PULSE_FIELDS', '_ELSEWHERE')
+
+
+def sheet_constants() -> dict:
+    """The parameter sheet's own labels and groups, read without importing it
+    (gui/parameter_sheet.py needs NiceGUI); a later one may name an earlier one."""
+    found = {}
+    for node in ast.parse(_read('basisremy', 'gui', 'parameter_sheet.py')).body:
+        name = getattr(getattr(node, 'targets', [None])[0], 'id', '')
+        if isinstance(node, ast.Assign) and name in _SHEET:
+            found[name] = eval(compile(ast.Expression(node.value), 'parameter_sheet.py', 'eval'),
+                               {}, found)
+    if set(found) != set(_SHEET):
+        raise SystemExit(f"docs_tables: gui/parameter_sheet.py has no "
+                         f"{sorted(set(_SHEET) - set(found))}")
+    return found
+
+
+def _input_rows(keys, sheet, engines=None) -> str:
+    """One table of inputs: the label as the sheet shows it (gui.parameter_sheet._label), the
+    parameter's name in a script, the typical values and the help text behind the input's (?)."""
+    head = ['Input', 'In a script', 'Typical', 'What it is'] + (['Engines'] if engines else [])
+    rows = ['| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head)]
+    for key in keys:
+        if key not in parameter_registry.REGISTRY:
+            raise SystemExit(f"docs_tables: '{key}' is on the sheet but not in parameter_registry")
+        info = parameter_registry.REGISTRY[key]
+        label = sheet['_LABEL'].get(key, key)
+        units = sheet['_UNITS'].get(key) or info.units
+        if units and units != 'points' and f'[{units}]' not in label:
+            label = f'{label} [{units}]'
+        cells = [f'**{label}**', f'`{key}`', info.typical, info.description]
+        if engines:
+            cells.append(', '.join(ss.ENGINE_LABEL[e] for e in engines[key]))
+        rows.append('| ' + ' | '.join(c.replace('|', '\\|') for c in cells) + ' |')
+    return '\n'.join(rows) + '\n'
+
+
+def parameter_tables() -> dict:
+    """Every input of the Parameters step, one table per group of the sheet."""
+    sheet = sheet_constants()
+    by_engine = [k for keys in sheet['_ADVANCED_BY_ENGINE'].values() for k in keys]
+    missing = set(sheet['_ADVANCED'] + by_engine) - set(ENGINE_SETTINGS)
+    if missing:
+        raise SystemExit(f"docs_tables: ENGINE_SETTINGS lacks the sheet's {sorted(missing)}")
+    everyday = [k for k in ENGINE_SETTINGS if k not in sheet['_ADVANCED']]
+    pulses = [k for k in parameter_registry.REGISTRY if k in sheet['_PULSE_FIELDS']]
+    return {'timings': _input_rows(sheet['_TIMING'], sheet),
+            'acquisition': _input_rows(sheet['_ACQ'], sheet),
+            'engine': _input_rows(everyday, sheet, ENGINE_SETTINGS),
+            'advanced': _input_rows(sheet['_ADVANCED'], sheet, ENGINE_SETTINGS),
+            'pulses': _input_rows(pulses, sheet)}
+
+
+#**************************************************************************************************#
 #                                 pages that must agree with the code                              #
 #**************************************************************************************************#
 def check_env_vars() -> None:
@@ -143,6 +220,14 @@ def check_env_vars() -> None:
         raise SystemExit(f"docs_tables: docs/install.md and the code name different variables: "
                          f"not on the page {sorted(code - page)}, "
                          f"not in the code {sorted(page - code)}")
+
+
+def check_export_formats() -> None:
+    """The Export page names every format the exporters write."""
+    page = _read('docs', 'export.md')
+    missing = [f for f in formats_block().split()[1:-1] if f'`{f}`' not in page]
+    if missing:
+        raise SystemExit(f"docs_tables: docs/export.md lacks the export formats {missing}")
 
 
 def check_octave_version() -> None:
@@ -161,10 +246,12 @@ def check_octave_version() -> None:
 
 def main() -> None:
     check_env_vars()
+    check_export_formats()
     check_octave_version()
     OUT.mkdir(parents=True, exist_ok=True)
     for name, text in (('routes.md', routes_table()), ('versions.md', versions_table()),
-                       ('formats.md', formats_block())):
+                       ('formats.md', formats_block()),
+                       *((f'parameters_{k}.md', t) for k, t in parameter_tables().items())):
         (OUT / name).write_text(text, encoding='utf-8')
         print(f"docs_tables: wrote build/docs/{name}")
 

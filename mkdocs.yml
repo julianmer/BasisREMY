@@ -35,9 +35,12 @@ extra_css:
 markdown_extensions:
   - md_in_html
   - admonition
+  - def_list
   - tables
   - pymdownx.highlight
   - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.snippets:
       base_path: ["."]          # the repository root: README.md, build/docs/ (docs_tables.py)
       check_paths: true
@@ -58,10 +61,19 @@ plugins:
 nav:
   - Home: index.md
   - Install: install.md
+  - Your first basis set: tutorial.md
   - Guides:
       - GUI: gui.md
+      - Sequence designer and pulses: designer.md
+      - Parameters: parameters.md
+      - Data formats: data.md
+      - Export: export.md
       - Python: python.md
       - Engines: engines.md
+  - Help:
+      - Troubleshooting: troubleshooting.md
+      - Citing: citing.md
+      - Contributing: contributing.md
   - API reference:
       - Core: reference/core.md
       - Backends: reference/backends.md
