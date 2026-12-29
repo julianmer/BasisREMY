@@ -12,7 +12,7 @@
 
 ---
 
-A tool for generating study-specific basis sets directly from raw MRS data, integrating real pulse shapes and acquisition parameters. This project is in its early development stages, and contributions, testing, and feedback are highly welcomed!
+A tool for generating study-specific basis sets directly from raw MRS data, integrating real pulse shapes and acquisition parameters.
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/julianmer/BasisREMY/main/basisremy/assets/imgs/basisremy_workflow_v2.png" alt="BasisREMY Workflow" width="750"/>
