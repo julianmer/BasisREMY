@@ -43,8 +43,10 @@ curl -fL --progress-bar -o "$MAMBA" \
 chmod +x "$MAMBA"
 
 echo "2/6  Python, Octave and R, into $ENVIRONMENT"
+# with clang's activation packages (CC, CXX, their flags and the SDK), which conda-forge's
+# compilers no longer bring: without them mkoctfile takes its own flags, cut off as below
 "$MAMBA" create --yes --root-prefix "$HOME_BASISREMY/micromamba" --prefix "$ENVIRONMENT" \
-    --file environment.yml
+    --file environment.yml "clang_$PLATFORM" "clangxx_$PLATFORM"
 
 echo "3/6  Octave's control $CONTROL and signal $SIGNAL packages, built by Octave"
 # conda-forge's macOS Octave keeps NUL bytes after its Fortran flags, which cut mkoctfile's
