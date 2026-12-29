@@ -63,7 +63,7 @@ _ADVANCED_BY_ENGINE = {'FSL-MRS': ['Spatial Points']}
 def _advanced(b) -> list:
     return _ADVANCED + _ADVANCED_BY_ENGINE.get(b.category, [])
 # pulses and the slab they select: set in the sequence designer, not in the sheet
-_PULSE_FIELDS = {'Path to Pulse', 'Edit Pulse Path', 'RefTp', 'Flip Angle', 'Pulse Phase',
+_PULSE_FIELDS = {'Path to Pulse', 'Edit Pulse Path', 'RefTp', 'Flip Angle',
                  'thkX', 'thkY', *_EDIT_FIELDS}
 # handled by the selectors, the file field, the designer or the metabolite list
 _ELSEWHERE = {'Sequence', 'Localization', 'Metabolites', 'Custom Sequence', 'Template File',

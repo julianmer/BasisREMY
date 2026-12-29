@@ -145,6 +145,7 @@ ENGINE_SETTINGS = {
     'Spatial Points': ['MRSCloud', 'FSL-MRS'],
     'Lineshape': ['Vespa'],
     'STEAM Variant': ['Spant'],
+    'Pulse Phase': ['FID-A'],
     'B1max': ['Custom'], 'Basis Name': ['Custom'],
     'Points per Pulse': ['FID-A', 'Spinach', 'FSL-MRS'],
     'Pulse Step': ['Spant'], 'Carrier Positions': ['Spant'],

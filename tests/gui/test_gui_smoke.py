@@ -207,6 +207,21 @@ async def test_echo_split_recommended_from_te(user: User) -> None:
     assert 'br-v-user' in te.classes
 
 
+@pytest.mark.requires_octave_runtime       # FID-A: without an Octave runtime the engine does not switch
+async def test_arbitrary_phase_shows_its_phase(user: User) -> None:
+    # FID-A pulse-acquire: the 'Arbitrary phase' variant has one input, the phase (the designer
+    # has no pulse-acquire, so the sheet is the only place for it)
+    await _open(user)
+    user.find('Skip').click()
+    seq = await _engine(user, 'FID-A')
+    seq.value = 'Pulse-acquire'
+    variant = await _select(user, lambda s: 'Arbitrary phase' in s.options)
+    await user.should_not_see(marker='param:Pulse_Phase')
+    variant.value = 'Arbitrary phase'
+    await user.should_see('Pulse phase [deg]')
+    assert user.find(marker='param:Pulse_Phase').elements.pop().value == '0'
+
+
 def test_designer_labels_header_pulse_and_steam_echo() -> None:
     import matplotlib
     matplotlib.use('Agg')
