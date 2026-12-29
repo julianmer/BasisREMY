@@ -991,7 +991,8 @@ class BasisREMYApp:
         else:
             self.simulate_button.disable()
             self._sim_reason.set_text(
-                "Missing or not a number: " + ", ".join(registry_get(k).label or k for k in missing)
+                "Missing or not a number: " + ", ".join(parameter_sheet._LABEL.get(k, k)
+                                                        for k in missing)
                 if missing else "Tick at least one metabolite.")
 
         # A basis set belongs to the parameters it was simulated with: once the sheet differs,

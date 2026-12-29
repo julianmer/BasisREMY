@@ -460,6 +460,9 @@ async def test_simulate_says_what_is_missing(user: User, apps) -> None:
     assert app.simulate_button.enabled and app._sim_reason.text == ''
     app._update_param('TE', 'abc')
     assert not app.simulate_button.enabled and app._sim_reason.text.startswith('Missing or not a number:')
+    app._update_param('TE', '30')
+    app._update_param('Samples', 'abc')                 # named as on the sheet
+    assert app._sim_reason.text == 'Missing or not a number: Points'
 
 
 async def test_a_closed_page_stops_its_simulation(user: User, apps) -> None:
