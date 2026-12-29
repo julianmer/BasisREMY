@@ -1,6 +1,6 @@
 # Install
 
-Download [BasisREMY](https://github.com/julianmer/BasisREMY), unpack it and double-click the
+Download [BasisREMY](https://github.com/julianmer/BasisREMY), unpack it, and double-click the
 installer for your system:
 
 | System | Installer | BasisREMY then opens from |
@@ -9,7 +9,7 @@ installer for your system:
 | Windows | `Install BasisREMY.bat` | the Start menu and the desktop |
 | Linux | `Install BasisREMY.sh` | the app menu |
 
-Each installs BasisREMY with Python, Octave and R into a folder of its own: `~/.basisremy`,
+Each installs BasisREMY with Python, Octave, and R into a folder of its own: `~/.basisremy`,
 or `%USERPROFILE%\.basisremy` on Windows (`%SystemDrive%\BasisREMY\<user>` where the user
 name has a space). `BASISREMY_HOME` names another folder. Run an installer again and it
 installs anew.
@@ -39,13 +39,13 @@ or, with [uv](https://docs.astral.sh/uv/), the GUI without installing anything f
 uvx basisremy
 ```
 
-Simulating then needs an Octave for FID-A, Spinach, MRSCloud and BasisSetSimulation, and R
+Simulating then needs an Octave for FID-A, Spinach, MRSCloud, and BasisSetSimulation, and R
 for spant (see [Runtimes](#runtimes)); FSL-MRS runs in Python, and Vespa in an environment of
 its own.
 
 ## What comes on first use
 
-Other people's code BasisREMY runs, such as FID-A, Spinach, MRSCloud, BasisSetSimulation and
+Other people's code BasisREMY runs, such as FID-A, Spinach, MRSCloud, BasisSetSimulation, and
 the MRS Basis Set Conversion Toolbox, is not in the wheel. Each is fetched the first time it
 is used, at the exact commit BasisREMY pins (`basisremy.core.externals.REGISTRY`), into
 `BASISREMY_HOME` (else `~/.basisremy`), or used from `externals/` in a source checkout. This

@@ -1,6 +1,7 @@
 # BasisREMY's documentation site, built by Zensical (which reads this file as MkDocs did) and
 # published to GitHub Pages by .github/workflows/docs.yml. The pages are docs/; the README is
-# included, not copied, and the API pages are read from the docstrings.
+# included, not copied, and the API pages are read from the docstrings. The tables that come from
+# the code (build/docs/) are written by docs_tables.py: run it before building.
 site_name: BasisREMY
 site_description: Study-specific basis sets for MR spectroscopy, from the scan's own parameters
 site_url: https://julianmer.github.io/BasisREMY/
@@ -38,7 +39,7 @@ markdown_extensions:
   - pymdownx.highlight
   - pymdownx.superfences
   - pymdownx.snippets:
-      base_path: ["."]          # the repository root: README.md
+      base_path: ["."]          # the repository root: README.md, build/docs/ (docs_tables.py)
       check_paths: true
 
 plugins:

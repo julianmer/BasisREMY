@@ -5,7 +5,7 @@ basisremy
 ```
 
 The GUI opens in a window of its own (pywebview), or in the browser with `--browser`. It walks
-through three steps, shown as a stepper at the top: **Data**, **Parameters** and **Simulate**.
+through three steps, shown as a stepper at the top: **Data**, **Parameters**, and **Simulate**.
 A finished step can be clicked to go back to it. The light or dark theme follows the system,
 and the toggle in the top-right corner changes it.
 
@@ -19,10 +19,14 @@ through [MIOX](https://pypi.org/project/pymiox/) and REMY: Philips SPAR, Siemens
 DICOM, GE P-files, Bruker method and 2dseq, and NIfTI-MRS. Unless you chose an engine, it
 picks the fastest one that runs the scan's sequence.
 
+A scan acquired with Pulseq holds placeholders for its TE and its protocol name, so BasisREMY
+leaves both empty and asks for the scan's `.seq` file. **Add Pulseq sequence (.seq)** takes
+it: the timing, the pulses, and the slabs then come from the sequence itself.
+
 ## Parameters
 
 One layout for every engine: the **Engine** and the **Sequence**, optionally a **Sequence
-file** (a pulse file, or a whole sequence), then the timings, the acquisition values and the
+file** (a pulse file, or a whole sequence), then the timings, the acquisition values, and the
 metabolites. Each value is marked by where it comes from:
 
 | Mark | Meaning |
@@ -70,7 +74,7 @@ every export.
 
 ## The sequence designer
 
-The wand next to **Sequence file** opens the designer: the sequence, its timings and a pulse
+The wand next to **Sequence file** opens the designer: the sequence, its timings, and a pulse
 for each role (excitation, refocusing, editing), each ideal, a standard shape, or a pulse file
 in any format, or the scan's own pulse where the header stores it. The timeline shows the
 design, which is saved as a Pulseq `.seq` file into `~/BasisREMY/sequences/` and selected

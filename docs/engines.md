@@ -5,15 +5,7 @@ simulation engines, or to an experimental seventh, and runs it with its own sett
 basis sets match what the engine gives when used directly. Where BasisREMY differs, this page
 says so.
 
-| Engine | Runs in | Version | Code |
-|---|---|---|---|
-| [FID-A](https://github.com/CIC-methods/FID-A) | Octave | commit `bc9edd2` (master, 4 Dec 2026) | fetched on first use |
-| [Spinach](https://github.com/IlyaKuprov/Spinach) | Octave | commit `d56ab3b` (main, 20 Dec 2026), patched for Octave | fetched on first use |
-| [MRSCloud](https://github.com/shui5/MRSCloud) | Octave | commit `5718fec` (main, 18 Aug 2026) | fetched on first use |
-| [spant](https://github.com/martin3141/spant) | R | 4.5.0 | installed into R |
-| [FSL-MRS](https://git.fmrib.ox.ac.uk/fsl/fsl_mrs) | Python | denmatsim 2.0.0 | in the package |
-| [Vespa](https://github.com/vespa-mrs/vespa) | Python (PyGAMMA) | Vespa's spin systems; PyGAMMA from PyPI | in the package; PyGAMMA on first use |
-| [BasisSetSimulation](https://github.com/arcj-hub/BasisSetSimulation) (Custom, experimental) | Octave | commit `d3d6288` (main, 11 Dec 2026) | fetched on first use |
+--8<-- "build/docs/versions.md"
 
 The experimental one is Jessica Archibald's
 [BasisSetSimulation](https://github.com/arcj-hub/BasisSetSimulation): semi-LASER basis sets
@@ -29,30 +21,15 @@ As the GUI offers it (`basisremy.core.sequence_setup.ROUTES`). *ideal*: ideal pu
 a pulse waveform for at least one role; *own pulses*: MRSCloud's own pulse sets. In the edited
 sequences marked *ideal*, the editing pulse is the engine's own.
 
-| Sequence | FID-A | FSL-MRS | spant | Spinach | Vespa | MRSCloud | Custom |
-|---|---|---|---|---|---|---|---|
-| PRESS | ideal, shaped | ideal | ideal, shaped | ideal, shaped | ideal, shaped | own pulses |  |
-| sLASER | shaped | ideal | ideal | shaped |  | own pulses | shaped |
-| STEAM | ideal, shaped | ideal | ideal | ideal | ideal | own pulses (7 T) |  |
-| Spin Echo | ideal, shaped |  | ideal | ideal | ideal |  |  |
-| LASER | ideal | ideal |  | ideal |  |  |  |
-| MEGA-PRESS | shaped | ideal | ideal |  |  | own pulses |  |
-| MEGA-sLASER |  | ideal |  |  |  | own pulses |  |
-| MEGA-SPECIAL | shaped |  |  |  |  |  |  |
-| HERMES |  | ideal |  |  |  | own pulses |  |
-| HERCULES |  | ideal |  |  |  | own pulses |  |
-| HERMES (sLASER) |  |  |  |  |  | own pulses |  |
-| HERCULES (sLASER) |  |  |  |  |  | own pulses |  |
-| Pulse-acquire | ideal, shaped |  | ideal |  |  |  |  |
-| Spin Echo train | ideal |  |  |  |  |  |  |
+--8<-- "build/docs/routes.md"
 
-Two engines also take a whole sequence file: FID-A a Pulseq `.seq` (PRESS, sLASER, STEAM and
+Two engines also take a whole sequence file: FID-A a Pulseq `.seq` (PRESS, sLASER, STEAM, and
 MEGA-PRESS), and FSL-MRS its own sequence description, for any of its sequences. The sequence
 designer writes `.seq` files; see [GUI](gui.md#the-sequence-designer).
 
 ## Defaults and levels
 
-- **Defaults** are each engine's published ones: its own carrier, spatial grid, linewidth and
+- **Defaults** are each engine's published ones: its own carrier, spatial grid, linewidth, and
   pulse sampling. FID-A's functions have none of their own, so BasisREMY takes the values of
   FID-A's run script for each sequence; Spinach, which publishes no ready MRS sequences of
   these kinds, takes FID-A's. The GUI marks these as *recommended* and names the source.
@@ -73,7 +50,7 @@ Each of these is kept on purpose; the reason is in the code next to it.
   of the phase cycle; *Phase cycled* keeps FID-A's own 4-step cycle.
 - Fully shaped MEGA-PRESS: `sim_megapress_shaped`'s chain with coherence-order filters in
   place of its phase cycle.
-- Semi-LASER does not call FID-A's `sim_semiLASER_shaped`, which ignores its centre frequency
+- Semi-LASER does not call FID-A's `sim_semiLASER_shaped`, which ignores its center frequency
   and flip angle arguments.
 
 **FSL-MRS**
@@ -91,7 +68,7 @@ Each of these is kept on purpose; the reason is in the code next to it.
   pulse's propagator is built step by step, because the one PyGAMMA builds showed no
   dependence on the offset.
 - STEAM: the mixing-time spoiler is emulated by averaging over z rotations, in place of
-  Vespa's `zero_mqc` call, which left transverse magnetisation of coupled spins.
+  Vespa's `zero_mqc` call, which left transverse magnetization of coupled spins.
 - The carrier sits at 4.65 ppm; Vespa itself simulates in a frame at 0 ppm.
 
 **MRSCloud**

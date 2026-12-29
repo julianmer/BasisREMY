@@ -1,7 +1,7 @@
 # Python
 
 Everything the GUI does can be scripted: read a scan, choose an engine, complete the
-parameters, simulate and export. `examples/basic_usage.py` does it end to end:
+parameters, simulate, and export. `examples/basic_usage.py` does it end to end:
 
 ```python
 import os
@@ -39,12 +39,12 @@ instance:
 
 | Backend | Engine | What it runs |
 |---|---|---|
-| `FidaIdeal` | FID-A | Spin Echo, PRESS, STEAM and LASER with ideal pulses |
+| `FidaIdeal` | FID-A | Spin Echo, PRESS, STEAM, and LASER with ideal pulses |
 | `FidaPressShaped`, `FidaSemiLaserShaped`, `FidaSteamShaped`, `FidaSpinEchoShaped` | FID-A | the same with pulse waveforms |
 | `FidaMegaPressShaped`, `FidaMegaSpecialShaped` | FID-A | edited sequences with an editing waveform |
-| `FSL-MRS` | FSL-MRS | PRESS, sLASER, STEAM, LASER and the edited sequences, or a sequence file |
+| `FSL-MRS` | FSL-MRS | PRESS, sLASER, STEAM, LASER, and the edited sequences, or a sequence file |
 | `Spinach`, `SpinachPressShaped`, `SpinachSemiLaserShaped` | Spinach | ideal and shaped |
-| `Vespa` | Vespa | PRESS, shaped PRESS, STEAM and Spin Echo |
+| `Vespa` | Vespa | PRESS, shaped PRESS, STEAM, and Spin Echo |
 | `Spant` | spant | PRESS, shaped PRESS, sLASER, STEAM, Spin Echo, MEGA-PRESS, pulse-acquire |
 | `MRSCloud` | MRSCloud | its own sequences and pulse sets |
 | `CustomSLaser` | BasisSetSimulation (experimental) | semi-LASER with a refocusing waveform |
@@ -57,9 +57,6 @@ parameter the scan did not give stays empty: BasisREMY never fills it in silentl
 
 `export(basis, path, fmt, params)` writes one of `basisremy.core.exporters.SUPPORTED_FORMATS`:
 
-```
-lcmodel_basis  lcmodel_raw  jmrui_txt  fsl_json  osprey_mat  fida_mat
-inspector_mat  profit_mat   marss_mat  mrscloud_mat  spinwizard
-```
+--8<-- "build/docs/formats.md"
 
 and a `_sidecar.json` with the parameters and provenance next to it.
