@@ -112,7 +112,7 @@ def read_pulse(spec: str, kind: str = 'ref', index: int | None = None) -> Pulse:
         if i is None:
             raise ValueError(f"{name}: no '{kind}' pulse in the sequence")
         return block_pulse(seq['RF'][i], roles[i], f'{name} RF {i + 1}')
-    raise ValueError(f"Unrecognised pulse source '{name}' (standard:<name>, .pta, .RF, .txt, Bruker "
+    raise ValueError(f"Unrecognized pulse source '{name}' (standard:<name>, .pta, .RF, .txt, Bruker "
                      ".exc/.rfc/.inv, FID-A .mat, Pulseq .seq, FSL-MRS / WIN .json)")
 
 

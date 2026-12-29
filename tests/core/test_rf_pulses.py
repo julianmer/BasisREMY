@@ -84,7 +84,7 @@ class TestFiles:
     def test_unknown_extension(self, tmp_path):
         f = tmp_path / 'p.xyz'
         f.write_text('1 2\n')
-        with pytest.raises(ValueError, match='Unrecognised'):
+        with pytest.raises(ValueError, match='Unrecognized'):
             read_waveform(str(f))
 
 

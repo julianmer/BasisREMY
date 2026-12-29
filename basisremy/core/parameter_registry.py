@@ -75,7 +75,7 @@ REGISTRY: dict[str, ParamInfo] = {
         aliases=("B0",),
     ),
     "Center Freq": ParamInfo(
-        label="Centre frequency",
+        label="Center frequency",
         description=(
             "Spectrometer / synthesizer carrier frequency. For 1H this is "
             "≈ 42.577 MHz × B0 (≈ 127.7 MHz at 3 T, ≈ 297.2 MHz at 7 T). "
@@ -86,9 +86,9 @@ REGISTRY: dict[str, ParamInfo] = {
         aliases=("centreFreq", "SpectrometerFrequency", "lFrequency", "MRFrequency"),
     ),
     "Sim Centre (ppm)": ParamInfo(
-        label="Simulation centre (ppm)",
+        label="Simulation center (ppm)",
         description=(
-            "Rotating-frame centre of the FID-A shaped-pulse simulation, in "
+            "Rotating-frame center of the FID-A shaped-pulse simulation, in "
             "ppm — spins evolve relative to this chemical shift. 4.65 ppm "
             "(water) is standard for 1H; editing simulations sometimes use "
             "the editing target instead."
@@ -119,7 +119,7 @@ REGISTRY: dict[str, ParamInfo] = {
     # --- Sequence timing -----------------------------------------------------
     "TE": ParamInfo(
         label="Echo time (TE)",
-        description="Total echo time of the sequence (excitation to acquisition centre).",
+        description="Total echo time of the sequence (excitation to acquisition center).",
         units="ms",
         typical="20 - 288 ms",
     ),

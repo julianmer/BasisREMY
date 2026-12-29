@@ -115,7 +115,7 @@ def draw_pulse(ax, pulse, tp_ms) -> None:
     if np.ptp(ph) > 1e-3:
         ax.plot(t, (ph - ph.min()) / np.ptp(ph), color=_ROLE_COLOUR['edit'], lw=0.9)
     unit = "ms" if tp_ms and np.isfinite(tp_ms) else "samples (duration not set)"
-    ax.set_xlabel(f"{unit} · grey amplitude, orange phase", color=_AXIS, fontsize=7)
+    ax.set_xlabel(f"{unit} · gray amplitude, orange phase", color=_AXIS, fontsize=7)
 
 
 #**************************************************************************************************#
@@ -536,7 +536,7 @@ def _engines(app, d) -> None:
                 with badge:
                     ui.tooltip(" ".join(pl.notes) or "Runs this design as it is.").classes("max-w-xs")
                 badge.mark(f"engine:{cat}:{pl.status}")
-        ui.label("Filled: runs as designed · ≈ runs with differences (hover) · grey: cannot run it "
+        ui.label("Filled: runs as designed · ≈ runs with differences (hover) · gray: cannot run it "
                  "(hover for why)").classes("text-xs br-muted")
 
 

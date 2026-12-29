@@ -56,7 +56,7 @@ def test_read_pulse_sources(press_json, tmp_path):
     assert sv.read_pulse('standard:hs4-ref').name.startswith('hs')
     with pytest.raises(ValueError, match='edit'):
         sv.read_pulse(press_json, 'edit')
-    with pytest.raises(ValueError, match='Unrecognised'):
+    with pytest.raises(ValueError, match='Unrecognized'):
         sv.read_pulse(str(tmp_path / 'pulse.xyz'))
 
 

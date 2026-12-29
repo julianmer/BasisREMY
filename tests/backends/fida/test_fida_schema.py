@@ -70,7 +70,7 @@ class TestFidaIdeal:
         assert FidaIdeal._seq_to_fida('LASER')     == 'l'
 
     def test_seq_to_fida_invalid_raises(self):
-        with pytest.raises(ValueError, match="unrecognised Sequence"):
+        with pytest.raises(ValueError, match="unrecognized Sequence"):
             FidaIdeal._seq_to_fida('UnEdited')
 
     def test_parse_protocol(self):

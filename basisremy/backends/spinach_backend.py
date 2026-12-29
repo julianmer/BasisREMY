@@ -193,7 +193,7 @@ class SpinachBackend(_SpinachRuntime):
         seq = params.get('Sequence')
         if seq not in self._KINDS:
             raise ValueError(
-                f"Spinach: unrecognised Sequence '{seq}'. "
+                f"Spinach: unrecognized Sequence '{seq}'. "
                 f"Valid: {', '.join(self._KINDS)}.")
         tm = self._num(params, 'TM') if seq == 'STEAM' else 0.0
         te = self._num(params, 'TE')

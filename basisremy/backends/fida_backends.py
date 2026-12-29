@@ -424,10 +424,10 @@ class FidaIdeal(FidaBackend):
         if mapped is None:
             valid = list(FidaIdeal._VALID_SEQUENCES.keys())
             raise ValueError(
-                f"FidaIdeal: unrecognised Sequence '{seq}'. "
+                f"FidaIdeal: unrecognized Sequence '{seq}'. "
                 f"Please choose one of: {valid}. "
                 f"If REMY set this from the file's Protocol (e.g. 'UnEdited'), "
-                f"the protocol wasn't recognised — select the sequence manually."
+                f"the protocol wasn't recognized — select the sequence manually."
             )
         return mapped
 

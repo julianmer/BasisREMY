@@ -38,7 +38,7 @@ def read_waveform(path: str) -> np.ndarray:
         return _read_bruker(path)
     if ext == '.mat':
         return _read_mat(path)
-    raise ValueError(f"Unrecognised RF pulse file '{os.path.basename(path)}' "
+    raise ValueError(f"Unrecognized RF pulse file '{os.path.basename(path)}' "
                      f"(supported: .pta, .RF, .txt, Bruker .exc/.rfc/.inv, FID-A .mat)")
 
 
