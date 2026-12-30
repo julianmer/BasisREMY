@@ -125,7 +125,8 @@ ROUTES: dict[str, dict[str, list[Route]]] = {
 # engine itself could, "not in <engine>" where it cannot.
 ENGINE_SCOPE = {
     'MRSCloud': "MRSCloud runs only its own sequences (PRESS, sLASER, 7 T STEAM, MEGA, HERMES, "
-                "HERCULES) with its own pulse sets; no other sequence or pulse can be given to it.",
+                "HERCULES), with its own pulse sets or, except for STEAM, with the refocusing and "
+                "editing pulses of a design; no other sequence can be given to it.",
     'FID-A': "FID-A has no function for MEGA-sLASER, HERMES or HERCULES, and its semi-LASER and "
              "MEGA-SPECIAL always use a refocusing waveform; they could be built from FID-A's parts "
              "(not wired yet).",
