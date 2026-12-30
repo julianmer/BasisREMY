@@ -43,33 +43,21 @@ REGISTRY: dict[str, ParamInfo] = {
     # --- Acquisition ---------------------------------------------------------
     "Bandwidth": ParamInfo(
         label="Bandwidth",
-        description=(
-            "Spectral width of the acquired FID, i.e. the receiver sampling rate. "
-            "Determines the frequency range covered by the spectrum (Nyquist limits "
-            "to ±Bandwidth/2 around the carrier). For 1H MRS at 3T, 2000-4000 Hz is "
-            "typical; 7T scans use 4000-6000 Hz."
-        ),
+        description="Spectral width of the acquisition: its sampling rate.",
         units="Hz",
         typical="2000 - 6000 Hz",
         aliases=("SpectralWidth", "sw", "Rx_SW"),
     ),
     "Samples": ParamInfo(
         label="Samples",
-        description=(
-            "Number of complex points in the acquired FID. Together with the "
-            "bandwidth, sets the spectral resolution: Δf = Bandwidth / Samples. "
-            "More points yield finer line shape but longer acquisition / simulation."
-        ),
+        description="Number of points in the FID.",
         units="points",
         typical="1024 - 8192",
         aliases=("NumberOfDatapoints", "n", "Rx_Points", "Npts"),
     ),
     "Bfield": ParamInfo(
         label="B0 field strength",
-        description=(
-            "Static magnetic field of the scanner. Determines the proton Larmor "
-            "frequency (ν₀ ≈ 42.577 · B0 MHz) and indirectly chemical-shift dispersion."
-        ),
+        description="Field strength of the scanner.",
         units="T",
         typical="1.5 / 3 / 7 T",
         aliases=("B0",),
@@ -77,9 +65,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Center Freq": ParamInfo(
         label="Center frequency",
         description=(
-            "Spectrometer / synthesizer carrier frequency. For 1H this is "
-            "≈ 42.577 MHz × B0 (≈ 127.7 MHz at 3 T, ≈ 297.2 MHz at 7 T). "
-            "Used for ppm ↔ Hz conversion."
+            "Spectrometer frequency of the scan. For 1H, about 42.577 MHz per "
+            "tesla."
         ),
         units="MHz",
         typical="63 / 127 / 297 MHz",
@@ -87,29 +74,23 @@ REGISTRY: dict[str, ParamInfo] = {
     ),
     "Sim Centre (ppm)": ParamInfo(
         label="Simulation center (ppm)",
-        description=(
-            "Rotating-frame center of the FID-A shaped-pulse simulation, in "
-            "ppm — spins evolve relative to this chemical shift. 4.65 ppm "
-            "(water) is standard for 1H; editing simulations sometimes use "
-            "the editing target instead."
-        ),
+        description="Chemical shift the shaped pulses are centered on.",
         units="ppm",
-        typical="4.65 (water)",
+        typical="2.0 - 3.0 ppm",
     ),
     "Nucleus": ParamInfo(
         label="Nucleus",
-        description="Observed NMR-active nucleus. The engines' spin systems are 1H; spant also "
-                    "ships 31P ones and simulates 31P with Pulse-acquire and Spin Echo.",
+        description=(
+            "Observed nucleus. Every engine simulates 1H; spant also 31P, with "
+            "Pulse-acquire and Spin Echo."
+        ),
         typical="1H",
     ),
     "Linewidth": ParamInfo(
         label="Linewidth",
         description=(
-            "Lorentzian full-width at half-maximum (FWHM) applied to the simulated "
-            "FIDs as exponential apodization. Sets the broadening of basis spectra. "
-            "Vespa: the width of the chosen Lineshape, 3 Hz Gaussian by default as Vespa "
-            "exports its simulations. spant: 'per molecule' gives each molecule its own width, "
-            "as spant simulates it (NAA, NAAG and Ins 0.5 Hz, most others 2 Hz)."
+            "Width of the simulated lines (FWHM). On spant, 'per molecule' gives "
+            "each molecule its own width, as spant has it."
         ),
         units="Hz",
         typical="1 - 5 Hz",
@@ -119,17 +100,15 @@ REGISTRY: dict[str, ParamInfo] = {
     # --- Sequence timing -----------------------------------------------------
     "TE": ParamInfo(
         label="Echo time (TE)",
-        description="Total echo time of the sequence (excitation to acquisition center).",
+        description="Echo time: from the excitation to the echo.",
         units="ms",
         typical="20 - 288 ms",
     ),
     "TE2": ParamInfo(
         label="Second echo time (PRESS)",
         description=(
-            "Second spin-echo time of the ideal PRESS (FID-A sim_press: "
-            "TE = TE1 + TE2). Leave 0 / blank for a symmetric PRESS with TE/2 "
-            "per echo; enter the scanner's TE2 to model an asymmetric product "
-            "PRESS. Ignored by Spin Echo / LASER; STEAM uses TM instead."
+            "Time from the first to the second PRESS echo. TE = TE1 + TE2. 0 or "
+            "blank: TE/2 for each echo."
         ),
         units="ms",
         typical="0 (symmetric) or the vendor's TE2",
@@ -137,10 +116,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "sLASER TE1": ParamInfo(
         label="sLASER TE1",
         description=(
-            "First echo time of the ideal sLASER (spant seq_slaser_ideal "
-            "convention: excitation → first refocusing pair); TE = TE1 + TE2 + "
-            "TE3. Engine defaults when all three are blank: spant 8 : 11 : 9 "
-            "scaled to TE, FSL-MRS symmetric TE/4, TE/2, TE/4."
+            "First echo time of semi-LASER, over the first refocusing pair. TE = "
+            "TE1 + TE2 + TE3."
         ),
         units="ms",
         typical="TE/4 (symmetric) or spant's 8/28 TE",
@@ -148,9 +125,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "sLASER TE2": ParamInfo(
         label="sLASER TE2",
         description=(
-            "Second echo time of the ideal sLASER (between the first and the "
-            "second refocusing pair); TE = TE1 + TE2 + TE3. See sLASER TE1 for "
-            "the engine defaults."
+            "Second echo time of semi-LASER, between the two refocusing pairs. TE "
+            "= TE1 + TE2 + TE3."
         ),
         units="ms",
         typical="TE/2 (symmetric) or spant's 11/28 TE",
@@ -158,16 +134,15 @@ REGISTRY: dict[str, ParamInfo] = {
     "sLASER TE3": ParamInfo(
         label="sLASER TE3",
         description=(
-            "Third echo time of the ideal sLASER (second refocusing pair → "
-            "acquisition); TE = TE1 + TE2 + TE3. See sLASER TE1 for the engine "
-            "defaults."
+            "Third echo time of semi-LASER, over the second refocusing pair. TE = "
+            "TE1 + TE2 + TE3."
         ),
         units="ms",
         typical="TE/4 (symmetric) or spant's 9/28 TE",
     ),
     "TM": ParamInfo(
         label="Mixing time (TM)",
-        description="STEAM mixing time between the 2nd and 3rd 90° pulses.",
+        description="STEAM mixing time, between the second and the third 90° pulse.",
         units="ms",
         typical="10 - 50 ms",
     ),
@@ -192,14 +167,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Tau 1": ParamInfo(
         label="Tau 1",
         description=(
-            "Echo time of the first PRESS spin echo (FID-A sim_press "
-            "convention: excitation → first refocusing → first echo); "
-            "TE = Tau 1 + Tau 2. PRESS and PRESS shaped: leave blank for TE/2. FID-A MEGA-PRESS "
-            "shaped: the first echo, blank for 13.1 ms at TE 68 (Saleh et al. 2019); the editing "
-            "pulses sit TE/4 either side of the second refocusing pulse. "
-            "CustomSLaser: only used for the short reference PRESS run that "
-            "sets the ppm range (jbss); the sLASER timings themselves follow "
-            "from TE and RefTp."
+            "Time from the excitation to the first PRESS echo. TE = TE1 + TE2. "
+            "Custom uses it only for its reference run."
         ),
         units="ms",
         typical="TE/2 (e.g. 17.5 ms at TE 35 ms)",
@@ -207,10 +176,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Tau 2": ParamInfo(
         label="Tau 2",
         description=(
-            "Echo time of the second PRESS spin echo (FID-A sim_press "
-            "convention); TE = Tau 1 + Tau 2. PRESS and PRESS shaped: leave blank for "
-            "TE/2. CustomSLaser: only used for the reference PRESS run that "
-            "sets the ppm range (jbss), not for the sLASER timings."
+            "Time from the first to the second PRESS echo. TE = TE1 + TE2. Custom "
+            "uses it only for its reference run."
         ),
         units="ms",
         typical="TE/2 (e.g. 17.5 ms at TE 35 ms)",
@@ -218,32 +185,24 @@ REGISTRY: dict[str, ParamInfo] = {
 
     "Tau": ParamInfo(
         label="Echo time per echo",
-        description=(
-            "Echo time of each spin echo in the multi-echo train (FID-A "
-            "sim_spinecho_xN: 'tau = echo time in ms'); the train is Nechoes "
-            "refocusing pulses long."
-        ),
+        description="Echo time of each echo in the spin echo train.",
         units="ms",
         typical="10 - 40 ms",
     ),
     "Nechoes": ParamInfo(
         label="Number of echoes",
-        description="Number of spin echoes (refocusing pulses) in the multi-echo train (FID-A sim_spinecho_xN).",
+        description="Number of echoes in the spin echo train.",
         typical="2 - 10",
     ),
     "Delay": ParamInfo(
         label="ADC onset delay",
-        description=(
-            "Delay between the excitation pulse and the start of acquisition "
-            "(FID-A sim_onepulse_delay); produces the first-order phase a real "
-            "acquisition delay would."
-        ),
+        description="Time between the excitation pulse and the start of the acquisition.",
         units="ms",
         typical="0 - 1 ms",
     ),
     "Pulse Phase": ParamInfo(
         label="Excitation pulse phase",
-        description="Phase of the ideal excitation pulse (FID-A sim_onepulse_arbPh); 0 = x, 90 = y.",
+        description="Phase of the excitation pulse: 0 is x, 90 is y.",
         units="deg",
         typical="0 - 360",
     ),
@@ -259,27 +218,20 @@ REGISTRY: dict[str, ParamInfo] = {
     ),
     "System": ParamInfo(
         label="Vendor / system",
-        description="Scanner manufacturer (Siemens, Philips, GE, Bruker). Selects vendor-specific pulse files in some backends.",
+        description="Scanner manufacturer. Some engines choose their pulse files by it.",
         widget_hint="combobox",
     ),
     "Edit Bandwidth (Hz)": ParamInfo(
         label="Editing pulse bandwidth",
-        description=(
-            "Bandwidth of the Gaussian editing pulse in spant's MEGA-PRESS "
-            "(seq_mega_press_ideal, default 110 Hz); the pulse is applied at "
-            "'Edit On' for the ON and at 'Edit Off' for the OFF sub-spectrum."
-        ),
+        description="Bandwidth of spant's Gaussian editing pulse.",
         units="Hz",
         typical="80 - 140 Hz",
     ),
     "STEAM Variant": ParamInfo(
         label="STEAM simulation variant",
         description=(
-            "How spant handles the STEAM mixing period: 'Standard' "
-            "(seq_steam_ideal), 'Coherence filter' (seq_steam_ideal_cof, keeps "
-            "only the zero-order coherences during TM, like FID-A and BasisREMY's "
-            "Vespa STEAM) or 'z-rotation (Young)' (seq_steam_ideal_young, "
-            "gradient simulation by z-rotations)."
+            "How spant treats the mixing time of STEAM: its standard sequence, a "
+            "coherence filter, or z-rotations (Young)."
         ),
         widget_hint="combobox",
     ),
@@ -297,44 +249,38 @@ REGISTRY: dict[str, ParamInfo] = {
     "B1max": ParamInfo(
         label="B1 max",
         description=(
-            "Peak B1 of the AFP refocusing pulse, in µT. CustomSLaser: jbss "
-            "suggests the first full inversion of the pulse's profile ('suggested "
-            "point', its own default); a value picks another point "
-            "(w1max = γ·B1max). Pulses without phase modulation take the "
-            "amplitude from their area, as in jbss."
+            "Peak B1 of the refocusing pulse. 'suggested point' is the one "
+            "BasisSetSimulation suggests."
         ),
         units="µT",
-        typical="suggested point (jbss default)",
+        typical="suggested point",
     ),
     "Flip Angle": ParamInfo(
         label="Flip angle",
-        description="Nominal flip angle of the refocusing pulse (sLASER backend uses 180° AFP).",
+        description="Flip angle of the shaped pulse.",
         units="degrees",
         typical="180°",
         aliases=("ExcitationFlipAngle",),
     ),
     "RefTp": ParamInfo(
         label="Refocusing pulse duration",
-        description="Duration of the refocusing RF pulse (used for slice-selection bandwidth in sLASER).",
+        description="How long the pulse is played.",
         units="ms",
         typical="3 - 6 ms",
     ),
     "Path to Pulse": ParamInfo(
         label="Path to pulse waveform",
         description=(
-            "File containing the refocusing RF pulse shape (.pta / .RF / .txt), or a "
-            "generated standard pulse: 'standard:<name>' (sinc-ref, hs4-ref, goia-wurst, "
-            "goia-hs, foci, ...; see basisremy.core.pulse_library.STANDARD)."
+            "File of the pulse shape, or a standard pulse written as "
+            "'standard:<name>'."
         ),
         widget_hint="file",
     ),
     "Edit Pulse Path": ParamInfo(
         label="Editing pulse waveform",
         description=(
-            "File with the frequency-selective editing RF waveform (.pta / "
-            ".RF / .txt), or 'standard:sincgauss-edit' (generated 15 ms / 80 Hz "
-            "sinc-Gaussian). Loaded as an inversion pulse and frequency-shifted "
-            "to 'Edit On' for the ON and 'Edit Off' for the OFF sub-spectrum."
+            "File of the editing pulse shape, or a standard pulse written as "
+            "'standard:<name>'."
         ),
         widget_hint="file",
     ),
@@ -351,47 +297,37 @@ REGISTRY: dict[str, ParamInfo] = {
     # --- Voxel geometry -----------------------------------------------------
     "thkX": ParamInfo(
         label="Slice thickness X",
-        description="Voxel thickness along the X (read) direction for the sLASER spatial simulation grid.",
+        description="Thickness of the slab selected along x.",
         units="cm",
         typical="1.5 - 3 cm",
     ),
     "thkY": ParamInfo(
         label="Slice thickness Y",
-        description="Voxel thickness along the Y (phase) direction for the sLASER spatial simulation grid.",
+        description="Thickness of the slab selected along y.",
         units="cm",
         typical="1.5 - 3 cm",
     ),
     "fovX": ParamInfo(
         label="FOV X",
-        description=(
-            "Spatial field-of-view along X for the simulation grid. FID-A places "
-            "the nX points at linspace(-fov/2, fov/2, nX), so the outermost "
-            "points sit at the FOV edge: keep fovX ≥ thkX for a proper voxel "
-            "average, and note that a 2-point grid samples only the FOV edges."
-        ),
+        description="Width of the simulation grid along x. Keep it larger than the slab.",
         units="cm",
-        typical="thkX + 1 cm",
+        typical="1.5 - 2.4 x the slab",
     ),
     "fovY": ParamInfo(
         label="FOV Y",
-        description=(
-            "Spatial field-of-view along Y for the simulation grid. FID-A places "
-            "the nY points at linspace(-fov/2, fov/2, nY), so the outermost "
-            "points sit at the FOV edge: keep fovY ≥ thkY for a proper voxel "
-            "average, and note that a 2-point grid samples only the FOV edges."
-        ),
+        description="Width of the simulation grid along y. Keep it larger than the slab.",
         units="cm",
-        typical="thkY + 1 cm",
+        typical="1.5 - 2.4 x the slab",
     ),
     "nX": ParamInfo(
         label="Spatial points X",
-        description="Number of spatial sample points along X used by the spatially-resolved sLASER simulation. Higher = more accurate, slower.",
-        typical="32 - 64",
+        description="Number of grid points along x. More is more accurate and slower.",
+        typical="8 - 64",
     ),
     "nY": ParamInfo(
         label="Spatial points Y",
-        description="Number of spatial sample points along Y used by the spatially-resolved sLASER simulation. Higher = more accurate, slower.",
-        typical="32 - 64",
+        description="Number of grid points along y. More is more accurate and slower.",
+        typical="8 - 64",
     ),
 
     # --- Output / I-O -------------------------------------------------------
@@ -411,7 +347,7 @@ REGISTRY: dict[str, ParamInfo] = {
     ),
     "Basis Name": ParamInfo(
         label="Basis name",
-        description="Filename (no extension) for the output basis set.",
+        description="File name for the basis set, without extension.",
     ),
     "Add Ref.": ParamInfo(
         label="Add reference peak",
@@ -474,10 +410,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Spatial Points": ParamInfo(
         label="Spatial points",
         description=(
-            "Number of spatial sampling points per direction. MRSCloud (1-D projection "
-            "method): 41 is acceptable, 101 is the ideal (but considerably slower) setting "
-            "recommended by the MRSCloud authors. FSL-MRS, sequence file (.seq): points per "
-            "slab axis over +-1 voxel; FSL-MRS's own sequences use 40."
+            "Number of grid points in each direction. More is more accurate and "
+            "slower."
         ),
         typical="MRSCloud 41 / 101, FSL-MRS 40",
         widget_hint="entry",
@@ -486,9 +420,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Pulse Step": ParamInfo(
         label="Pulse sampling",
         description=(
-            "spant, PRESS shaped: the time step spant resamples the refocusing pulse to "
-            "before playing it (its own default is 100 µs). Smaller is closer to the full "
-            "waveform and slower."
+            "Time step spant plays the refocusing pulse at. Smaller is more "
+            "accurate and slower."
         ),
         units="µs",
         typical="1 - 100 µs",
@@ -497,9 +430,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Carrier Positions": ParamInfo(
         label="Carrier positions",
         description=(
-            "spant, PRESS shaped: spant plays each refocusing pulse at a set of carrier "
-            "offsets from -4 to 10 ppm and averages them (its own default: 10). More is "
-            "finer and slower."
+            "Number of carrier offsets spant averages each refocusing pulse over. "
+            "More is more accurate and slower."
         ),
         units="points",
         typical="10 - 40",
@@ -508,10 +440,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Points per Pulse": ParamInfo(
         label="Points per pulse",
         description=(
-            "FID-A and Spinach, shaped pulses: each refocusing pulse is resampled to this many "
-            "points first (FID-A's run scripts: 100; STEAM only above 200 points). FSL-MRS, "
-            "sequence file (.seq): each pulse is averaged to at most this many samples (its own: "
-            "every one). 'all' plays the waveform as given; fewer points run faster."
+            "Number of points each pulse is reduced to before it is played. 'all' "
+            "plays every sample; fewer run faster."
         ),
         units="",       # 'all' or a number: not checked as numeric
         typical="100 - 7000, or all",
@@ -520,28 +450,25 @@ REGISTRY: dict[str, ParamInfo] = {
     "Lineshape": ParamInfo(
         label="Lineshape",
         description=(
-            "Vespa: the line broadening applied to the simulated lines, as Vespa's export "
-            "does it (apodize): Gaussian exp(-(0.6·π·lw·t)²) (Vespa's default), Lorentzian "
-            "exp(-π·lw·t), or None (bare lines)."
+            "Shape of the simulated lines on Vespa: Gaussian (Vespa's default), "
+            "Lorentzian, or None."
         ),
         widget_hint="combobox",
     ),
     "Edit Filter": ParamInfo(
         label="Filter after editing pulses",
         description=(
-            "FSL-MRS, edited sequences: the coherence filter after each editing pulse. 'Keep "
-            "order' passes only what the pulse leaves untouched, as the scanner's crusher "
-            "gradients do (BasisREMY's default, agrees with FID-A). 'None' sets no filter, as "
-            "FSL-MRS's own MEGA sequences do; with shaped pulses DIFF spectra then differ by "
-            "about 10 %."
+            "Coherence filter after each editing pulse on FSL-MRS. 'Keep order' "
+            "acts like the scanner's crusher gradients; 'None' is FSL-MRS's own "
+            "setting."
         ),
         widget_hint="combobox",
     ),
     "Edit On": ParamInfo(
         label="Edit-ON frequency",
         description=(
-            "Chemical-shift offset (ppm) of the editing pulse in the ON sub-spectrum "
-            "for MEGA-style J-difference editing. Defaults: 1.9 ppm (GABA), 4.56 ppm (GSH)."
+            "Frequency of the editing pulse in the ON sub-spectrum, for instance "
+            "1.9 ppm for GABA."
         ),
         units="ppm",
         typical="1.9 - 4.56 ppm",
@@ -550,8 +477,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Edit Off": ParamInfo(
         label="Edit-OFF frequency",
         description=(
-            "Chemical-shift offset (ppm) of the editing pulse in the OFF sub-spectrum "
-            "(typically far off-resonance, e.g. 7.5 ppm)."
+            "Frequency of the editing pulse in the OFF sub-spectrum, for instance "
+            "7.5 ppm."
         ),
         units="ppm",
         typical="7.5 ppm",
@@ -560,9 +487,8 @@ REGISTRY: dict[str, ParamInfo] = {
     "Edit Tp": ParamInfo(
         label="Editing pulse duration",
         description=(
-            "Duration of the editing RF pulse. MRSCloud: MEGA only — HERMES / "
-            "HERCULES use MRSCloud's fixed 20 ms pulses. FID-A shaped MEGA "
-            "kinds: the duration the loaded waveform is played out over."
+            "How long the editing pulse is played. Without a design, MRSCloud's "
+            "HERMES and HERCULES use 20 ms."
         ),
         units="ms",
         typical="14 ms (MEGA at TE 68)  ·  20 ms (HERCULES)",
