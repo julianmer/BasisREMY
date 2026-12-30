@@ -4,7 +4,8 @@ The wand next to **Sequence file** in the Parameters step opens the sequence des
 the same for every engine: pick the sequence, set its timings, choose a pulse for each role,
 and save the design as a Pulseq `.seq` file, which is selected in the sheet straight away.
 
-![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](images/gui/designer.png)
+![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](images/gui/designer.png#only-light)
+![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](images/gui/designer-dark.png#only-dark)
 
 ## What a design holds
 

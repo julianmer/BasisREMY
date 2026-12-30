@@ -21,6 +21,9 @@ through [MIOX](https://pypi.org/project/pymiox/) and REMY: Philips SPAR, Siemens
 DICOM, GE P-files, Bruker method and 2dseq, and NIfTI-MRS ([Data formats](data.md)). Unless
 you chose an engine, it picks the fastest one that runs the scan's sequence.
 
+![The Data step before a scan is chosen](images/gui/data.png#only-light)
+![The Data step before a scan is chosen](images/gui/data-dark.png#only-dark)
+
 A scan acquired with Pulseq holds placeholders for its TE and its protocol name, so BasisREMY
 leaves both empty and asks for the scan's `.seq` file. **Add Pulseq sequence (.seq)** takes
 it: the timing, the pulses, and the slabs then come from the sequence itself.
@@ -38,7 +41,8 @@ metabolites. Each value is marked by where it comes from:
 | set by you | changed by hand |
 | missing | not in the file and with no default: **Simulate basis set** stays blocked until it is filled |
 
-![The Parameters step for a Big GABA PRESS scan at 3 T, on FSL-MRS](images/gui/parameters.png)
+![The Parameters step for a Big GABA PRESS scan at 3 T, on FSL-MRS](images/gui/parameters.png#only-light)
+![The Parameters step for a Big GABA PRESS scan at 3 T, on FSL-MRS](images/gui/parameters-dark.png#only-dark)
 
 *The Parameters step for a Big GABA PRESS scan (TE 35 ms, 3 T): the engine BasisREMY picked,
 the values read from the file, and the echo split and linewidth it recommends.*
@@ -52,7 +56,8 @@ cannot run the chosen sequence says why, and which engines can; see [Engines](en
 
 A progress bar follows the simulation, then an interactive plot shows the spectra.
 
-![The basis set of that scan, simulated by FSL-MRS](images/gui/simulate.png)
+![The basis set of that scan, simulated by FSL-MRS](images/gui/simulate.png#only-light)
+![The basis set of that scan, simulated by FSL-MRS](images/gui/simulate-dark.png#only-dark)
 
 *The basis set of that scan, simulated by FSL-MRS; each metabolite can be shown or hidden.*
 
@@ -85,7 +90,8 @@ straight away. The engine chips say which engines run the design as it is, which
 differences, and which not at all. [Sequence designer and pulses](designer.md) has the
 details.
 
-![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](images/gui/designer.png)
+![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](images/gui/designer.png#only-light)
+![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](images/gui/designer-dark.png#only-dark)
 
 *PRESS at TE 35 ms with ideal excitation and BasisREMY's standard sinc refocusing pulse; the
 chips show the engines that run it.*

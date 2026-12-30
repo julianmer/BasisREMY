@@ -26,6 +26,9 @@ In the **Data** step, click the upload area and pick `S01_PRESS_35_act.SPAR` (in
 window, you can also drop it there). **Continue** reads the header and opens the
 **Parameters** step.
 
+![The Data step before a scan is chosen](images/gui/data.png#only-light)
+![The Data step before a scan is chosen](images/gui/data-dark.png#only-dark)
+
 ## 4. Check the parameters
 
 BasisREMY picked the engine and the sequence, and filled in what the file holds. The marks
@@ -37,7 +40,8 @@ say where each value comes from:
   them; hover one to see its source;
 - a value marked *missing* must be filled in before the simulation can start.
 
-![The Parameters step for this scan](images/gui/parameters.png)
+![The Parameters step for this scan](images/gui/parameters.png#only-light)
+![The Parameters step for this scan](images/gui/parameters-dark.png#only-dark)
 
 Tick the metabolites your fit model uses in the list on the right, then click **Simulate
 basis set**.
