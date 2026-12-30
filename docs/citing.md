@@ -1,10 +1,7 @@
 # Citing
 
-BasisREMY was presented at the ISMRM annual meeting 2026 (abstract #01716). If you use it,
-please cite that abstract and name the BasisREMY version: the sidecar of every export records
-it (`tool_version`).
-
-BasisREMY simulates nothing itself, so please also cite what produced your basis set:
+BasisREMY simulates nothing itself, so please cite what produced your basis set, and name
+the BasisREMY version (the sidecar of every export records it as `tool_version`):
 
 | You used | Cite |
 |---|---|
