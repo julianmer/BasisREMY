@@ -37,7 +37,7 @@ ENGINE_LABEL = {'MRSCloud': 'MRSCloud', 'FID-A': 'FID-A', 'FSL-MRS': 'FSL-MRS', 
 @dataclass(frozen=True)
 class Route:
     """One way an engine runs a sequence: the backend, its mode (the first of ``modes`` is the
-    default; the others are engine options that keep the same pulses) and the sheet values that
+    default; the others are engine options that keep the same pulse kinds) and the sheet values that
     select the sequence inside the backend."""
     backend: str
     pulses: dict
@@ -221,7 +221,7 @@ PREFERENCE = ['FSL-MRS', 'FID-A', 'Spant', 'Vespa', 'Spinach', 'MRSCloud', 'Cust
 def best_engine(br, MRSinMRS) -> str | None:
     """Switch ``br`` to the fastest engine that runs the file's sequence: each engine in
     PREFERENCE reads the header; the first whose sheet then names a sequence the file gave (not
-    an engine default) wins. None (and the starting engine kept) when no engine recognises it."""
+    an engine default) wins. None (and the starting engine kept) when no engine recognizes it."""
     start = br.backend.name
     for cat in PREFERENCE:
         if not br.categories.get(cat):
@@ -245,7 +245,8 @@ def keep_engine(br, MRSinMRS) -> None:
 
 
 def current(br) -> tuple[str | None, Route | None]:
-    """(sequence, route) of the active backend, (None, None) when its sheet names no sequence."""
+    """(sequence, route) of the active backend; (None, None) when its sheet and mode match no
+    route (no sequence named, or FSL-MRS in Template / Custom mode)."""
     b = br.backend
     for seq, routes in ROUTES.get(b.category, {}).items():
         for route in routes:

@@ -113,7 +113,8 @@ class OctaveManager:
             print("✓ Verbose mode enabled via BASISREMY_VERBOSE environment variable")
 
     def check_docker_availability(self):
-        """Check if Docker is installed and running."""
+        """Check if a Docker daemon answers (False when BASISREMY_NO_DOCKER is set; the
+        answer is remembered for a while)."""
         cached = _cached('docker')
         if cached is not None:
             self.docker_available = cached
@@ -211,13 +212,16 @@ class OctaveManager:
         Args:
             prefer_docker: If True, try Docker first. If False, try local first. None (the
                 default): local first, unless BASISREMY_OCTAVE_RUNTIME=docker.
-            verbose: If provided, override the manager's verbose flag for this call.
+            verbose: If provided, sets the manager's verbose flag (it stays set after the call).
 
         Returns:
             octave_instance: Either DockerOctave or Oct2Py instance
 
         Raises:
-            RuntimeError: If neither Docker nor local Octave is available
+            RuntimeError: If neither Docker nor a local Octave is available, if the chosen
+                runtime fails to start (there is no fallback then), or if the working
+                directory is not BasisREMY's runtime folder (call
+                basisremy.prepare_runtime() first)
         """
         # Allow per-call verbose override
         if verbose is not None:

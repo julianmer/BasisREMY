@@ -473,7 +473,7 @@ class FSLMRSBackend(Backend):
 
     @staticmethod
     def _template_te_ms(seq_params):
-        """Echo time of a spin-echo type template: excitation pulse centre to
+        """Echo time of a spin-echo type template: excitation pulse center to
         the ADC (delays run from pulse end to next pulse start)."""
         times = [float(r['time']) for r in seq_params['RF']]
         return (sum(float(d) for d in seq_params['delays']) + sum(times)
@@ -498,7 +498,7 @@ class FSLMRSBackend(Backend):
     @staticmethod
     def _autophase(seq, ppm=-2.0):
         """fsl_mrs_sim -p <ppm> (fsl_mrs_sim.py:191-211): a singlet ``ppm`` from the receiver
-        centre, simulated through ``seq``, sets the phase added to its Rx_Phase (in place)."""
+        center, simulated through ``seq``, sets the phase added to its Rx_Phase (in place)."""
         from basisremy.vendor.fsl_denmatsim import simseq
         singlet = {'shifts': np.array([ppm + float(seq.get('centralShift', 0.0))]),
                    'j': np.array([[0.0]]), 'scaleFactor': 1.0}
@@ -530,8 +530,8 @@ class FSLMRSBackend(Backend):
 
     @staticmethod
     def _delays_from_taus(taus_s, rf):
-        """denmatsim delays (pulse end to next pulse start) from pulse-centre
-        spacings; the last spacing runs from the last pulse centre to the ADC."""
+        """denmatsim delays (pulse end to next pulse start) from pulse-center
+        spacings; the last spacing runs from the last pulse center to the ADC."""
         durations = [float(r['time']) for r in rf]
         delays = []
         for i, tau in enumerate(taus_s):
@@ -788,7 +788,9 @@ class FSLMRSBackend(Backend):
             progress_callback: Optional callback function(current, total)
 
         Returns:
-            dict: {metabolite_name: FID_array}
+            dict: {name: FID_array}; name is the metabolite, or '<metab> (ON)',
+            '(OFF)', '(DIFF)' for the MEGA sequences and '<metab> (A)' … '(D)',
+            '(SUM)', '(DIFF1)', '(DIFF2)' for HERMES / HERCULES
         """
         from basisremy.vendor.fsl_denmatsim import simseq, utils as simutils
 

@@ -77,8 +77,9 @@ def _windows_rscript_candidates() -> list[str]:
 
 
 def find_rscript() -> str | None:
-    """The user's Rscript: $BASISREMY_RSCRIPT, then PATH, then the usual
-    install locations of each OS (newest version first)."""
+    """The user's Rscript: $BASISREMY_RSCRIPT (when it names a file), then PATH, then
+    the usual install locations of each OS (on Windows the registry's install first;
+    versioned folders in descending name order)."""
     env = os.environ.get('BASISREMY_RSCRIPT')
     if env and os.path.isfile(env):
         return env

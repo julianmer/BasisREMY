@@ -143,7 +143,8 @@ class Pulse:
                 'amp': amp_hz.tolist(), 'phase': np.deg2rad(phase).tolist(), 'grad': grad}
 
     def to_array(self, tp_ms: float | None = None, flip=None):
-        """(complex B1 in Hz, dwell times in s[, gradient G/cm]) for spant / Spinach workers."""
+        """(complex B1 in Hz, dwell times in s[, gradient G/cm]): the pulse as played, with
+        the engines' B1 scaling."""
         tp = float(tp_ms if tp_ms is not None else self.tp_ms) / 1000.0
         phase, amp_hz, dt = self.scaled(tp, flip)
         b1 = amp_hz * np.exp(1j * np.deg2rad(phase))
@@ -165,7 +166,7 @@ def _matrix(phase_deg, amp, grad=None):
 
 def sinc(lobes: int = 3, n: int = 256, kind: str = 'ref', apodise: bool = True,
          tp_ms: float = 5.0) -> Pulse:
-    """Sinc with `lobes` lobes (FID-A rf_sinc), optional Hanning apodisation."""
+    """Sinc with `lobes` lobes (FID-A rf_sinc), optional Hanning apodization."""
     if lobes < 1:
         raise ValueError("sinc: at least one lobe")
     t = np.linspace(-(0.5 + lobes / 2), 0.5 + lobes / 2, n)
@@ -361,7 +362,7 @@ def _cumtrapz(y, x):
 #                                          Bloch profile                                           #
 #**************************************************************************************************#
 def bloch_profile(pulse: Pulse, offsets_hz, tp_ms: float | None = None, w1max_hz: float | None = None):
-    """Magnetisation (Mx, My, Mz) after the pulse vs frequency offset, M0 = +z, no gradient.
+    """Magnetization (Mx, My, Mz) after the pulse vs frequency offset, M0 = +z, no gradient.
 
     w1max defaults to the engines' own scaling for the pulse kind (scale_waveform).
     """
@@ -387,7 +388,7 @@ def bloch_profile(pulse: Pulse, offsets_hz, tp_ms: float | None = None, w1max_hz
 
 def echo_beta(pulse: Pulse, offsets_hz, tp_ms: float | None = None):
     """Cayley-Klein beta after the pulse vs offset [Hz] (engines' B1 scaling, no gradient): a
-    refocusing pulse turns transverse magnetisation into beta^2 times its conjugate, so the spin
+    refocusing pulse turns transverse magnetization into beta^2 times its conjugate, so the spin
     echo of a slab is the mean of beta^2 over it (a phase twist cancels in the mean)."""
     w1, dt = pulse.to_array(tp_ms)[:2]
     off = np.asarray(offsets_hz, dtype=float)

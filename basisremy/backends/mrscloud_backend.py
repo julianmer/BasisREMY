@@ -304,7 +304,10 @@ class MRSCloudBackend(Backend):
     def set_mode(self, mode):
         """Switch between 'Universal' and 'Non-Universal'. The stored System
         (plain scanner vendor) is left untouched — the Universal_* translation
-        happens behind the scenes at run time. All other fields are preserved."""
+        happens behind the scenes at run time. All other fields are preserved,
+        except 'Vendor Pulse File', which comes and goes with the pulses the mode
+        needs. With System GE the mode stays 'Non-Universal' (GE has no universal
+        set)."""
         if mode not in self.modes:
             raise ValueError(f"Unknown mode '{mode}'. Available: {self.modes}")
         self.current_mode = mode
@@ -450,7 +453,7 @@ class MRSCloudBackend(Backend):
         """Return the MRSCloud editing-scheme label from a raw protocol string.
 
         Returns one of: 'UnEdited', 'MEGA', 'HERMES', 'HERCULES', or None.
-        Use parseLocalization() separately to get the localisation.
+        Use parseLocalization() separately to get the localization.
         """
         if protocol is None:
             return None
@@ -481,7 +484,7 @@ class MRSCloudBackend(Backend):
         return any(w in p for w in self._SEQUENCE_WORDS)
 
     def parseLocalization(self, protocol):
-        """Return the MRSCloud localisation label from a raw protocol string.
+        """Return the MRSCloud localization label from a raw protocol string.
 
         Returns one of: 'PRESS', 'sLASER', 'STEAM_7T', or None.
         """
@@ -504,11 +507,11 @@ class MRSCloudBackend(Backend):
     def parseSystem(self, system):
         """Map a vendor string onto the MRSCloud vendor list.
 
-        Returns the canonical vendor name as stored in self.dropdown['System'].
-        GE, Universal_Philips, and Universal_Siemens are passed through directly;
-        Philips and Siemens are returned as-is so the GUI accurately reflects the
-        scanner that acquired the data (the user can switch to a Universal_*
-        variant manually if the vendor pulse files are not available).
+        Returns 'Philips', 'Siemens', or 'GE' (None if unrecognized), so the GUI
+        shows the scanner that acquired the data. An explicit universal tag returns
+        'Universal_Philips' / 'Universal_Siemens', which parseREMY turns back into
+        the plain vendor: universal or vendor pulses is the Mode ('Universal' is the
+        default for Philips and Siemens), not a System option.
         """
         if system is None:
             return None
@@ -737,7 +740,7 @@ class MRSCloudBackend(Backend):
         """The adapter's design struct (JSON) for a BasisREMY design file: PRESS / sLASER and
         their MEGA / HERMES / HERCULES variants. Refocusing and editing pulses staged as .pta
         (.txt with the gradient for GOIA / FOCI), a dual-lobe editing waveform generated per
-        sub-experiment with two targets, the editing centres (editON), the slab, TE1 (PRESS) or
+        sub-experiment with two targets, the editing centers (editON), the slab, TE1 (PRESS) or
         MRSCloud's pulse-to-pulse gaps (taus, core.sequence_design.mrscloud_taus); empty without
         a file."""
         if not path:
@@ -808,7 +811,9 @@ class MRSCloudBackend(Backend):
                 f"another engine.")
 
     def run_simulation(self, params, progress_callback=None, stop_event=None):
-        """Run MRSCloud per-metabolite and return { metab : 1-D complex FID }."""
+        """Run MRSCloud per metabolite and return {name: 1-D complex FID}: name is the
+        metabolite, or '<metab> (ON)', '(OFF)', '(DIFF)' for MEGA and '<metab> (A)' … '(D)',
+        '(SUM)', '(DIFF1)', '(DIFF2)' for HERMES / HERCULES."""
         # Lazy Octave init
         if self.octave is None:
             print("Initializing Octave runtime...")

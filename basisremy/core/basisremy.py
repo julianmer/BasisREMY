@@ -184,8 +184,7 @@ class BasisREMY:
         print(f"Backend set to: {self.backend.name}")
 
     def set_category(self, category):
-        """Select the first backend in the given category. Convenience for
-        the GUI's two-level Category → Backend dropdown."""
+        """Select the first backend in the given category (the GUI's Engine)."""
         if category not in self.categories or not self.categories[category]:
             raise ValueError(
                 f"Unknown / empty category: {category}. "
@@ -499,8 +498,9 @@ class BasisREMY:
     def resolve_protocol(cls, unif, raw, vendor):
         """'Protocol' with the sequence appended when the name does not spell it out.
 
-        Vendor product names (Siemens svs_se, eja_svs_mpress, GE oslaser ...) get
-        their canonical sequence appended so every backend's parser sees it. GE
+        Vendor product names (Siemens svs_se, eja_svs_mpress ...) get their
+        canonical sequence appended so every backend's parser sees it; a name that
+        already spells it (GE oslaser) is left as it is. GE
         P-files whose psd name says nothing ('hbcd') use the series description
         (rhs_se_desc: 'PRESS HBCD', 'HERCULES HBCD'); Bruker methods that name no
         sequence (Bruker:CSI) use the method's LocalizationMode (Voxel_PRESS,

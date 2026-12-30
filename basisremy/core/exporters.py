@@ -91,9 +91,9 @@ def export(basis: dict[str, np.ndarray],
         basis: { metabolite_name -> 1-D complex FID }.
         path: Output file (for single-file formats) or directory.
         fmt: One of SUPPORTED_FORMATS.
-        params: Simulation parameters. 'Bandwidth' and a field strength
-                ('Bfield' / 'B0', 'Field Strength' or 'Center Freq') are
-                required; 'TE', 'Sequence', 'Nucleus' are optional.
+        params: Simulation parameters. 'Bandwidth' (or 'SpectralWidth') and a
+                field strength ('Bfield' / 'B0', 'Field Strength', or 'Center Freq')
+                are required; 'TE', 'Sequence', and 'Nucleus' are optional.
         extra_metadata: Free-form dict written verbatim into the sidecar JSON.
 
     Edited bases (entries named '<metab> (ON)' / '(OFF)' / '(DIFF)') should
@@ -223,7 +223,7 @@ def subspectra_present(basis: dict[str, Any]) -> list[str]:
 def split_subspectra(basis: dict[str, Any]) -> dict[str | None, dict[str, Any]]:
     """Group a flat edited basis by sub-spectrum, stripping the name suffix.
 
-    Entries without a recognised suffix are returned under the key ``None``.
+    Entries without a recognized suffix are returned under the key ``None``.
     """
     groups: dict[str | None, dict[str, Any]] = {}
     for name, fid in basis.items():

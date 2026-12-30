@@ -94,7 +94,7 @@ class Backend:
         """Return (and lazily create) a private scratch directory for this run.
 
         Backends that wrap MATLAB/Octave scripts often need to write intermediate
-        artefacts. This directory is internal — users see exports only through
+        artifacts. This directory is internal — users see exports only through
         the Export dialog (core/exporters.py).
         """
         import os, tempfile, time
@@ -195,7 +195,7 @@ class Backend:
             verbose: Enable verbose output for debugging
 
         Returns:
-            True if successful, False otherwise
+            True, also when the backend needs no Octave
 
         Raises:
             RuntimeError: If Octave is required but cannot be initialized
@@ -268,12 +268,11 @@ class Backend:
 
         Default implementation: exact case-insensitive match against this
         backend's Sequence dropdown options.  Backends override this to handle
-        cross-backend synonyms (e.g. FID-A 'STEAM' → MRSCloud
-        'STEAM (7T only)', MRSCloud 'HERMES-PRESS' → FSL-MRS 'HERMES', …).
+        cross-backend synonyms.
 
         Returns the matched option string, or None if no plausible mapping
-        exists (the caller will then leave the Sequence field unset so the
-        user is prompted to choose manually).
+        exists (the caller then keeps the Sequence the new backend already
+        holds: the one parsed from the loaded file, if any).
         """
         options = self.dropdown.get('Sequence', [])
         if not options or not seq:
@@ -412,7 +411,7 @@ class Backend:
         processes and return ``{item: result}`` in the order of ``items``.
         Progress counts completed items; a set ``stop_event`` stops submitting
         (running items finish); the first failure is raised after the others
-        are cancelled."""
+        are canceled."""
         items = list(items)
         n = min(self.octave_workers(), len(items))
         sessions, to_close = self._octave_sessions(n)

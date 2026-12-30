@@ -622,7 +622,8 @@ def metabolite_full_name(abbr: str) -> "str | None":
 
 
 def tooltip_text(param: str) -> str:
-    """Multi-line tooltip body suitable for rendering in a Tk Label."""
+    """Tooltip body: the description, then a line with the units and the typical range where
+    the entry has them."""
     info = get(param)
     parts = [info.description]
     meta = []
@@ -642,6 +643,6 @@ def missing_descriptions() -> list[str]:
 
 
 def to_dict() -> dict[str, dict[str, Any]]:
-    """Serialisable form for JSON sidecars."""
+    """The whole registry as plain dicts, ready for JSON."""
     return {k: asdict(v) for k, v in REGISTRY.items()}
 

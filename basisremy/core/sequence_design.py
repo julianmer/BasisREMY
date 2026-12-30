@@ -87,7 +87,8 @@ class Design:
     is 'ideal', 'standard:<name>' or a pulse file (any format, '#role' / '#n' selects in a whole
     sequence file) and dur its duration in ms; edit = (ON, OFF) ppm (MEGA); scheme = {sub-
     experiment: editing targets in ppm} (HERMES / HERCULES); voxel = (x, y, z) cm the selective
-    pulses select (excitation x, first refocusing y, second z); bfield [T] for dual-lobe editing;
+    pulses select (PRESS: excitation x, refocusing y then z; sLASER: refocusing pairs y, z; LASER:
+    pairs x, y, z; STEAM: the three 90s x, y, z); bfield [T] for dual-lobe editing;
     gradients {'max_mT_m', 'rise_ms'} the scanner's gradient system where the data header gives it
     (else GRADIENTS); rec {key: source} the values that are recommendations."""
     kind: str
@@ -165,10 +166,13 @@ def _shape_file(name: str, waveform) -> str:
 
 
 def recommend(kind: str, te: float, sheet: dict | None = None, header: dict | None = None) -> Design:
-    """The recommended design for ``kind`` at ``te``: ideal excitation and refocusing, a shaped
-    editing pulse (Saleh 2019), symmetric timing; sheet values (TE1/TE2, sLASER TE1-3, TM) that
-    the user set or the file gave are kept, and the voxel (REMY's L-R / A-P / C-C sizes) and the
-    editing frequencies and duration come from the data ``header`` when it has them."""
+    """The recommended design for ``kind`` at ``te``: ideal excitation and refocusing (the scan's
+    own pulse where the data ``header`` stores its waveform), a shaped editing pulse (Saleh
+    2019), and symmetric timing (MEGA-PRESS, HERMES, and HERCULES: TE1 13.1 ms at TE 68 scaled
+    to TE, Saleh 2019; STEAM: TM 10 ms). The sheet's timing values ('Tau 1' / 'Tau 2' or 'TE2',
+    'sLASER TE1-3', 'TM') are kept when all are set and add up to TE (STEAM: when TM is set),
+    and the voxel (REMY's L-R / A-P / C-C sizes) and the editing frequencies and duration come
+    from the header when it has them."""
     sheet = sheet or {}
     d = Design(kind=kind, te=float(te))
     lay = layout(kind)
@@ -253,8 +257,8 @@ def _lead_ms(source: str, role: str, dur_ms: float) -> float:
 
 
 def events(d: Design) -> list[dict]:
-    """[{'role', 'centre', 'dur', 'lead', 'source', 'axis'}] in ms from the excitation's centre;
-    'lead' is the time from the pulse's start to its centre (its reference point, see
+    """[{'role', 'centre', 'dur', 'lead', 'source', 'axis'}] in ms from the excitation's center;
+    'lead' is the time from the pulse's start to its center (its reference point, see
     pulseq.rf_centre_s), dur / 2 unless the pulse is an asymmetric excitation."""
     te, t, kind = d.te, d.timing, layout(d.kind)
     ev = [('exc', 0.0, 'x')]
@@ -310,7 +314,7 @@ _MRSC_EDIT2 = ("MRSCloud puts the second editing pulse after the last refocusing
 
 
 def mrscloud_taus(d: Design) -> tuple:
-    """(taus, note) for MRSCloud: the centre-to-centre gaps [ms] its simulators step through
+    """(taus, note) for MRSCloud: the center-to-center gaps [ms] its simulators step through
     (excitation -> pulses -> readout), in its pulse order. None for an unedited PRESS (TE1 / TE2
     are its own fields). MRSCloud's MEGA-sLASER layout differs from the design's (second editing
     pulse after the fourth refocusing pulse): the note says so, and a design whose pulses do
@@ -393,8 +397,9 @@ def _waveform(source: str, role: str, dur_ms: float):
 
 
 def write_seq(d: Design, path: str) -> str:
-    """Write the design as a Pulseq .seq: one acquisition (MEGA: ON, then OFF) of the RF pulses
-    with their slice gradients, the excitation rephasers, and the readout starting at the echo."""
+    """Write the design as a Pulseq .seq: one acquisition (MEGA: ON, then OFF; HERMES /
+    HERCULES: A-D) of the RF pulses with their slice gradients, the excitation rephasers, and
+    the readout starting at the echo."""
     import pypulseq as pp
     from basisremy.core.pulseq import rf_centre_s
     errs = problems(d)
@@ -410,7 +415,7 @@ def write_seq(d: Design, path: str) -> str:
 
     def rf_block(e, targets, shift):
         """RF event and gradient of one pulse, the RF delayed by ``shift`` (< one block raster)
-        so its centre lands on the design time; the centre lies ``lead`` s into the block. An
+        so its center lands on the design time; the center lies ``lead`` s into the block. An
         editing pulse sits at its one target (freq_ppm) or carries several as lobes."""
         role = e['role']
         phase = math.pi / 2 if role == 'ref' else 0.0
@@ -543,7 +548,7 @@ def kind_of(roles_: list[str]) -> str:
 
 
 def _timing_from(kind, centres, te):
-    """TE1/TE2/TE3/TM from the pulse centres (ms from the excitation)."""
+    """TE1/TE2/TE3/TM from the pulse centers (ms from the excitation)."""
     kind = layout(kind)
     exc = [c for r, c in centres if r == 'exc']
     ref = [c for r, c in centres if r == 'ref']
@@ -711,8 +716,10 @@ def _timing_keys(backend, route) -> set:
 
 
 def plan(d: Design, category: str, br=None, whole_file: str | None = None) -> Plan:
-    """Whether ``category`` runs the design. FSL-MRS runs a whole sequence file as it is; the
-    other engines take the pulses one by one through their own routes (core/sequence_setup)."""
+    """Whether ``category`` runs the design. FSL-MRS runs a whole sequence file as it is;
+    MRSCloud takes the design's refocusing and editing pulses and its timing (PRESS and sLASER
+    layouts, ideal excitation); the other engines take the pulses one by one through their own
+    routes (core/sequence_setup)."""
     eng = ss.ENGINE_LABEL.get(category, category)
     if category == 'MRSCloud':
         if d.kind not in ss.ROUTES['MRSCloud'] or layout(d.kind) not in ('PRESS', 'MEGA-PRESS',
@@ -835,7 +842,8 @@ def grid_points(pulse, role: str, dur_ms: float, bfield: float) -> int | None:
     """Points per axis the engines' spatial grid needs for this slice-selective pulse: the
     smallest of GRID_CANDIDATES whose slab signal, for resonances across the metabolite range,
     is within 1 % of a fine grid's relative to their mean (a factor common to all resonances,
-    such as from the slab edges, cancels in a basis set; what differs between them does not).
+    such as from the slab edges, cancels in a basis set; what differs between them does not),
+    or the largest candidate when none is.
     The grid spans the slab and its transition bands (+-bandwidth, as fov = 2 x slab); an
     excitation is measured after the slice rephaser (from its reference point), a refocusing
     pulse by its spin echo (mean beta^2). None (the engine's own default) for a gradient- or
@@ -975,8 +983,9 @@ def _bin_means(x, n: int):
 
 
 def fsl_sequences(path: str, params: dict) -> dict:
-    """{label: FSL-MRS sequence description} of a .seq, one per acquisition (MEGA: 'ON', 'OFF' by
-    the editing frequency; otherwise a single None). B0, the readout and the linewidth come from
+    """{label: FSL-MRS sequence description} of a .seq, one per acquisition: the file's own
+    EditScheme labels (MEGA 'ON' / 'OFF', HERMES / HERCULES 'A'-'D'), else 'ON' / 'OFF' by the
+    editing frequency; a single None when unedited. B0, the readout, and the linewidth come from
     ``params``; RF amplitudes in Hz, gradients in mT/m, rephasing of the excitation slab."""
     import pypulseq as pp
     from basisremy.core import pulseq

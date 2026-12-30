@@ -46,7 +46,8 @@ class RFEvent:
 
 @dataclass
 class SeqInfo:
-    """What the sheet needs from one acquisition of a .seq file (the first ADC)."""
+    """What the sheet needs from one acquisition of a .seq file (read_seq's ``acquisition``;
+    the first ADC by default)."""
     rf: list[RFEvent]
     adc_start_ms: float
     samples: int
@@ -58,7 +59,7 @@ class SeqInfo:
 def rf_centre_s(signal, dt: float, role: str) -> float:
     """Reference point of a pulse, in seconds from its start: the designer places a pulse by it
     and every timing (TE, TE1, ...) is measured between these points. An excitation's is its
-    isodelay point, taken as the centre of its amplitude peak (pypulseq's rf centre; the middle
+    isodelay point, taken as the center of its amplitude peak (pypulseq's rf center; the middle
     of a symmetric pulse, well after the middle of an asymmetric one); a refocusing, inversion
     or editing pulse's is its time middle."""
     amp = np.abs(np.asarray(signal, dtype=complex))
@@ -171,7 +172,7 @@ def sequence_type(info: SeqInfo) -> str:
 
 
 def echo_ms(info: SeqInfo) -> float:
-    """Echo time from the RF centres: each refocusing pulse mirrors the previous echo; STEAM's
+    """Echo time from the RF centers: each refocusing pulse mirrors the previous echo; STEAM's
     stimulated echo follows the third 90 by the first-to-second interval (TE = 2 x that)."""
     exc = [r for r in info.rf if r.role == 'exc']
     if len(exc) == 3:

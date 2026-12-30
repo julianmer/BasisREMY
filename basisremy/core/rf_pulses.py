@@ -26,7 +26,8 @@ import numpy as np
 
 
 def read_waveform(path: str) -> np.ndarray:
-    """Return an (N, 3) array of [phase_deg, amplitude, timestep] like FID-A's rf matrix."""
+    """Return an (N, 3) array of [phase_deg, amplitude, timestep] like FID-A's rf matrix, or
+    (N, 4) with the gradient [G/cm] for a gradient-modulated .txt / .mat pulse."""
     ext = os.path.splitext(path)[1].lower()
     if ext == '.pta':
         return _read_pta(path)
@@ -144,7 +145,7 @@ def _read_txt(path):
 def _bloch_mz_after_pulse(phase_deg, amp_norm, timestep, tp_s, w1_hz, bz_hz=None):
     """Mz after the pulse for each w1 (Hz), M0 = +z, no relaxation.
 
-    Vectorised over w1. bz_hz is the longitudinal field per step (N,) or per
+    Vectorized over w1. bz_hz is the longitudinal field per step (N,) or per
     step and w1 column (N, M) in Hz: frequency offset plus gradient x position;
     None means on resonance.
     """
@@ -178,7 +179,7 @@ def _adiabatic_w1max(phase, amp, step, tp_s, target, grad=None):
 
     First the lowest w1max whose on-resonance Mz reaches the target (FID-A's
     plot-and-type step made deterministic). For an inversion (target -1) that
-    is only the adiabatic threshold of the centre of the slab, so the search
+    is only the adiabatic threshold of the center of the slab, so the search
     then looks at the whole slab: the Mz < 0 extent at that w1max (position
     with the pulse's gradient column, else frequency) gives the slab, and the
     lowest w1max whose mean Mz over nine points across its central 80 % is

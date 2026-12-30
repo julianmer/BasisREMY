@@ -100,10 +100,12 @@ def is_present(name: str) -> bool:
 
 
 def ensure(name: str) -> str:
-    """Ensure external ``name`` is available locally, cloning it if missing.
+    """Ensure external ``name`` is available locally at its pinned commit and with its
+    patch applied, cloning it if missing.
 
     Returns the path to the external as a string. Raises
-    :class:`ExternalFetchError` if the name is unknown or the clone fails.
+    :class:`ExternalFetchError` if the name is unknown, git is missing, the clone
+    or the pinned commit cannot be fetched, or the patch does not fit.
     """
     if name not in REGISTRY:
         raise ExternalFetchError(f"Unknown external '{name}'.")

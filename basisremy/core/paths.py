@@ -69,15 +69,17 @@ def octave_adapters_base(octave) -> str:
     The bundled adapter scripts live inside the package (:data:`ADAPTERS_DIR`)
     and never need to be copied or symlinked next to the working directory:
 
-      * Local Octave runs in-process, so it uses the package's absolute path
+      * Local Octave runs on the host, so it uses the package's absolute path
         directly.
-      * The Docker runtime makes the adapters available through its
-        ``/workspace`` bind-mount and exposes the matching ``addpath`` prefix
-        (relative to the ``/workspace`` working dir) as the ``ADAPTERS_MOUNT``
-        instance attribute.
+      * The Docker runtime reaches the adapters through its ``/workspace``
+        bind-mount when the package lies inside the working directory, and
+        through a read-only mount at ``/workspace/adapters`` otherwise. Either
+        way it exposes the matching ``addpath`` prefix (relative to the
+        ``/workspace`` working dir) as the ``ADAPTERS_MOUNT`` instance attribute.
 
     The Docker runtime sets ``ADAPTERS_MOUNT`` per instance, so read it from the
-    instance ``__dict__`` rather than via ``getattr``: the local Octave object
+    instance ``__dict__`` (then from the class) rather than via ``getattr`` on the
+    instance: the local Octave object
     (``oct2py.Oct2Py``) forwards unknown attribute access into the Octave
     session, which would otherwise mask the absent attribute.
     """

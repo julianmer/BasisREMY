@@ -99,7 +99,7 @@ def pulse_points(who: str, value) -> int:
 
 
 def _shaped_params(extra: dict | None = None, script: str = 'press') -> dict:
-    """Common parameter sheet for shaped 2-D-localised FID-A sims, with the defaults of FID-A's
+    """Common parameter sheet for shaped 2-D-localized FID-A sims, with the defaults of FID-A's
     run script for ``script``."""
     sc = FIDA_SCRIPTS[script]
     base = {
@@ -164,8 +164,9 @@ class FidaBackend(Backend):
 
     # -------------------------------------------------- sequence mapping
     def map_sequence_in(self, seq: str) -> 'str | None':
-        """Translate any sequence name into this FID-A backend's vocabulary.
-        Subclasses (FidaIdeal, FidaPressShaped …) override as needed."""
+        """Translate any sequence name into this FID-A backend's vocabulary: an exact,
+        case-insensitive match against its Sequence options (None for the single-sequence
+        backends, which have none). FidaIdeal overrides it with cross-backend synonyms."""
         options = self.dropdown.get('Sequence', [])
         if not options or not seq:
             return None
@@ -688,7 +689,8 @@ class FidaMegaPressShaped(FidaBackend):
     """MEGA-PRESS with real editing and/or refocusing waveforms; each
     metabolite yields '(ON)', '(OFF)', '(DIFF)' entries. Modes: edit-only
     shaped (sim_megapress_shapedEdit, ideal refocusing), fully shaped
-    (sim_megapress_shaped, both waveforms on a spatial grid) and
+    (sim_megapress_shaped's pulse chain with coherence-order filters in place
+    of its phase cycle, both waveforms on a spatial grid), and
     refocusing-only shaped (sim_megapress_shapedRefoc, ideal editing).
     """
 
@@ -839,7 +841,7 @@ class FidaMegaPressShaped(FidaBackend):
 
 
 class FidaMegaSpecialShaped(FidaBackend):
-    """sim_megaspecial_shaped: 1-D-localised MEGA-SPECIAL with a shaped,
+    """sim_megaspecial_shaped: 1-D-localized MEGA-SPECIAL with a shaped,
     frequency-shifted editing pulse and one shaped refocusing pulse.
     Each metabolite yields '(ON)', '(OFF)', '(DIFF)' entries."""
 

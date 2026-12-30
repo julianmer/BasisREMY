@@ -153,10 +153,12 @@ def _env_healthy(timeout: float = 60.0) -> bool:
 
 
 def preferred_runtime() -> str:
-    """The local side-env is the default; Docker only when the env is known
-    broken (marker / env var) or the platform has no PyGAMMA wheel. The
-    marker is dropped again as soon as the side-env responds (e.g. after the
-    reboot that clears a wedged Rosetta cache)."""
+    """The local side-env is the default. A running Docker serves instead when the
+    platform has no PyGAMMA wheel, when there is no side-env yet and no uv to build
+    it, or when a ``pygamma-prefer-docker`` marker sits next to the env and the env
+    does not respond; the marker is dropped again as soon as the side-env responds
+    (e.g. after the reboot that clears a wedged Rosetta cache).
+    ``BASISREMY_PYGAMMA_RUNTIME=docker`` or ``env`` forces one."""
     if os.environ.get('BASISREMY_PYGAMMA_RUNTIME') in ('docker', 'env'):
         return os.environ['BASISREMY_PYGAMMA_RUNTIME']
     marker = _docker_marker()
@@ -187,7 +189,8 @@ def run_worker(job: dict, timeout: 'float | None' = None,
                stop_event=None) -> dict:
     """Run one simulation job; returns the worker's basis dict.
 
-    runtime 'env' uses the uv side-environment; 'docker' runs the worker in
+    runtime 'env' uses the uv side-environment (or the interpreter given as
+    ``python``); 'docker' runs the worker in
     the linux/amd64 PyGAMMA image (isolated from any host Rosetta state).
     No time limit by default: Vespa's own choline systems (nine methyl
     protons, GPC with a real 14N) run for many minutes. Setting
