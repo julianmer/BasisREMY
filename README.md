@@ -22,10 +22,10 @@ A tool for generating study-specific basis sets directly from raw MRS data, inte
 
 ## Installation
 
-Download this repository, unpack it and double-click `Install BasisREMY.command` (Mac),
-`Install BasisREMY.bat` (Windows) or `Install BasisREMY.sh` (Linux). Each installs BasisREMY
-with Python, Octave and R into a folder of its own (`~/.basisremy`). BasisREMY then opens
-from Applications, the Start menu and the desktop, or the app menu.
+Download this repository, unpack it, and double-click `Install BasisREMY.command` (Mac),
+`Install BasisREMY.bat` (Windows), or `Install BasisREMY.sh` (Linux). Each installs BasisREMY
+with Python, Octave, R, and the engines' code into a folder of its own (`~/.basisremy`).
+BasisREMY then opens from Applications, the Start menu and the desktop, or the app menu.
 
 
 ## The GUI
@@ -49,7 +49,7 @@ pip install basisremy
 ```
 
 With [uv](https://docs.astral.sh/uv/), `uvx basisremy` opens the GUI without installing
-anything first. Simulating then needs an Octave for FID-A, Spinach and MRSCloud, and R
+anything first. Simulating then needs an Octave for FID-A, Spinach, and MRSCloud, and R
 for spant, or Docker in their place; FSL-MRS and Vespa need neither. The simulation engines'
 own code is fetched on first use, at the version BasisREMY pins.
 [Install](https://julianmer.github.io/BasisREMY/install/) has the details, and
