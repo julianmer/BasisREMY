@@ -30,32 +30,13 @@ from Applications, the Start menu and the desktop, or the app menu.
 
 ## The GUI
 
-```bash
-basisremy
-```
-
-Three steps: **Data** (drop a scan, and BasisREMY reads its header), **Parameters** (the
-engine, the sequence and every value, each marked by where it comes from: the data file, a
-recommended value, you, or missing) and **Simulate** (the basis set, plotted, and exported
-in LCModel, jMRUI, FSL-MRS, Osprey, FID-A, INSPECTOR, ProFit, MARSS, MRSCloud or
-SpinWizard/JET format).
+Three steps: **Data** (drop a scan), **Parameters** (check what BasisREMY read from the file
+and what it recommends), and **Simulate** (plot the basis set and export it in LCModel, jMRUI,
+FSL-MRS, Osprey, FID-A, INSPECTOR, ProFit, MARSS, MRSCloud, or SpinWizard/JET format).
 
 ![The Parameters step for a Big GABA PRESS scan at 3 T](https://raw.githubusercontent.com/julianmer/BasisREMY/main/docs/images/gui/parameters.png)
 
-*The Parameters step for a Big GABA PRESS scan (TE 35 ms, 3 T): the values read from the
-file, and the echo split and linewidth BasisREMY recommends.*
-
-![The basis set of that scan, simulated by FSL-MRS](https://raw.githubusercontent.com/julianmer/BasisREMY/main/docs/images/gui/simulate.png)
-
-*The basis set of that scan, simulated by FSL-MRS.*
-
-The wand next to the sequence file opens the sequence designer: the sequence, its timings
-and a pulse for each role, saved as a Pulseq `.seq` file that the engines run.
-
-![The sequence designer: PRESS at TE 35 ms with a sinc refocusing pulse](https://raw.githubusercontent.com/julianmer/BasisREMY/main/docs/images/gui/designer.png)
-
-*PRESS at TE 35 ms with BasisREMY's standard sinc refocusing pulse; the chips show the
-engines that run it.* See [GUI](https://julianmer.github.io/BasisREMY/gui/).
+See [GUI](https://julianmer.github.io/BasisREMY/gui/) for a walk-through.
 
 
 ## For developers
