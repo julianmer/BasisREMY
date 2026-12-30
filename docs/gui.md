@@ -7,7 +7,9 @@ basisremy
 The GUI opens in a window of its own (pywebview), or in the browser with `--browser`. It walks
 through three steps, shown as a stepper at the top: **Data**, **Parameters**, and **Simulate**.
 A finished step can be clicked to go back to it. The light or dark theme follows the system,
-and the toggle in the top-right corner changes it.
+and the toggle in the top-right corner changes it. **Run in Docker**, next to it, runs the
+engines in Docker instead of the installed Octave, R, and PyGAMMA; it needs Docker running
+and says so when it is not. FSL-MRS always runs in Python.
 
 ![BasisREMY's workflow](https://raw.githubusercontent.com/julianmer/BasisREMY/main/basisremy/assets/imgs/basisremy_workflow_v2.png)
 

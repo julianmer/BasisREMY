@@ -75,6 +75,9 @@ A local Octave counts only where it loads the signal package. Docker is the fall
 runtime is missing, BasisREMY builds its own image on first use (Octave 11.3, or R with
 spant). `BASISREMY_NO_DOCKER=1` turns Docker off.
 
+To run everything in Docker instead, switch on **Run in Docker** at the top of the GUI: it
+sets the three `..._RUNTIME` variables to `docker` while the GUI is open.
+
 Other settings:
 
 | Variable | Effect |

@@ -61,6 +61,13 @@ the signal package, a local R with spant) and starts nothing.
     the Python package alone, install Octave and its signal package, or start Docker. See
     [Runtimes](install.md#runtimes). FSL-MRS and Vespa need neither.
 
+**An engine fails with the installed Octave, R, or PyGAMMA**
+:   Start Docker and switch on **Run in Docker** at the top of the GUI: the engines then run
+    in BasisREMY's own Docker images instead of the runtimes installed on this machine.
+
+**"Docker is not running"**
+:   **Run in Docker** is on, and no Docker answers. Start Docker, or switch it off.
+
 **"git is required to fetch simulation backends but was not found on PATH."**
 :   The code of FID-A, Spinach, MRSCloud, BasisSetSimulation, and the conversion toolbox is
     fetched with git: by the installer, or, with the Python package alone, the first time it

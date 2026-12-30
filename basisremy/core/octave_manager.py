@@ -65,6 +65,24 @@ def prefers_docker() -> bool:
     return os.environ.get('BASISREMY_OCTAVE_RUNTIME', '').lower() == 'docker'
 
 
+RUNTIME_VARS = ('BASISREMY_OCTAVE_RUNTIME', 'BASISREMY_SPANT_RUNTIME', 'BASISREMY_PYGAMMA_RUNTIME')
+
+
+def docker_mode() -> bool:
+    """True when Octave, spant, and PyGAMMA are all set to run in Docker (RUNTIME_VARS)."""
+    return all(os.environ.get(v, '').lower() == 'docker' for v in RUNTIME_VARS)
+
+
+def set_docker_mode(on: bool) -> None:
+    """Set Octave, spant, and PyGAMMA to run in Docker (the GUI's 'Run in Docker'), or back to
+    each runtime's own order. An Octave session that is already open stays as it is."""
+    for v in RUNTIME_VARS:
+        if on:
+            os.environ[v] = 'docker'
+        else:
+            os.environ.pop(v, None)
+
+
 def _cached(key):
     hit = _probe_cache.get(key)
     if hit and time.monotonic() - hit[0] < _PROBE_TTL_S:

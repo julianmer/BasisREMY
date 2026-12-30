@@ -565,3 +565,64 @@ async def test_results_stay_until_a_parameter_changes(user: User, apps, monkeypa
     app._update_param('TE', '35')
     assert not app._basis_set_valid and not app._step_unlocked['sim']
     assert float(app._sim_params['TE']) == 30                       # what the basis set is
+
+
+async def test_run_in_docker_switch(user: User, apps, monkeypatch) -> None:
+    """'Run in Docker' sets every runtime to Docker and closes the open Octave sessions; with no
+    Docker running it warns and stays off."""
+    import asyncio
+    from basisremy.core import octave_manager as om
+    for v in om.RUNTIME_VARS:
+        monkeypatch.delenv(v, raising=False)
+    running = {'docker': False}
+    monkeypatch.setattr(om.OctaveManager, 'check_docker_availability',
+                        lambda self: running['docker'])
+    await _open(user)
+    app = apps[-1]
+    switch = user.find(ui.switch).elements.pop()
+    switch.value = True
+    await user.should_see('Docker is not running. Start Docker, then switch this on again.')
+    assert not switch.value and not om.docker_mode()
+
+    class Session:
+        closed = False
+
+        def exit(self):
+            self.closed = True
+    session = Session()
+    fida = app.BasisREMY.backends[app.BasisREMY.categories['FID-A'][0]]
+    fida.octave = session
+    running['docker'] = True
+    switch.value = True
+    for _ in range(100):
+        if om.docker_mode():
+            break
+        await asyncio.sleep(0.05)
+    assert om.docker_mode() and switch.value and session.closed and fida.octave is None
+    switch.value = False
+    for _ in range(100):
+        if not om.docker_mode():
+            break
+        await asyncio.sleep(0.05)
+    assert not any(v in os.environ for v in om.RUNTIME_VARS)
+
+
+async def test_simulate_warns_when_docker_stopped(user: User, apps, monkeypatch) -> None:
+    """With 'Run in Docker' on and no Docker running, Simulate says so and starts nothing."""
+    from basisremy.core import octave_manager as om
+    for v in om.RUNTIME_VARS:
+        monkeypatch.setenv(v, 'docker')
+    monkeypatch.setattr(om.OctaveManager, 'check_docker_availability', lambda self: False)
+    await _open(user)
+    user.find('Skip').click()
+    seq = await _engine(user, 'Spant')
+    seq.value = 'PRESS'
+    await user.should_see('Simulate basis set')
+    app = apps[-1]
+    for key, value in (('TE', '30'), ('Bfield', '3'), ('Center Freq', '127.73'),
+                       ('Samples', '512'), ('Bandwidth', '2000')):
+        app._update_param(key, value)
+    assert app.simulate_button.enabled, app._sim_reason.text
+    user.find('Simulate basis set').click()
+    await user.should_see("'Run in Docker' is on, but Docker is not running.")
+    assert app._sim_thread is None

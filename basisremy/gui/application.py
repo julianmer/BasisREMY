@@ -34,6 +34,7 @@ import numpy as np
 from nicegui import app, background_tasks, run, ui
 
 # own
+from basisremy.core import octave_manager
 from basisremy.core.field import centre_ppm, gamma_mhz_per_t, nucleus_of
 from basisremy.core.parameter_registry import get as registry_get, metabolite_full_name
 from basisremy.gui.local_file_picker import LocalFilePicker
@@ -441,6 +442,12 @@ class BasisREMYApp:
                     "br-wordmark text-xl font-extrabold leading-none"
                 )
                 ui.space()
+                ui.switch(
+                    "Run in Docker", value=octave_manager.docker_mode(),
+                    on_change=self._toggle_docker,
+                ).props("dense").classes("br-muted text-sm").tooltip(
+                    "Runs the engines in Docker instead of the installed Octave, R, and "
+                    "PyGAMMA. FSL-MRS always runs in Python.")
                 toggle = ui.button(
                     icon="dark_mode", on_click=self._toggle_theme
                 ).props("flat round dense").classes("br-muted")
@@ -458,6 +465,25 @@ class BasisREMYApp:
             "document.body.classList.contains('body--dark')"
         )
         self.darkmode.value = not is_dark
+
+    async def _toggle_docker(self, e) -> None:
+        if e.value == octave_manager.docker_mode():
+            return                                   # the switch set back below
+        if self._sim_thread is not None and self._sim_thread.is_alive():
+            ui.notify("Stop the simulation before switching to or from Docker.", type="warning")
+            e.sender.value = not e.value
+            return
+        if e.value and not await run.io_bound(
+                octave_manager.OctaveManager().check_docker_availability):
+            ui.notify("Docker is not running. Start Docker, then switch this on again.",
+                      type="warning")
+            e.sender.value = False
+            return
+        octave_manager.set_docker_mode(e.value)
+        for backend in self.BasisREMY.backends.values():   # the next run opens Octave anew
+            if backend.octave is not None:
+                backend.octave.exit()
+                backend.octave = None
 
     # ============================================================== stepper
     def _stepper(self) -> None:
@@ -1073,6 +1099,12 @@ class BasisREMYApp:
             self._sim_launching = False
             return
         try:
+            if (octave_manager.docker_mode() and backend.category != 'FSL-MRS'
+                    and not await run.io_bound(
+                        octave_manager.OctaveManager().check_docker_availability)):
+                ui.notify("'Run in Docker' is on, but Docker is not running. Start Docker, "
+                          "or switch it off.", type="warning")
+                return
             if backend.requires_octave and backend.octave is None:
                 from basisremy.core.octave_manager import OctaveManager
                 manager = OctaveManager()

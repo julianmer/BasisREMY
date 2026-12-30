@@ -197,3 +197,17 @@ def test_docker_octave_writes_as_the_user(tmp_path, monkeypatch):
         assert (tmp_path / 'old.txt').stat().st_uid == os.getuid()
     finally:
         octave.stop_container()
+
+
+def test_docker_mode_sets_every_runtime(monkeypatch):
+    """'Run in Docker' sets Octave, spant, and PyGAMMA to Docker at once, and back."""
+    from basisremy.core import octave_manager as om, pygamma_manager, spant_manager
+    for v in om.RUNTIME_VARS:
+        monkeypatch.delenv(v, raising=False)
+    assert not om.docker_mode() and not om.prefers_docker()
+    om.set_docker_mode(True)
+    assert om.docker_mode() and om.prefers_docker()
+    assert spant_manager.preferred_runtime() == 'docker'
+    assert pygamma_manager.preferred_runtime() == 'docker'
+    om.set_docker_mode(False)
+    assert not om.docker_mode() and not any(v in os.environ for v in om.RUNTIME_VARS)
