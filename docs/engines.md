@@ -19,13 +19,25 @@ BasisREMY moves to the newest version of every engine.
 
 As the GUI offers it (`basisremy.core.sequence_setup.ROUTES`). *ideal*: ideal pulses; *shaped*:
 a pulse waveform for at least one role; *own pulses*: MRSCloud's own pulse sets. In the edited
-sequences marked *ideal*, the editing pulse is the engine's own.
+sequences marked *ideal*, the editing pulse is a Gaussian: spant's own, and on FSL-MRS the one
+BasisREMY's sequence description writes.
 
 --8<-- "build/docs/routes.md"
 
-Two engines also take a whole sequence file: FID-A a Pulseq `.seq` (PRESS, sLASER, STEAM, and
-MEGA-PRESS), and FSL-MRS its own sequence description, for any of its sequences. The sequence
-designer writes `.seq` files; see [GUI](gui.md#the-sequence-designer).
+A sequence file, such as a design saved by the [sequence designer](designer.md), reaches the
+engines in three ways:
+
+- **FSL-MRS** runs the whole file: every pulse, the timing, and the slabs. It takes a Pulseq
+  `.seq`, its own sequence description (`.json`), or the example sequence that comes with its
+  simulator (STEAM, 11 ms, 7 T).
+- **MRSCloud** takes a design for PRESS and sLASER and their MEGA, HERMES, and HERCULES
+  variants: the design's refocusing and editing pulses, its timing, and its slab. The
+  excitation stays ideal.
+- **The other engines** take the design's pulses and timings one by one, through the routes of
+  the table above.
+
+In a script, `BasisREMY.load_sequence` reads a Pulseq `.seq` into FID-A's shaped routes
+(PRESS, sLASER, STEAM, and MEGA-PRESS).
 
 ## Defaults and levels
 
@@ -36,7 +48,8 @@ designer writes `.seq` files; see [GUI](gui.md#the-sequence-designer).
 - **Levels** are each engine's own. BasisREMY does not scale the engines to one another, so
   basis sets from two engines can differ by a constant factor.
 - **Pulses**: where an engine plays a waveform, BasisREMY gives it its own standard pulses (or
-  yours) rather than the engine's example files.
+  yours) rather than the engine's example files. MRSCloud is the exception: without a
+  design, it plays its own pulse sets.
 
 ## Where BasisREMY differs
 
@@ -73,7 +86,11 @@ Each of these is kept on purpose; the reason is in the code next to it.
 
 **MRSCloud**
 
-- HERMES and HERCULES run at the scan's TE; MRSCloud's own runner fixes 80 ms.
+- HERMES and HERCULES with PRESS run at the scan's TE; MRSCloud's own runner fixes 80 ms.
+  With sLASER, the edited sequences keep MRSCloud's fixed 80 ms timing, unless a design
+  brings its own.
+- sLASER: MRSCloud's GOIA-WURST refocusing files are not part of its public code. Unless you
+  give the file, BasisREMY's generated GOIA-WURST stands in (100 points, 4.5 ms, 10 kHz).
 - MRSCloud simulates at its own carrier, 3.0 ppm; BasisREMY moves the result to 4.65 ppm.
 - *Universal* is the default mode.
 
@@ -81,3 +98,17 @@ Each of these is kept on purpose; the reason is in the code next to it.
 
 - spant's signals rotate the other way round; BasisREMY conjugates them so that every
   resonance sits at its own shift.
+
+**Spinach**
+
+- Spinach publishes no ready MRS sequences of these kinds. The sequences are BasisREMY's,
+  written with Spinach's functions, on FID-A's spin systems and with FID-A's timings.
+- Spinach is written for MATLAB. BasisREMY runs it on Octave with a source patch and a few
+  stand-in functions, and with Spinach's start-up checks switched off.
+
+**BasisSetSimulation (Custom)**
+
+- Its pulse loader shows the inversion point it suggests and lets you pick another in a
+  dialog. BasisREMY keeps the suggested point, unless **B1max** is set.
+- No 0 ppm reference singlet is added to a basis function; BasisSetSimulation's LCModel
+  workflow adds one.

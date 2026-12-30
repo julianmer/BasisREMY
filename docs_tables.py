@@ -97,7 +97,7 @@ def versions_table() -> str:
         raise SystemExit("docs_tables: no fsl-denmatsim version in basisremy/vendor/__init__.py")
     url = {name: externals.REGISTRY[name][0].removesuffix('.git')
            for name in ('fidA', 'spinach', 'mrscloud', 'jbss')}
-    fetched = 'fetched on first use'
+    fetched = 'fetched by the installer, or on first use'
     rows = [
         ('Engine', 'Runs in', 'Version', 'Code'),
         ('---', '---', '---', '---'),
