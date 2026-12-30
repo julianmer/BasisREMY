@@ -532,7 +532,7 @@ class TestSpantLive:
         (nuc = "31P", 0 Hz at 0 ppm), conjugated as every spant signal is (_fid)."""
         import subprocess
         ft = 17.235e6 * 7.0
-        out = '/data/out.csv' if _RUNTIME == 'docker' else str(tmp_path / 'out.csv')
+        out = '/data/out.csv' if _RUNTIME == 'docker' else (tmp_path / 'out.csv').as_posix()
         (tmp_path / 'alone.R').write_text(
             'suppressPackageStartupMessages(library(spant))\n'
             f'acq <- def_acq_paras(ft = {ft!r}, fs = 5000, N = 4096, ref = 0, nuc = "31P")\n'
