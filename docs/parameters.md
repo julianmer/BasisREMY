@@ -28,7 +28,7 @@ What is particular to an engine. *Engines* names the engines whose sheet shows t
 
 --8<-- "build/docs/parameters_engine.md"
 
-Three engine options keep the same pulses and sit in this card as a choice:
+Three engine options sit in this card as a choice:
 
 | Engine | Option | Choices |
 |---|---|---|

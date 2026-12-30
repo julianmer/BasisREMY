@@ -15,12 +15,14 @@ and save the design as a Pulseq `.seq` file, which is selected in the sheet stra
 | Timings | TE1 and TE2 for PRESS and MEGA-PRESS; TE1, TE2, and TE3 for sLASER and MEGA-sLASER; TM for STEAM; HERMES and HERCULES take those of their MEGA layout |
 | Pulses | one for each role: excitation, refocusing, and, in an edited sequence, editing |
 | Editing | ON and OFF in ppm for the MEGA sequences; the targets of the sub-experiments A to D for HERMES and HERCULES, where two targets make a dual-lobe pulse |
-| Voxel | the three sizes in cm, once the excitation or the refocusing pulse is not ideal: left-right, anterior-posterior, and cranio-caudal, selected by the excitation, the first, and the second refocusing pulse |
+| Voxel | the three sizes in cm, once the excitation or the refocusing pulse is not ideal: left-right, anterior-posterior, and cranio-caudal, selected in PRESS by the excitation, the first, and the second refocusing pulse (sLASER: the excitation and the two refocusing pairs; STEAM: the three excitations) |
 
-The designer opens with a recommended design: ideal excitation and refocusing, a shaped
-editing pulse in an edited sequence, and a symmetric timing where the header does not hold the
-scan's own. Values the scan or the sheet gave are kept. Each value carries the same marks as
-on the sheet, and hovering a recommended one names its source.
+The designer opens with a recommended design: ideal excitation and refocusing (the scan's own
+pulses where the header stores their waveforms), a shaped editing pulse in an edited sequence,
+and a recommended timing where the header does not hold the scan's own: a symmetric split, or,
+for MEGA-PRESS, HERMES, and HERCULES, the split of the universal sequences (Saleh et al.,
+2019). Values the scan or the sheet gave are kept. Each value carries the same marks as on
+the sheet, and hovering a recommended one names its source.
 
 HERMES and HERCULES start from these targets, in MRSCloud's order:
 

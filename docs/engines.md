@@ -59,8 +59,8 @@ Each of these is kept on purpose; the reason is in the code next to it.
 
 - Shaped STEAM and pulse-acquire: FID-A's `sim_shapedRF` takes a loaded excitation pulse as
   calibrated for 180°, so a 90° pulse would play at 45°. BasisREMY doubles the pulse's `tw1`.
-- Semi-LASER, *Standard*: FID-A's fast spatial method with coherence-order filtering in place
-  of the phase cycle; *Phase cycled* keeps FID-A's own 4-step cycle.
+- Semi-LASER, *Fast (Zhang 2017)*: FID-A's fast spatial method with coherence-order filtering
+  in place of the phase cycle; *4-step phase cycle* keeps FID-A's own cycle.
 - Fully shaped MEGA-PRESS: `sim_megapress_shaped`'s chain with coherence-order filters in
   place of its phase cycle.
 - Semi-LASER does not call FID-A's `sim_semiLASER_shaped`, which ignores its center frequency

@@ -45,7 +45,7 @@ instance:
 | `FSL-MRS` | FSL-MRS | PRESS, sLASER, STEAM, LASER, and the edited sequences, or a sequence file |
 | `Spinach`, `SpinachPressShaped`, `SpinachSemiLaserShaped` | Spinach | ideal and shaped |
 | `Vespa` | Vespa | PRESS, shaped PRESS, STEAM, and Spin Echo |
-| `Spant` | spant | PRESS, shaped PRESS, sLASER, STEAM, Spin Echo, MEGA-PRESS, pulse-acquire |
+| `Spant` | spant | PRESS, shaped PRESS, sLASER, STEAM, Spin Echo, MEGA-PRESS, and pulse-acquire |
 | `MRSCloud` | MRSCloud | its own sequences and pulse sets |
 | `CustomSLaser` | BasisSetSimulation (experimental) | semi-LASER with a refocusing waveform |
 

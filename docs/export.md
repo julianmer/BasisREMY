@@ -3,7 +3,8 @@
 **Export basis…** in the Simulate step, or `export()` in a script, writes the basis set in
 the format of a fitting program. The
 [MRS Basis Set Conversion Toolbox](https://github.com/igweckay/MRS-Basis-Set-Conversion-Toolbox)
-writes the files; BasisREMY fetches it the first time you export.
+writes the files; the installer brings it, and otherwise BasisREMY fetches it the first time
+you export.
 
 | Format | In the GUI | In a script | Written as |
 |---|---|---|---|
