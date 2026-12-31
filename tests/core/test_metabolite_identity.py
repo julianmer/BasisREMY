@@ -80,8 +80,9 @@ def test_translate_keeps_order_and_dedupes():
 
 @pytest.mark.parametrize("cls", _all_backend_classes(), ids=lambda c: c.__name__)
 def test_backend_keys_have_unique_identities(cls):
-    keys = list(cls().metabs)
-    idents = [metabolite_identity(k) for k in keys]
+    backend = cls()
+    keys = list(backend.metabs)
+    idents = [metabolite_identity(k, getattr(backend, 'category', None)) for k in keys]
     dupes = {i for i in idents if idents.count(i) > 1}
     assert not dupes, f"{cls.__name__}: several native keys share an identity: {dupes}"
 
@@ -127,3 +128,52 @@ def test_ace_is_named_as_each_engine_means_it():
     assert metabolite_full_name('ace', 'Spant') == 'Acetone'
     assert metabolite_full_name('Ace', 'FID-A') == 'Acetate'
     assert metabolite_full_name('Ace') == 'Acetate'
+
+
+def test_ace_identity_follows_the_engine():
+    acetate, acetone = metabolite_identity('Ace', 'FID-A'), metabolite_identity('Ace', 'MRSCloud')
+    assert acetate != acetone
+    assert metabolite_identity('ace', 'Spant') == acetone
+    assert metabolite_identity('AcO', 'MRSCloud') == acetate
+    assert metabolite_identity('Ace', 'FSL-MRS') == acetate == metabolite_identity('Ace', 'Custom')
+    mrscloud = ['Ace', 'AcO', 'NAA']
+    assert translate_metabolites(['Ace'], mrscloud, source='FID-A', target='MRSCloud') == ['AcO']
+    assert translate_metabolites(['Ace'], ['ace', 'naa'], source='FID-A', target='Spant') == []
+    assert translate_metabolites(['Ace'], ['ace', 'naa'], source='MRSCloud', target='Spant') == ['ace']
+
+
+def test_ace_carries_over_as_the_same_compound():
+    from basisremy.backends.fida_backends import FidaIdeal
+    from basisremy.backends.mrscloud_backend import MRSCloudBackend
+    from basisremy.backends.spant_backend import SpantBackend
+
+    fida = FidaIdeal()
+    fida.metabs['Ace'] = True                       # acetate
+
+    mrs = MRSCloudBackend()
+    mrs.update_from_backend(fida)
+    assert mrs.metabs['AcO'] is True and mrs.metabs['Ace'] is False
+
+    spant = SpantBackend()
+    spant.update_from_backend(fida)
+    assert spant.metabs['ace'] is False             # spant's 'ace' is acetone
+
+    mrs.metabs['Ace'] = True                        # acetone
+    mrs.metabs['AcO'] = False
+    spant.update_from_backend(mrs)
+    assert spant.metabs['ace'] is True
+    back = FidaIdeal()
+    back.metabs['Ace'] = True
+    back.update_from_backend(mrs)
+    assert back.metabs['Ace'] is False              # MRSCloud's acetate ('AcO') is off
+
+
+def test_ace_carries_over_on_engine_switch():
+    from basisremy.core.basisremy import BasisREMY
+    br = BasisREMY()
+    br.set_backend('FidaIdeal')
+    br.backend.metabs['Ace'] = True
+    br.set_backend('MRSCloud')
+    assert br.backend.metabs['AcO'] is True and br.backend.metabs['Ace'] is False
+    br.set_backend('Spant')
+    assert br.backend.metabs['ace'] is False

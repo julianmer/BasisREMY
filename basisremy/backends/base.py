@@ -242,10 +242,11 @@ class Backend:
 
         # Metabolite on/off state moves by identity ('Ins' → 'mI' → 'ins'), see
         # core/metabolite_identity.py; names without a counterpart are left alone.
-        carried = {metabolite_identity(k): v for k, v in backend.metabs.items()}
+        theirs, ours = getattr(backend, 'category', None), getattr(self, 'category', None)
+        carried = {metabolite_identity(k, theirs): v for k, v in backend.metabs.items()}
         for k in self.metabs:
-            if metabolite_identity(k) in carried:
-                self.metabs[k] = carried[metabolite_identity(k)]
+            if metabolite_identity(k, ours) in carried:
+                self.metabs[k] = carried[metabolite_identity(k, ours)]
         # a word one engine takes in a numeric field (spant's 'per molecule') is no value here
         self.mandatory_params.update({k: v for k, v in backend.mandatory_params.items()
                                       if k in self.mandatory_params and k not in _skip
