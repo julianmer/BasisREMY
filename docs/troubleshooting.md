@@ -16,9 +16,9 @@ the signal package, a local R with spant) and starts nothing.
     data. [Data formats](data.md) lists what it reads.
 
 **"No header could be read from …"**
-:   The file was opened, but no reader found a header in it. A file from the `example_data/`
-    folder of a ZIP download is a Git LFS placeholder, not a scan: take the scan from GitHub
-    itself, as the [tutorial](tutorial.md#2-get-the-example-scan) does.
+:   The file was opened, but no reader found a header in it. In a clone made without Git LFS,
+    the GE and Siemens files in `example_data/` are placeholders, not scans: run
+    `git lfs pull`.
 
 **The Sequence is empty after reading**
 :   The protocol name does not tell the sequence. Pick it in **Sequence**: the list marks

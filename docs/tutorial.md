@@ -9,16 +9,16 @@ Run the installer for your system ([Install](install.md)) and open BasisREMY.
 
 ## 2. Get the example scan
 
-Download the two files of the Philips example into one folder:
+The Philips example is in the folder you downloaded for the installer, under
+`example_data/BigGABA_P1P_S01/`. Without that folder, download its two files into one folder:
 
 - [S01_PRESS_35_act.SPAR](https://github.com/julianmer/BasisREMY/raw/main/example_data/BigGABA_P1P_S01/S01_PRESS_35_act.SPAR)
 - [S01_PRESS_35_act.SDAT](https://github.com/julianmer/BasisREMY/raw/main/example_data/BigGABA_P1P_S01/S01_PRESS_35_act.SDAT)
 
 !!! note
-    The example scans are stored with Git LFS. A copy of BasisREMY downloaded from GitHub as
-    a ZIP holds only small placeholder files in `example_data/`, so take the scan from the
-    links above. The Big GABA files are CC BY-NC 4.0; `example_data/README.md` has their
-    terms and the citations their source asks for.
+    The Big GABA files are CC BY-NC 4.0; `example_data/README.md` has their terms and the
+    citations their source asks for. The larger GE and Siemens examples are not in a ZIP
+    download; that file says where to get them.
 
 ## 3. Read the scan
 

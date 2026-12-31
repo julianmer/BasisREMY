@@ -11,6 +11,10 @@ Big GABA multi-site study: unchanged copies of the files of subject S01 in the P
 `G1_P`, `P1_P` and `S1_P` of the Big GABA repository on NITRC (de-identified by the Big GABA
 authors), https://www.nitrc.org/projects/biggaba/
 
+The GE and Siemens files are large and stored with Git LFS, so a ZIP download of BasisREMY
+leaves their folders out: take them from GitHub (open the file, then **Download**) or run
+`git lfs pull` in a clone. The Philips files are in every download.
+
 License: Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0),
 https://creativecommons.org/licenses/by-nc/4.0/ . The data may be shared and adapted for
 non-commercial purposes with attribution.

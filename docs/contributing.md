@@ -18,7 +18,8 @@ uv sync --extra dev
 uv run basisremy
 ```
 
-The example scans under `example_data/` are stored with Git LFS; `git lfs pull` fetches them.
+The GE and Siemens example scans under `example_data/` are stored with Git LFS; `git lfs pull`
+fetches them.
 
 ## Tests
 

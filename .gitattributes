@@ -1,3 +1,9 @@
 example_data/** filter=lfs diff=lfs merge=lfs -text
 # licence and provenance notes stay readable on GitHub (no LFS pointer)
 example_data/**/*.md !filter !diff !merge text
+# the small scans are stored as they are, so a ZIP download holds them
+example_data/BigGABA_P1P_S01/** !filter !diff !merge
+example_data/pulseq_tutorial/06_PRESS_center.* !filter !diff !merge
+# the big scans stay in LFS and out of ZIP downloads, where they would be placeholders
+example_data/BigGABA_G1P_S01 export-ignore
+example_data/BigGABA_S1P_S01 export-ignore
