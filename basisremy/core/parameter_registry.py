@@ -524,10 +524,8 @@ def get(param: str) -> ParamInfo:
 # Full names for the abbreviations the backends use. Display-only — the keys
 # passed to the simulation engines stay each library's own convention.
 METABOLITE_NAMES: dict[str, str] = {
-    # TODO (needs a human): meanings of 'Oac', 'AcO', 'Hist', 'EA' are
-    # unverified in the upstream sources — deliberately left without
-    # tooltips rather than guessed.
     "AcAc": "Acetoacetate",
+    "AcO": "Acetate",
     "Ace": "Acetate",
     "Acn": "Acetone",
     "Ala": "Alanine",
@@ -538,6 +536,7 @@ METABOLITE_NAMES: dict[str, str] = {
     "Cit": "Citrate",
     "Cr": "Creatine",
     "Cystat": "Cystathionine",
+    "EA": "Ethanolamine",
     "EtOH": "Ethanol",
     "GABA": "γ-Aminobutyric acid",
     "GABA_gov": "γ-Aminobutyric acid (Govindaraju values)",
@@ -582,6 +581,7 @@ METABOLITE_NAMES: dict[str, str] = {
     "Val": "Valine",
     "bHB": "β-Hydroxybutyrate",
     "bHG": "2-Hydroxyglutarate",
+    "hTau": "Hypotaurine",
     "iLe": "Isoleucine",
     "mI": "myo-Inositol",
     "sI": "scyllo-Inositol",
@@ -596,6 +596,20 @@ METABOLITE_NAMES: dict[str, str] = {
     "mm14": "Macromolecule (1.4 ppm)",
     "mm17": "Macromolecule (1.7 ppm)",
     "mm20": "Macromolecule (2.0 ppm)",
+    "mm_3t": "Macromolecule signal at 3 T",
+    "cho": "Choline",
+    "glyc": "Glycerol",
+    "naa2": "N-Acetylaspartate (with the 7.82 ppm resonance)",
+    "naa_rt": "N-Acetylaspartate (room-temperature phantom values)",
+    "gaba_rt": "γ-Aminobutyric acid (room-temperature phantom values)",
+    "gaba_jn": "γ-Aminobutyric acid (Near et al. 2013 values)",
+    "glu_rt": "Glutamate (room-temperature phantom values)",
+    "lac_rt": "Lactate (room-temperature phantom values)",
+    "ins_rt": "myo-Inositol (room-temperature phantom values)",
+    "cr_ch2_rt": "Creatine CH2 group",
+    "cr_ch3_rt": "Creatine CH3 group",
+    "naag_ch3": "N-Acetylaspartylglutamate (acetyl group only)",
+    "m_cr_ch2": "Inverted creatine CH2 group",
     # spant's 31P molecules, with spant's own full names
     "atp_31p": "Adenosine triphosphate (31P)",
     "gpc_31p": "Glycerophosphocholine (31P)",
@@ -611,10 +625,22 @@ METABOLITE_NAMES: dict[str, str] = {
 
 _METABOLITE_NAMES_CI = {k.lower(): v for k, v in METABOLITE_NAMES.items()}
 
+# Abbreviations that mean another compound in one engine, keyed by the backend's category.
+# 'Ace' resonates at 2.22 ppm in MRSCloud's and spant's own spin systems (acetone; MRSCloud's
+# acetate is 'AcO') and at 1.90 ppm in FID-A's and FSL-MRS's (acetate).
+_ENGINE_METABOLITE_NAMES: dict[str, dict[str, str]] = {
+    "MRSCloud": {"Ace": "Acetone"},
+    "Spant": {"ace": "Acetone"},
+}
 
-def metabolite_full_name(abbr: str) -> "str | None":
+
+def metabolite_full_name(abbr: str, engine: "str | None" = None) -> "str | None":
     """Full display name for a metabolite abbreviation, or None if unknown
-    (case-insensitive: spant uses lower-case keys such as 'naa')."""
+    (case-insensitive: spant uses lower-case keys such as 'naa'). `engine` is the backend's
+    category: an abbreviation can name another compound there."""
+    own = _ENGINE_METABOLITE_NAMES.get(engine, {}).get(str(abbr))
+    if own is not None:
+        return own
     name = METABOLITE_NAMES.get(str(abbr))
     if name is None:
         name = _METABOLITE_NAMES_CI.get(str(abbr).lower())

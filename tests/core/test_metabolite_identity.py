@@ -108,3 +108,22 @@ def test_update_from_backend_carries_selection_across_names():
     spant = SpantBackend()
     spant.update_from_backend(mrs)
     assert spant.metabs['ins'] is True and spant.metabs['naa'] is True and spant.metabs['sins'] is False
+
+
+@pytest.mark.parametrize("cls", _all_backend_classes(), ids=lambda c: c.__name__)
+def test_backend_keys_have_display_names(cls):
+    from basisremy.core.parameter_registry import metabolite_full_name
+    backend = cls()
+    engine = getattr(backend, 'category', None)
+    missing = [k for k in backend.metabs if not metabolite_full_name(k, engine)]
+    assert not missing, f"{cls.__name__}: no display name for {missing}"
+
+
+def test_ace_is_named_as_each_engine_means_it():
+    # read from the engines' own spin systems: 2.22 ppm in MRSCloud and spant, 1.90 ppm elsewhere
+    from basisremy.core.parameter_registry import metabolite_full_name
+    assert metabolite_full_name('Ace', 'MRSCloud') == 'Acetone'
+    assert metabolite_full_name('AcO', 'MRSCloud') == 'Acetate'
+    assert metabolite_full_name('ace', 'Spant') == 'Acetone'
+    assert metabolite_full_name('Ace', 'FID-A') == 'Acetate'
+    assert metabolite_full_name('Ace') == 'Acetate'

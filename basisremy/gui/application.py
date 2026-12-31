@@ -949,7 +949,8 @@ class BasisREMYApp:
                         cb = ui.checkbox(metab, value=metab in selected).props(
                             "dense"
                         ).classes("text-sm")
-                        full = metabolite_full_name(metab)
+                        full = metabolite_full_name(
+                            metab, getattr(backend, 'category', None))
                         if full:
                             cb.tooltip(full)
                         cb.on_value_change(self._update_metabs)
