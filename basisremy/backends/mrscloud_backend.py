@@ -19,8 +19,8 @@
 #     Lys, Glc) simulate slowly — flagged with TODO.                                               #
 #   - MEGA returns '<metab> (ON)' / '(OFF)' / '(DIFF)' entries (DIFF = ON − OFF, as the FID-A      #
 #     backends do). HERMES / HERCULES return the four sub-experiments '(A)' … '(D)' (editing       #
-#     pulses at the scheme's offsets, in MRSCloud's order) and their '(SUM)'; the GABA / GSH       #
-#     difference combinations are a TODO (see run_simulation).                                     #
+#     pulses at the scheme's offsets, in MRSCloud's order), their '(SUM)', and the difference      #
+#     spectra '(DIFF1)' / '(DIFF2)', named as Osprey does.                                         #
 #                                                                                                  #
 ####################################################################################################
 
