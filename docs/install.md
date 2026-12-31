@@ -72,8 +72,9 @@ does the same at any time.
 | FSL-MRS | Python | in the package |
 
 A local Octave counts only where it loads the signal package. Docker is the fallback: where a
-runtime is missing, BasisREMY builds its own image on first use (Octave 11.3, or R with
-spant). `BASISREMY_NO_DOCKER=1` keeps the Octave engines off Docker; BasisREMY's own tests
+runtime is missing, BasisREMY gets its own image on first use. The Octave 11.3 image is
+downloaded, or built on your machine where the download fails; the image with R and spant is
+built. `BASISREMY_NO_DOCKER=1` keeps the Octave engines off Docker; BasisREMY's own tests
 use it.
 
 To run everything in Docker instead, switch on **Run in Docker** at the top of the GUI: it

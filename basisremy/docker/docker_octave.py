@@ -50,6 +50,9 @@ def _host_user():
 class DockerOctave:
     # must match the LABEL in docker/dockerfile; bump both to force a rebuild
     IMAGE_VERSION = 'lean-3'      # lean-3: Octave 11.3 (Debian snapshot 18 Dec 2026)
+    # the same image, built from docker/dockerfile and published under the tag IMAGE_VERSION by
+    # .github/workflows/docker-image.yml; fetched before a build here is tried
+    PREBUILT_IMAGE = 'ghcr.io/julianmer/basisremy-octave'
 
     # Default ``addpath`` prefix for the bundled adapter scripts, relative to
     # ``/workspace`` (the container working dir). ``__init__`` overrides this
@@ -250,19 +253,40 @@ class DockerOctave:
             )
             print(f"✓ Docker container '{container_name}' created successfully")
 
-    def _ensure_octave_image(self):
-        """Build or get BasisREMY Octave Docker image"""
-        image_name = 'basisremy-octave:latest'
+    def _pull_prebuilt(self, image_name):
+        """Fetch the published image and tag it `image_name`. False where that fails (offline,
+        no image for this machine, another version), so the caller builds it instead."""
+        source = f'{self.PREBUILT_IMAGE}:{self.IMAGE_VERSION}'
+        print(f"Downloading the BasisREMY Octave Docker image ({source})...")
+        try:
+            image = self.client.images.pull(self.PREBUILT_IMAGE, tag=self.IMAGE_VERSION)
+            if image.labels.get('org.basisremy.octave-image') != self.IMAGE_VERSION:
+                raise RuntimeError(f"{source} is not the {self.IMAGE_VERSION} image")
+            image.tag(*image_name.split(':'))
+        except Exception as exc:  # noqa: BLE001
+            print(f"  (not downloaded: {exc})")
+            return False
+        print(f"✓ Using the downloaded Docker image '{image_name}'")
+        return True
 
-        # TODO: In the future, attempt to pull a prebuilt image from a registry before building locally
-        # This will avoid long local builds and provide a better user experience:
-        #   try:
-        #       print(f"Pulling prebuilt Docker image '{image_name}'...")
-        #       self.client.images.pull('yourregistry/basisremy-octave:latest')
-        #       print(f"✓ Using prebuilt Docker image '{image_name}'")
-        #       return
-        #   except docker.errors.ImageNotFound:
-        #       print("Prebuilt image not found, building locally...")
+    def _remove_stale(self, stale_image):
+        """Free the space of the image a new one replaced (it is untagged now; containers still
+        using it are recreated by __init__)."""
+        if stale_image is None:
+            return
+        try:
+            for c in self.client.containers.list(all=True,
+                                                 filters={'ancestor': stale_image.id}):
+                c.remove(force=True)
+            self.client.images.remove(stale_image.id, force=True)
+            print("✓ Removed the previous Octave image")
+        except Exception as exc:  # noqa: BLE001
+            print(f"  (previous image left in place: {exc})")
+
+    def _ensure_octave_image(self):
+        """Get BasisREMY's Octave Docker image: the one here, else the published one, else a
+        build from the dockerfile."""
+        image_name = 'basisremy-octave:latest'
 
         stale_image = None
         try:
@@ -272,12 +296,15 @@ class DockerOctave:
                 # an image built from an older dockerfile (the original one
                 # carried the whole Python stack and weighed 16 GB) — rebuild
                 print(f"Docker image '{image_name}' comes from an older BasisREMY — "
-                      "rebuilding the lean Octave image...")
+                      "replacing it with the lean Octave image...")
                 stale_image = image
                 raise docker.errors.ImageNotFound(image_name)
             print(f"✓ Using existing Docker image '{image_name}'")
         except docker.errors.ImageNotFound:
-            # Image doesn't exist, build it
+            if self._pull_prebuilt(image_name):
+                self._remove_stale(stale_image)
+                return
+            # no image here and none to download: build it
             print("Building BasisREMY Octave Docker image (this may take a few minutes)...")
             print("=" * 80)
             try:
@@ -304,17 +331,7 @@ class DockerOctave:
 
                 print("=" * 80)
                 print("✓ BasisREMY Octave Docker image built successfully")
-                if stale_image is not None:
-                    # the old image is untagged now; free its space (containers
-                    # still using it are recreated by __init__)
-                    try:
-                        for c in self.client.containers.list(all=True,
-                                                             filters={'ancestor': stale_image.id}):
-                            c.remove(force=True)
-                        self.client.images.remove(stale_image.id, force=True)
-                        print("✓ Removed the previous Octave image")
-                    except Exception as exc:  # noqa: BLE001
-                        print(f"  (previous image left in place: {exc})")
+                self._remove_stale(stale_image)
             except docker.errors.BuildError as e:
                 print("=" * 80)
                 raise RuntimeError(

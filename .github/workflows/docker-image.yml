@@ -1,0 +1,58 @@
+####################################################################################################
+# Builds BasisREMY's Octave image (basisremy/docker/dockerfile) for Intel and ARM machines and     #
+# publishes it as ghcr.io/julianmer/basisremy-octave under the dockerfile's own label, e.g.        #
+# lean-3. BasisREMY downloads that image before it tries to build one on the user's machine        #
+# (DockerOctave._pull_prebuilt). Runs when the dockerfile changes, or by hand.                     #
+####################################################################################################
+name: docker image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - basisremy/docker/dockerfile
+      - .github/workflows/docker-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/julianmer/basisremy-octave
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build, check, and push
+        run: |
+          version=$(sed -n 's/^LABEL org.basisremy.octave-image="\(.*\)"$/\1/p' basisremy/docker/dockerfile)
+          test -n "$version"
+          tag="$IMAGE:$version-${{ matrix.arch }}"
+          docker build -t "$tag" \
+            --label org.opencontainers.image.source=https://github.com/julianmer/BasisREMY \
+            -f basisremy/docker/dockerfile basisremy/docker
+          docker run --rm "$tag" octave-cli --quiet --eval "pkg load signal control; disp(version())"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$tag"
+
+  publish:                      # one tag for both machines: Docker picks the matching image
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Join the two images under the version tag
+        run: |
+          version=$(sed -n 's/^LABEL org.basisremy.octave-image="\(.*\)"$/\1/p' basisremy/docker/dockerfile)
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$version" "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
+          docker buildx imagetools inspect "$IMAGE:$version"

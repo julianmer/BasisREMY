@@ -211,3 +211,92 @@ def test_docker_mode_sets_every_runtime(monkeypatch):
     assert pygamma_manager.preferred_runtime() == 'docker'
     om.set_docker_mode(False)
     assert not om.docker_mode() and not any(v in os.environ for v in om.RUNTIME_VARS)
+
+
+class _FakeImage:
+    def __init__(self, version, image_id='new'):
+        self.labels = {'org.basisremy.octave-image': version}
+        self.id, self.tagged = image_id, None
+
+    def tag(self, repository, tag):
+        self.tagged = f'{repository}:{tag}'
+
+
+class _FakeImages:
+    """Docker's images API as _ensure_octave_image uses it."""
+
+    def __init__(self, local=None, published=None):
+        self.local, self.published, self.removed = local, published, []
+
+    def get(self, name):
+        import docker
+        if self.local is None:
+            raise docker.errors.ImageNotFound(name)
+        return self.local
+
+    def pull(self, repository, tag=None):
+        self.pulled = f'{repository}:{tag}'
+        if self.published is None:
+            raise RuntimeError('no network')
+        return self.published
+
+    def remove(self, image_id, force=False):
+        self.removed.append(image_id)
+
+
+def _image_runner(images):
+    from types import SimpleNamespace
+    from basisremy.docker.docker_octave import DockerOctave
+    r = DockerOctave.__new__(DockerOctave)            # no Docker needed for what is tested
+    built = []
+    r.client = SimpleNamespace(
+        images=images,
+        containers=SimpleNamespace(list=lambda **kw: []),
+        api=SimpleNamespace(build=lambda **kw: built.append(kw) or []))
+    return r, built
+
+
+def test_octave_image_is_downloaded_before_it_is_built():
+    from basisremy.docker.docker_octave import DockerOctave
+    published = _FakeImage(DockerOctave.IMAGE_VERSION)
+    r, built = _image_runner(_FakeImages(published=published))
+    r._ensure_octave_image()
+    assert r.client.images.pulled == f'{DockerOctave.PREBUILT_IMAGE}:{DockerOctave.IMAGE_VERSION}'
+    assert published.tagged == 'basisremy-octave:latest' and not built
+
+
+def test_octave_image_is_built_where_the_download_fails():
+    from basisremy.docker.docker_octave import DockerOctave
+    r, built = _image_runner(_FakeImages(published=None))               # offline
+    r._ensure_octave_image()
+    assert len(built) == 1 and built[0]['tag'] == 'basisremy-octave:latest'
+
+    other = _FakeImage('lean-0')                                        # not this version's image
+    r, built = _image_runner(_FakeImages(published=other))
+    r._ensure_octave_image()
+    assert other.tagged is None and len(built) == 1
+
+
+def test_current_octave_image_is_kept_and_an_old_one_replaced():
+    from basisremy.docker.docker_octave import DockerOctave
+    images = _FakeImages(local=_FakeImage(DockerOctave.IMAGE_VERSION))
+    r, built = _image_runner(images)
+    r._ensure_octave_image()
+    assert not hasattr(images, 'pulled') and not built
+
+    images = _FakeImages(local=_FakeImage('lean-2', 'old'),
+                         published=_FakeImage(DockerOctave.IMAGE_VERSION))
+    r, built = _image_runner(images)
+    r._ensure_octave_image()
+    assert images.published.tagged == 'basisremy-octave:latest' and images.removed == ['old']
+    assert not built
+
+
+def test_published_image_tag_is_the_dockerfile_label():
+    # .github/workflows/docker-image.yml tags the image with the dockerfile's label
+    import re
+    import basisremy.docker.docker_octave as mod
+    from basisremy.docker.docker_octave import DockerOctave
+    text = open(os.path.join(os.path.dirname(mod.__file__), 'dockerfile')).read()
+    assert re.search(r'^LABEL org\.basisremy\.octave-image="(.*)"$', text, re.M).group(1) \
+        == DockerOctave.IMAGE_VERSION

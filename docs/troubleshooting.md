@@ -80,7 +80,8 @@ the signal package, a local R with spant) and starts nothing.
 
 **The first run of an engine takes long**
 :   On first use BasisREMY fetches the engine's code, and where a runtime is missing it
-    builds a Docker image or, for Vespa, an environment of its own. Later runs start at once.
+    downloads or builds a Docker image or, for Vespa, an environment of its own. Later runs
+    start at once.
 
 **"BasisREMY's simulation engines run from its runtime folder …"** (in a script)
 :   Call `basisremy.prepare_runtime()` at the start of the script and give file paths as
