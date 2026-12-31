@@ -196,6 +196,37 @@ class TestPyGammaManager:
             run_worker({'metabolites': {}}, python=_sys.executable, worker=worker, stop_event=stop)
         assert time.time() - t < 10
 
+    def test_pygamma_release_is_pinned(self):
+        """The environment and the Docker image install the same PyGAMMA release; the image tag
+        carries it, so a new pin gets a new image."""
+        from basisremy.core import pygamma_manager as m
+        v = m.PYGAMMA_VERSION
+        assert f'pygamma=={v}' in m._PACKAGES and f"'pygamma=={v}'" in m._DOCKERFILE
+        assert m._DOCKER_IMAGE == f'basisremy-pygamma:{v}'
+        assert m._PREBUILT_IMAGE == f'ghcr.io/julianmer/basisremy-pygamma:{v}'
+
+    def test_docker_image_is_downloaded_before_it_is_built(self, monkeypatch):
+        """The published image is fetched (the Intel one, on every machine) and tagged; a build
+        runs only where that fails, and nothing is fetched where the image is here."""
+        from basisremy.core import pygamma_manager as m
+        local, published = m._DOCKER_IMAGE, m._PREBUILT_IMAGE
+
+        def docker(fails):
+            calls = []
+            monkeypatch.setattr(
+                m.subprocess, 'run',
+                lambda cmd, **kw: calls.append(cmd[1:])
+                or m.subprocess.CompletedProcess(cmd, int(cmd[1] in fails), "", ""))
+            assert m.ensure_docker_image(log=lambda msg: None) == local
+            return calls
+
+        assert docker({'image'}) == [['image', 'inspect', local],
+                                     ['pull', '--platform', 'linux/amd64', published],
+                                     ['tag', published, local]]
+        built = docker({'image', 'pull'})                                    # offline
+        assert built[-1] == ['build', '--platform', 'linux/amd64', '-t', local, '-']
+        assert docker(set()) == [['image', 'inspect', local]]
+
 
 @pytest.mark.backend
 @pytest.mark.slow

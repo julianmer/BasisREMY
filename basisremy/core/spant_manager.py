@@ -157,27 +157,14 @@ def ensure_spant(rscript: str, log=print, timeout: float = 3600.0) -> str:
     return version
 
 
-def _pull_prebuilt(log, timeout: float) -> bool:
-    """Fetch the published image and tag it _DOCKER_IMAGE. False where that fails (offline, no
-    image for this machine or this spant version), so the caller builds it instead."""
-    log(f"Downloading the Spant Docker image ({_PREBUILT_IMAGE})...")
-    try:
-        for cmd in (['docker', 'pull', _PREBUILT_IMAGE],
-                    ['docker', 'tag', _PREBUILT_IMAGE, _DOCKER_IMAGE]):
-            if subprocess.run(cmd, capture_output=True, timeout=timeout).returncode != 0:
-                return False
-    except (subprocess.TimeoutExpired, OSError):
-        return False
-    return True
-
-
 def ensure_docker_image(log=print, timeout: float = 3600.0) -> str:
     """Get the spant Docker image on first use: the published one, else a build here."""
     have = subprocess.run(['docker', 'image', 'inspect', _DOCKER_IMAGE],
                           capture_output=True)
     if have.returncode == 0:
         return _DOCKER_IMAGE
-    if _pull_prebuilt(log, timeout):
+    from basisremy.core import pygamma_manager
+    if pygamma_manager.pull_docker_image(_PREBUILT_IMAGE, _DOCKER_IMAGE, log, timeout):
         log("✓ Spant Docker image ready")
         return _DOCKER_IMAGE
     log("Building the Spant Docker image (one-time; R compiles Spant and its "

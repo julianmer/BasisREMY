@@ -27,6 +27,10 @@ from basisremy.core.paths import runtime_root
 
 _WORKER = (Path(__file__).resolve().parents[1] / 'adapters' / 'backends'
            / 'pygamma_worker.py')
+# The PyGAMMA release this BasisREMY runs (the newest on PyPI); the image tag carries it, so a
+# new pin gets a new image
+PYGAMMA_VERSION = '4.3.4'
+_PACKAGES = (f'pygamma=={PYGAMMA_VERSION}', 'numpy<2')
 
 # uv python keys per platform for the newest cpython with a pygamma wheel
 _PY_KEYS = {
@@ -85,8 +89,7 @@ def ensure_env(create: bool = True, log=print) -> Path:
                        check=True, capture_output=True, text=True)
         subprocess.run([uv, 'venv', '--python', key, str(env_dir())],
                        check=True, capture_output=True, text=True)
-        subprocess.run([uv, 'pip', 'install', '--python', str(python),
-                        'pygamma', 'numpy<2'],
+        subprocess.run([uv, 'pip', 'install', '--python', str(python), *_PACKAGES],
                        check=True, capture_output=True, text=True)
     except BaseException as exc:
         # a half-built environment (python present, pygamma not) would pass for ready
@@ -100,7 +103,14 @@ def ensure_env(create: bool = True, log=print) -> Path:
     return python
 
 
-_DOCKER_IMAGE = 'basisremy-pygamma:latest'
+_DOCKER_IMAGE = f'basisremy-pygamma:{PYGAMMA_VERSION}'
+_DOCKERFILE = (
+    "FROM --platform=linux/amd64 python:3.9-slim\n"
+    f"RUN pip install --no-cache-dir {' '.join(repr(p) for p in _PACKAGES)}\n"
+)
+# the same image, built from _DOCKERFILE and published by .github/workflows/docker-image.yml;
+# fetched before a build here is tried
+_PREBUILT_IMAGE = f'ghcr.io/julianmer/{_DOCKER_IMAGE}'
 
 
 def docker_available() -> bool:
@@ -111,21 +121,36 @@ def docker_available() -> bool:
         return False
 
 
+def pull_docker_image(published: str, local: str, log=print, timeout: 'float | None' = None,
+                      platform: 'str | None' = None) -> bool:
+    """Fetch a published image and tag it `local`. False where that fails (offline, no image
+    for this machine or this version), so the caller builds it instead."""
+    log(f"Downloading the Docker image {published}...")
+    pull = ['docker', 'pull', *(['--platform', platform] if platform else []), published]
+    try:
+        for cmd in (pull, ['docker', 'tag', published, local]):
+            if subprocess.run(cmd, capture_output=True, timeout=timeout).returncode != 0:
+                return False
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return True
+
+
 def ensure_docker_image(log=print) -> str:
-    """Build the PyGAMMA Docker image on first use (linux/amd64 wheel)."""
+    """Get the PyGAMMA Docker image on first use (linux/amd64 wheel): the published one, else a
+    build here."""
     have = subprocess.run(['docker', 'image', 'inspect', _DOCKER_IMAGE],
                           capture_output=True)
     if have.returncode == 0:
         return _DOCKER_IMAGE
+    if pull_docker_image(_PREBUILT_IMAGE, _DOCKER_IMAGE, log, platform='linux/amd64'):
+        log("✓ PyGAMMA Docker image ready")
+        return _DOCKER_IMAGE
     log("Building the PyGAMMA Docker image (one-time, ~1-2 min)...")
-    dockerfile = (
-        "FROM --platform=linux/amd64 python:3.9-slim\n"
-        "RUN pip install --no-cache-dir pygamma 'numpy<2'\n"
-    )
     proc = subprocess.run(
         ['docker', 'build', '--platform', 'linux/amd64',
          '-t', _DOCKER_IMAGE, '-'],
-        input=dockerfile, capture_output=True, text=True,
+        input=_DOCKERFILE, capture_output=True, text=True,
     )
     if proc.returncode != 0:
         raise PyGammaUnavailable(

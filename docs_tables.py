@@ -35,7 +35,7 @@ OUT = ROOT / 'build' / 'docs'
 sys.path.insert(0, str(ROOT))
 
 from basisremy.core import externals, parameter_registry, sequence_setup as ss  # noqa: E402
-from basisremy.core import spant_manager                                        # noqa: E402
+from basisremy.core import pygamma_manager, spant_manager                       # noqa: E402
 
 # column order of the sequence table (the engines' own names, sequence_setup.ENGINE_LABEL)
 ENGINES = ['FID-A', 'FSL-MRS', 'Spant', 'Spinach', 'Vespa', 'MRSCloud', 'Custom']
@@ -110,7 +110,8 @@ def versions_table() -> str:
         ('[FSL-MRS](https://git.fmrib.ox.ac.uk/fsl/fsl_mrs)', 'Python',
          f'denmatsim {denmatsim.group(1)}', 'in the package'),
         ('[Vespa](https://github.com/vespa-mrs/vespa)', 'Python (PyGAMMA)',
-         "Vespa's spin systems; PyGAMMA from PyPI", 'in the package; PyGAMMA on first use'),
+         f"Vespa's spin systems; PyGAMMA {pygamma_manager.PYGAMMA_VERSION}",
+         'in the package; PyGAMMA on first use'),
         (f"[BasisSetSimulation]({url['jbss']}) (Custom, experimental)", 'Octave', _pin('jbss'),
          fetched),
     ]

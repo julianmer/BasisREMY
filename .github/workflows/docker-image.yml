@@ -1,10 +1,12 @@
 ####################################################################################################
-# Builds BasisREMY's two Docker images for Intel and ARM machines and publishes them on GitHub's   #
-# registry: the Octave image (basisremy/docker/dockerfile) as ghcr.io/julianmer/basisremy-octave   #
-# under the dockerfile's own label, e.g. lean-3, and the image with R and spant (the dockerfile in #
-# basisremy/core/spant_manager.py) as ghcr.io/julianmer/basisremy-spant under the spant version.   #
-# BasisREMY downloads these before it tries to build one on the user's machine. A push publishes   #
-# only a version that is not there yet; a run by hand rebuilds both.                               #
+# Builds BasisREMY's three Docker images and publishes them on GitHub's registry, each under the   #
+# version it carries: ghcr.io/julianmer/basisremy-octave (basisremy/docker/dockerfile, tagged with #
+# its label, e.g. lean-3), basisremy-spant (R with spant, the dockerfile in                        #
+# basisremy/core/spant_manager.py, tagged with the spant version), and basisremy-pygamma (for      #
+# Vespa, the dockerfile in basisremy/core/pygamma_manager.py, tagged with the PyGAMMA version).    #
+# Octave and spant are built for Intel and ARM machines; PyGAMMA exists for Intel only. BasisREMY  #
+# downloads these before it tries to build one on the user's machine. A push publishes only a      #
+# version that is not there yet; a run by hand rebuilds all three.                                 #
 ####################################################################################################
 name: docker image
 
@@ -14,6 +16,7 @@ on:
     paths:
       - basisremy/docker/dockerfile
       - basisremy/core/spant_manager.py
+      - basisremy/core/pygamma_manager.py
       - .github/workflows/docker-image.yml
   workflow_dispatch:
 
@@ -26,11 +29,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [octave, spant]
-        machine:
-          - {runner: ubuntu-24.04, arch: amd64}
-          - {runner: ubuntu-24.04-arm, arch: arm64}
-    runs-on: ${{ matrix.machine.runner }}
+        include:
+          - {image: octave, runner: ubuntu-24.04, arch: amd64}
+          - {image: octave, runner: ubuntu-24.04-arm, arch: arm64}
+          - {image: spant, runner: ubuntu-24.04, arch: amd64}
+          - {image: spant, runner: ubuntu-24.04-arm, arch: arm64}
+          - {image: pygamma, runner: ubuntu-24.04, arch: amd64}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
 
@@ -40,7 +45,7 @@ jobs:
       - name: Build, check, and push
         if: env.PUBLISHED != 'yes'
         run: |
-          tag="$IMAGE:$VERSION-${{ matrix.machine.arch }}"
+          tag="$IMAGE:$VERSION-${{ matrix.arch }}"
           docker build -t "$tag" \
             --label org.opencontainers.image.source=https://github.com/julianmer/BasisREMY \
             - < "$RUNNER_TEMP/dockerfile"
@@ -48,11 +53,11 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$tag"
 
-  publish:                      # one tag for both machines: Docker picks the matching image
+  publish:                      # one tag for every machine: Docker picks the matching image
     needs: build
     strategy:
       matrix:
-        image: [octave, spant]
+        image: [octave, spant, pygamma]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -60,9 +65,9 @@ jobs:
       - name: Dockerfile and version
         run: bash .github/workflows/docker-image.sh ${{ matrix.image }} "${{ github.event_name }}"
 
-      - name: Join the two images under the version tag
+      - name: Join the images under the version tag
         if: env.PUBLISHED != 'yes'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools create -t "$IMAGE:$VERSION" $(printf "$IMAGE:$VERSION-%s " $ARCHS)
           docker buildx imagetools inspect "$IMAGE:$VERSION"
