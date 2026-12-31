@@ -34,7 +34,10 @@ Three steps: **Data** (drop a scan), **Parameters** (check what BasisREMY read f
 and what it recommends), and **Simulate** (plot the basis set and export it in LCModel, jMRUI,
 FSL-MRS, Osprey, FID-A, INSPECTOR, ProFit, MARSS, MRSCloud, or SpinWizard/JET format).
 
-![The Parameters step for a Big GABA PRESS scan at 3 T](https://raw.githubusercontent.com/julianmer/BasisREMY/main/docs/images/gui/parameters.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/julianmer/BasisREMY/main/docs/images/gui/parameters-dark.png"/>
+  <img src="https://raw.githubusercontent.com/julianmer/BasisREMY/main/docs/images/gui/parameters.png" alt="The Parameters step for a Big GABA PRESS scan at 3 T"/>
+</picture>
 
 See [GUI](https://julianmer.github.io/BasisREMY/gui/) for a walk-through.
 
