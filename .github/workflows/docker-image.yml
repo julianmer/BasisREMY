@@ -1,8 +1,10 @@
 ####################################################################################################
-# Builds BasisREMY's Octave image (basisremy/docker/dockerfile) for Intel and ARM machines and     #
-# publishes it as ghcr.io/julianmer/basisremy-octave under the dockerfile's own label, e.g.        #
-# lean-3. BasisREMY downloads that image before it tries to build one on the user's machine        #
-# (DockerOctave._pull_prebuilt). Runs when the dockerfile changes, or by hand.                     #
+# Builds BasisREMY's two Docker images for Intel and ARM machines and publishes them on GitHub's   #
+# registry: the Octave image (basisremy/docker/dockerfile) as ghcr.io/julianmer/basisremy-octave   #
+# under the dockerfile's own label, e.g. lean-3, and the image with R and spant (the dockerfile in #
+# basisremy/core/spant_manager.py) as ghcr.io/julianmer/basisremy-spant under the spant version.   #
+# BasisREMY downloads these before it tries to build one on the user's machine. A push publishes   #
+# only a version that is not there yet; a run by hand rebuilds both.                               #
 ####################################################################################################
 name: docker image
 
@@ -11,6 +13,7 @@ on:
     branches: [main]
     paths:
       - basisremy/docker/dockerfile
+      - basisremy/core/spant_manager.py
       - .github/workflows/docker-image.yml
   workflow_dispatch:
 
@@ -18,41 +21,48 @@ permissions:
   contents: read
   packages: write
 
-env:
-  IMAGE: ghcr.io/julianmer/basisremy-octave
-
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
-        include:
+        image: [octave, spant]
+        machine:
           - {runner: ubuntu-24.04, arch: amd64}
           - {runner: ubuntu-24.04-arm, arch: arm64}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.machine.runner }}
     steps:
       - uses: actions/checkout@v7
 
+      - name: Dockerfile and version
+        run: bash .github/workflows/docker-image.sh ${{ matrix.image }} "${{ github.event_name }}"
+
       - name: Build, check, and push
+        if: env.PUBLISHED != 'yes'
         run: |
-          version=$(sed -n 's/^LABEL org.basisremy.octave-image="\(.*\)"$/\1/p' basisremy/docker/dockerfile)
-          test -n "$version"
-          tag="$IMAGE:$version-${{ matrix.arch }}"
+          tag="$IMAGE:$VERSION-${{ matrix.machine.arch }}"
           docker build -t "$tag" \
             --label org.opencontainers.image.source=https://github.com/julianmer/BasisREMY \
-            -f basisremy/docker/dockerfile basisremy/docker
-          docker run --rm "$tag" octave-cli --quiet --eval "pkg load signal control; disp(version())"
+            - < "$RUNNER_TEMP/dockerfile"
+          docker run --rm "$tag" sh -c "$CHECK"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$tag"
 
   publish:                      # one tag for both machines: Docker picks the matching image
     needs: build
+    strategy:
+      matrix:
+        image: [octave, spant]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
+      - name: Dockerfile and version
+        run: bash .github/workflows/docker-image.sh ${{ matrix.image }} "${{ github.event_name }}"
+
       - name: Join the two images under the version tag
+        if: env.PUBLISHED != 'yes'
         run: |
-          version=$(sed -n 's/^LABEL org.basisremy.octave-image="\(.*\)"$/\1/p' basisremy/docker/dockerfile)
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker buildx imagetools create -t "$IMAGE:$version" "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
-          docker buildx imagetools inspect "$IMAGE:$version"
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"

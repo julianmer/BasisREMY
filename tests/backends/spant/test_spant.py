@@ -358,6 +358,26 @@ class TestManager:
         assert spant_manager.ensure_spant('Rscript', log=lambda m: None) == '4.5.0'
         assert len(calls) == 1                                    # nothing installed
 
+    def test_docker_image_is_downloaded_before_it_is_built(self, monkeypatch):
+        """The published image is fetched and tagged; a build runs only where that fails, and
+        nothing is fetched where the image is here."""
+        run = spant_manager.subprocess.CompletedProcess
+        local, published = spant_manager._DOCKER_IMAGE, spant_manager._PREBUILT_IMAGE
+        assert published == f'ghcr.io/julianmer/basisremy-spant:{spant_manager.SPANT_VERSION}'
+
+        def docker(fails):
+            calls = []
+            monkeypatch.setattr(
+                spant_manager.subprocess, 'run',
+                lambda cmd, **kw: calls.append(cmd[1:]) or run(cmd, int(cmd[1] in fails), "", ""))
+            assert spant_manager.ensure_docker_image(log=lambda m: None) == local
+            return calls
+
+        assert docker({'image'}) == [['image', 'inspect', local], ['pull', published],
+                                     ['tag', published, local]]
+        assert docker({'image', 'pull'})[-1] == ['build', '-t', local, '-']     # offline
+        assert docker(set()) == [['image', 'inspect', local]]
+
 
 # ============================================================ live (local R or Docker spant)
 _RUNTIME = _spant_runtime()

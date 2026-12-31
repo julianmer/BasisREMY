@@ -8,10 +8,10 @@
 #                                                                                                  #
 # Purpose: Runtime for the spant backend (R). Same shape as the Octave runtime: the user's own R   #
 #          first when it has the pinned spant (as the installer leaves it), then Docker (a         #
-#          rocker/r-ver image with spant, built on first use), then the user's R installing spant  #
-#          itself; an environment variable forces either. Both runtimes drive the same             #
-#          worker script (adapters/backends/spant_worker.R) through Rscript and JSON files, under  #
-#          a hard timeout — nothing has to be compiled against the user's R.                       #
+#          rocker/r-ver image with spant, downloaded or built on first use), then the user's R     #
+#          installing spant itself; an environment variable forces either. Both runtimes drive     #
+#          the same worker script (adapters/backends/spant_worker.R) through Rscript and JSON      #
+#          files, under a hard timeout — nothing has to be compiled against the user's R.          #
 #                                                                                                  #
 ####################################################################################################
 
@@ -33,6 +33,9 @@ _WORKER = ADAPTERS_DIR / 'backends' / 'spant_worker.R'
 # pin builds a new image
 SPANT_VERSION = '4.5.0'
 _DOCKER_IMAGE = f'basisremy-spant:{SPANT_VERSION}'
+# the same image, built from _DOCKERFILE and published by .github/workflows/docker-image.yml;
+# fetched before a build here is tried
+_PREBUILT_IMAGE = f'ghcr.io/julianmer/{_DOCKER_IMAGE}'
 # rocker/r-ver ships R with its build toolchain (multi-arch); spant's
 # compiled dependencies (nloptr, RNifti, ...) need cmake and libcurl on top.
 _DOCKERFILE = (
@@ -154,11 +157,28 @@ def ensure_spant(rscript: str, log=print, timeout: float = 3600.0) -> str:
     return version
 
 
+def _pull_prebuilt(log, timeout: float) -> bool:
+    """Fetch the published image and tag it _DOCKER_IMAGE. False where that fails (offline, no
+    image for this machine or this spant version), so the caller builds it instead."""
+    log(f"Downloading the Spant Docker image ({_PREBUILT_IMAGE})...")
+    try:
+        for cmd in (['docker', 'pull', _PREBUILT_IMAGE],
+                    ['docker', 'tag', _PREBUILT_IMAGE, _DOCKER_IMAGE]):
+            if subprocess.run(cmd, capture_output=True, timeout=timeout).returncode != 0:
+                return False
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return True
+
+
 def ensure_docker_image(log=print, timeout: float = 3600.0) -> str:
-    """Build the spant Docker image on first use."""
+    """Get the spant Docker image on first use: the published one, else a build here."""
     have = subprocess.run(['docker', 'image', 'inspect', _DOCKER_IMAGE],
                           capture_output=True)
     if have.returncode == 0:
+        return _DOCKER_IMAGE
+    if _pull_prebuilt(log, timeout):
+        log("✓ Spant Docker image ready")
         return _DOCKER_IMAGE
     log("Building the Spant Docker image (one-time; R compiles Spant and its "
         "dependencies, 10-30 min)...")
