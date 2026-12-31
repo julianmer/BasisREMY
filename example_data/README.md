@@ -11,7 +11,7 @@ Big GABA multi-site study: unchanged copies of the files of subject S01 in the P
 `G1_P`, `P1_P` and `S1_P` of the Big GABA repository on NITRC (de-identified by the Big GABA
 authors), https://www.nitrc.org/projects/biggaba/
 
-Licence: Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0),
+License: Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0),
 https://creativecommons.org/licenses/by-nc/4.0/ . The data may be shared and adapted for
 non-commercial purposes with attribution.
 
